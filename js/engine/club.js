@@ -2807,7 +2807,7 @@
     const data = {
       cfg: C.getClientConfig(),
       meta: {
-        version: 'v8.13.3 Web PWA (Engine v1.2.0 • OTA 3.0.0 Verified)',
+        version: 'v8.13.4 Web PWA (Engine v1.2.0 • OTA 3.0.0 Verified)',
         realScale: isRealScale,
         avgTop11Force: U.roundTo(avg11Senior, 2),
         generatedAt,

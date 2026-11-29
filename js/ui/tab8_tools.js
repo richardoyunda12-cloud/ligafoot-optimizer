@@ -263,12 +263,13 @@ async function renderPwaManager() {
   } catch (_) {}
 
   const shortCnt = (typeof shortlistMap === 'object' && shortlistMap) ? Object.keys(shortlistMap).length : 0;
-  const verTxt = (D.meta && D.meta.version) || 'v8.13.3 PWA';
+  const verTxt = (D.meta && D.meta.version) || 'v8.13.4 PWA';
   const gd = window.LFGDrive;
   const gdCfg = gd ? gd.loadConfig() : null;
   const gdReady = Boolean(gd && gd.isConfigured(gdCfg));
+  const gdTarget = gdCfg ? String(gdCfg.fileName || '').trim() : '';
   const gdLabel = gdReady
-    ? `${gdCfg.folderName || gdCfg.folderId} · ${gdCfg.fileName || '(terbaru)'}`
+    ? `${gdCfg.folderName || gdCfg.folderId} · ${gdTarget || '✨ Save .ligafoot Terbaru'}`
     : 'Belum diatur (klik Setup di Ganti Save)';
 
   el.innerHTML = `
@@ -277,6 +278,13 @@ async function renderPwaManager() {
       <div class="pwa-kv-box"><span class="c-muted">Cache Static DB HP</span><b class="c-sky">${dbPlayers ? dbPlayers.toLocaleString('id-ID') + ' pemain' : 'Belum di-cache'}</b><span class="c-muted" style="font-size:10px">${dbClubs.toLocaleString('id-ID')} klub</span></div>
       <div class="pwa-kv-box"><span class="c-muted">Snapshot Delta Tracker</span><b class="c-green">${snapCount} tanggal</b><span class="c-muted" style="font-size:10px">Tersimpan di IndexedDB</span></div>
       <div class="pwa-kv-box"><span class="c-muted">Google Drive Sync (Opsi C)</span><b class="${gdReady ? 'c-sky' : 'c-amber'}">${gdReady ? '☁️ Aktif Lintas HP' : '⚠ Belum Diatur'}</b><span class="c-muted" style="font-size:10px">${esc(gdLabel)}</span></div>
+    </div>
+    <div class="gd-slot-pills" style="margin-bottom:8px">
+      <span class="c-muted" style="font-size:11px">Target Drive:</span>
+      <button type="button" class="btn btn-sm ${gdTarget === '' ? 'gd-pill-active' : ''}" onclick="if(window.LFApp)LFApp.setGDriveTarget('')">✨ Terbaru</button>
+      <button type="button" class="btn btn-sm ${gdTarget === 'ligafoot_slot1.ligafoot' ? 'gd-pill-active' : ''}" onclick="if(window.LFApp)LFApp.setGDriveTarget('ligafoot_slot1.ligafoot')">Slot 1</button>
+      <button type="button" class="btn btn-sm ${gdTarget === 'ligafoot_slot2.ligafoot' ? 'gd-pill-active' : ''}" onclick="if(window.LFApp)LFApp.setGDriveTarget('ligafoot_slot2.ligafoot')">Slot 2</button>
+      <button type="button" class="btn btn-sm ${gdTarget === 'ligafoot_slot3.ligafoot' ? 'gd-pill-active' : ''}" onclick="if(window.LFApp)LFApp.setGDriveTarget('ligafoot_slot3.ligafoot')">Slot 3</button>
     </div>
     <div class="pill-row" style="margin-bottom:0">
       <button type="button" class="btn btn-sm btn-sky" onclick="if(window.LFApp)LFApp.syncGoogleDrive(true,{force:true})">☁️ Sync Drive</button>
@@ -1164,13 +1172,13 @@ window.LFInitDashboard = function () {
   calcSelectedRenewPlayer = null;
   calcSelectedOfferPlayer = null;
 
-  document.title = `${D.meta.teamName} — LigaFoot Optimizer v8.13.3`;
-  document.getElementById('hdr-title').innerHTML = `${esc(D.meta.teamName)} <span class="hdr-app-suffix">— LigaFoot Optimizer v8.13.3</span>`;
+  document.title = `${D.meta.teamName} — LigaFoot Optimizer v8.13.4`;
+  document.getElementById('hdr-title').innerHTML = `${esc(D.meta.teamName)} <span class="hdr-app-suffix">— LigaFoot Optimizer v8.13.4</span>`;
   const rsTag = D.meta.realScale ? ' • 📏 Real 0–100' : '';
   document.getElementById('hdr-sub').innerHTML =
     `<span class="hdr-sub-mob">${esc(D.meta.currentDate)} • M${D.meta.season} P${D.meta.week}${rsTag}</span>` +
     `<span class="hdr-sub-desk">${esc(D.meta.currentDate)} • Musim ${D.meta.season} Pekan ${D.meta.week} • Div ${D.meta.division} (${esc(D.meta.country)})${rsTag} • ${esc(D.meta.version)}</span>`;
-  document.getElementById('hdr-badge').textContent = `v8.13.3 • ${D.meta.parseSec}s • ${D.meta.scoutPoolCount} Scout`;
+  document.getElementById('hdr-badge').textContent = `v8.13.4 • ${D.meta.parseSec}s • ${D.meta.scoutPoolCount} Scout`;
 
   const _steps = [
     ['Tab1', renderTab1],

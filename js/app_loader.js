@@ -126,7 +126,7 @@
         summary.innerHTML = 'Atur <b>Client ID</b> + <b>Folder Google Drive</b> 1x saja agar semua HP bisa menarik save terbaru dengan nama yang sama.';
       } else {
         const fLbl = cfg.folderName ? `<b>${cfg.folderName}</b>` : `<span class="mono">${cfg.folderId}</span>`;
-        const nLbl = cfg.fileName ? `<span class="mono">${cfg.fileName}</span>` : '<i>file terbaru apa saja</i>';
+        const nLbl = cfg.fileName ? `<span class="mono">${cfg.fileName}</span>` : '<b>✨ Save .ligafoot Terbaru</b>';
         const syncNote = cfg.lastSyncedAt
           ? ` · Terakhir tarik: <b>${GD.fmtRelativeTime(cfg.lastSyncedAt)}</b>`
           : '';
@@ -134,10 +134,15 @@
       }
     }
 
+    const curTarget = String(cfg.fileName || '').trim();
+    document.querySelectorAll('[data-gd-target]').forEach((btn) => {
+      btn.classList.toggle('gd-pill-active', (btn.getAttribute('data-gd-target') || '') === curTarget);
+    });
+
     if (pullBtn) {
       pullBtn.disabled = !configured;
       pullBtn.textContent = configured
-        ? (cfg.fileName ? `☁️ Tarik "${cfg.fileName}" Terbaru` : '☁️ Tarik Save Terbaru dari Drive')
+        ? (cfg.fileName ? `☁️ Tarik "${cfg.fileName}" Terbaru` : '☁️ Tarik Save Terbaru (.ligafoot)')
         : '☁️ Atur Pengaturan Drive Dulu (klik Setup)';
       if (!configured) {
         pullBtn.onclick = () => LFApp.toggleGDriveSettings(true);
@@ -550,6 +555,19 @@
       if (showNotify && typeof showToast === 'function') {
         showToast('💾 Pengaturan Google Drive Sync disimpan!');
       }
+      return cfg;
+    },
+    setGDriveTarget(fileName, pullNow = false) {
+      if (!GD) return null;
+      const nextName = String(fileName || '').trim();
+      const cfg = GD.saveConfig({ fileName: nextName });
+      const fnEl = $('gd-file-name');
+      if (fnEl) fnEl.value = nextName;
+      renderGDriveUi();
+      if (typeof showToast === 'function') {
+        showToast(nextName ? `🎯 Target Drive: ${nextName}` : '✨ Target Drive: Save .ligafoot Terbaru');
+      }
+      if (pullNow) return this.syncGoogleDrive(true, { force: true });
       return cfg;
     },
     async openGDriveFolderPicker() {

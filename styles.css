@@ -1939,6 +1939,19 @@ th.sort-active { color: #6ee7b7 !important; }
   border-radius: 13px;
   padding: 13px 14px;
 }
+.gd-slot-pills {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+  align-items: center;
+  margin-top: 8px;
+}
+.gd-pill-active {
+  background: rgba(56,189,248,.22) !important;
+  border-color: var(--sky) !important;
+  color: #fff !important;
+  font-weight: 700;
+}
 .gd-settings {
   margin-top: 11px;
   padding-top: 11px;

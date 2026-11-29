@@ -16,12 +16,12 @@
 
   const OLD_ORG_CLIENT_ID = '838675130193-1fdugv6f859tv7euqqgtv092b3m71ae6.apps.googleusercontent.com';
 
-  // Client ID OAuth Web & lokasi default (root = My Drive di luar folder mana pun)
+  // Client ID OAuth Web & lokasi default (root = My Drive di luar folder mana pun, fileName kosong = .ligafoot terbaru)
   const DEFAULT_CFG = {
     clientId: '573515773660-mcqctuj51c2rlhe99b3tvqsdcp7sjea8.apps.googleusercontent.com',
     folderId: 'root',
     folderName: 'My Drive (Di Luar Folder)',
-    fileName: 'ligafoot_slot1.ligafoot',
+    fileName: '',
     autoSync: true,
     lastFileId: '',
     lastModifiedTime: '',
@@ -376,8 +376,8 @@
     }
     if (targetName) {
       parts.push(`name = '${escapeDriveQueryStr(targetName)}'`);
-    } else if (fid === 'all') {
-      // Saat cari di seluruh Drive tanpa nama spesifik, batasi ke file .ligafoot agar tidak mengambil file non-save
+    } else {
+      // Selalu batasi ke file .ligafoot di folder apa pun agar tidak mengambil file non-save terbaru
       parts.push("(name contains '.ligafoot' or name contains 'ligafoot_')");
     }
     const params = new URLSearchParams({
@@ -433,6 +433,7 @@
       throw new Error('Client ID Google OAuth belum diatur. Buka Pengaturan Google Drive Sync terlebih dahulu.');
     }
     const targetFolder = cfg.folderId || 'root';
+    const targetName = options.fileName !== undefined ? String(options.fileName || '').trim() : cfg.fileName;
 
     let token = await requestAccessToken(cfg.clientId, {
       prompt: options.interactive ? (options.prompt || '') : '',
@@ -441,14 +442,14 @@
 
     let files;
     try {
-      files = await listSavesInFolder(token, targetFolder, cfg.fileName);
+      files = await listSavesInFolder(token, targetFolder, targetName);
     } catch (err) {
       if (err && err.code === 401) {
         token = await requestAccessToken(cfg.clientId, {
           forceRefresh: true,
           prompt: options.interactive ? 'consent' : '',
         });
-        files = await listSavesInFolder(token, targetFolder, cfg.fileName);
+        files = await listSavesInFolder(token, targetFolder, targetName);
       } else {
         throw err;
       }
@@ -456,13 +457,13 @@
 
     if (!files || !files.length) {
       const folderLbl = cfg.folderName ? `"${cfg.folderName}"` : cfg.folderId;
-      if (cfg.fileName) {
+      if (targetName) {
         throw new Error(
-          `File "${cfg.fileName}" tidak ditemukan di folder Drive ${folderLbl}. ` +
-          'Pastikan nama file persis sama (termasuk ekstensi) atau kosongkan kolom Nama File untuk ambil file terbaru apa saja.'
+          `File "${targetName}" tidak ditemukan di folder Drive ${folderLbl}. ` +
+          'Pastikan nama file persis sama (termasuk ekstensi) atau pilih "✨ Terbaru" untuk ambil save .ligafoot terbaru apa saja.'
         );
       }
-      throw new Error(`Folder Google Drive ${folderLbl} belum berisi file save.`);
+      throw new Error(`Folder Google Drive ${folderLbl} belum berisi file save .ligafoot.`);
     }
 
     const newest = files[0]; // Sudah terurut modifiedTime desc

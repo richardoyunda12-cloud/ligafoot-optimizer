@@ -7,7 +7,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes" />
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
 <meta name="apple-mobile-web-app-title" content="LigaFoot Opt" />
-<title>LigaFoot Optimizer v8.13.3 — Web App &amp; PWA</title>
+<title>LigaFoot Optimizer v8.13.4 — Web App &amp; PWA</title>
 <link rel="manifest" href="manifest.json" />
 <link rel="icon" type="image/png" href="icon-192.png" />
 <link rel="apple-touch-icon" href="icon-192.png" />
@@ -22,7 +22,7 @@
       <div class="brand">
         <div class="brand-ico">⚽</div>
         <div>
-          <h1>LigaFoot Optimizer <span class="c-green">v8.13.3 PWA</span></h1>
+          <h1>LigaFoot Optimizer <span class="c-green">v8.13.4 PWA</span></h1>
           <div class="sub">100% Lokal di HP/Browser • Engine v1.2.0 (Bytecode v9) • Tanpa Upload</div>
         </div>
       </div>
@@ -54,7 +54,14 @@
         <button type="button" class="btn btn-sm" onclick="LFApp.toggleGDriveSettings()" id="gd-toggle-btn">⚙️ Setup</button>
       </div>
       <div id="gd-summary-txt" class="kpi-sub" style="margin-top:5px">
-        Tarik save terbaru dengan nama yang sama dari folder Google Drive pilihanmu — buka di HP mana pun tetap sama.
+        Tarik save terbaru dari folder Google Drive pilihanmu — buka di HP mana pun tetap sama.
+      </div>
+      <div id="gd-slot-pills" class="gd-slot-pills" aria-label="Pilih target save Drive">
+        <span class="c-muted" style="font-size:11px">Target:</span>
+        <button type="button" class="btn btn-sm" data-gd-target="" onclick="LFApp.setGDriveTarget('')" title="Otomatis pilih file .ligafoot yang paling baru diubah (Slot mana saja)">✨ Terbaru</button>
+        <button type="button" class="btn btn-sm" data-gd-target="ligafoot_slot1.ligafoot" onclick="LFApp.setGDriveTarget('ligafoot_slot1.ligafoot')">Slot 1</button>
+        <button type="button" class="btn btn-sm" data-gd-target="ligafoot_slot2.ligafoot" onclick="LFApp.setGDriveTarget('ligafoot_slot2.ligafoot')">Slot 2</button>
+        <button type="button" class="btn btn-sm" data-gd-target="ligafoot_slot3.ligafoot" onclick="LFApp.setGDriveTarget('ligafoot_slot3.ligafoot')">Slot 3</button>
       </div>
       <div style="display:flex;gap:7px;flex-wrap:wrap;margin-top:9px;align-items:center">
         <button type="button" id="btn-gd-pull" class="btn btn-green" onclick="LFApp.syncGoogleDrive(true)" style="flex:1;min-width:200px">
@@ -70,8 +77,8 @@
           <label class="calc-field">Google OAuth Client ID <span class="c-muted">(Web application)</span>
             <input id="gd-client-id" class="input mono" type="text" placeholder="xxxxx-yyyyy.apps.googleusercontent.com" />
           </label>
-          <label class="calc-field">Nama File Save <span class="c-muted">(selalu sama; kosongkan = ambil terbaru apa saja)</span>
-            <input id="gd-file-name" class="input mono" type="text" placeholder="ligafoot_slot1.ligafoot" />
+          <label class="calc-field">Nama File Save <span class="c-muted">(kosongkan = .ligafoot terbaru apa saja)</span>
+            <input id="gd-file-name" class="input mono" type="text" placeholder="Kosong = .ligafoot terbaru, atau ligafoot_slot2.ligafoot" />
           </label>
         </div>
         <div style="margin-top:7px">
@@ -165,7 +172,7 @@
         <div class="brand">
           <div class="brand-ico">⚽</div>
           <div>
-            <h1 id="hdr-title">LigaFoot Optimizer v8.13.3</h1>
+            <h1 id="hdr-title">LigaFoot Optimizer v8.13.4</h1>
             <div class="sub" id="hdr-sub">Memuat data...</div>
           </div>
         </div>
@@ -178,7 +185,7 @@
             <div class="top-more-pop">
               <button type="button" class="btn btn-sm" style="width:100%;text-align:left" onclick="openGlossary();document.getElementById('top-more-menu').removeAttribute('open')">📖 Kamus Istilah</button>
               <button type="button" class="btn btn-sm" id="btn-density" style="width:100%;text-align:left" onclick="toggleDensity()">↕️ Mode: Lega</button>
-              <div class="top-more-ver"><span class="badge b-good" id="hdr-badge">v8.13.3 PWA</span></div>
+              <div class="top-more-ver"><span class="badge b-good" id="hdr-badge">v8.13.4 PWA</span></div>
             </div>
           </details>
         </div>
