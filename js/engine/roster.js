@@ -513,11 +513,46 @@
     };
   }
 
+  const PROMO_OFFSET_BY_HASH = [-34, -32, -30, -28, -26, -24, -22, -20, -18, -16];
+
+  /**
+   * Bytecode #24141 startersAverage, #24142 youthTargetForce & #24143 promotionForce:
+   * Menghitung rentang Force saat promosi (sekarang atau di Dev override, mis. 100%).
+   */
+  function estimatePromotionForce(y, clubCtx = {}, avg11 = 0, devOverride = null) {
+    const h = U.clamp(Math.round(U.safeNum(y && y.hash, 1)) || 1, 1, 10);
+    const dev = U.clamp(
+      devOverride !== null && devOverride !== undefined ? Number(devOverride) : U.safeNum(y && y.development, 50),
+      0,
+      100
+    );
+    const div = U.safeInt(clubCtx.division, 1);
+    let divBase;
+    if (div > 0) {
+      divBase = div === 1 ? 22 : (div === 2 ? 17 : (div === 3 ? 14 : 7));
+    } else {
+      const repTier = U.clamp(Math.round(U.safeNum(clubCtx.reputation, 50) / 20), 0, 5);
+      divBase = repTier === 5 ? 20 : (repTier === 4 ? 15 : (repTier === 3 ? 12 : (repTier === 2 ? 7 : 5)));
+    }
+    if (U.countryGroup(clubCtx.country) === 0) divBase += 5;
+
+    const aMin = h + Math.round((divBase + 0) * dev / 100);
+    const aMax = h + Math.round((divBase + 4) * dev / 100) + (h >= 9 ? 9 : 0);
+    const targetForce = avg11 > 0
+      ? Math.round((avg11 + PROMO_OFFSET_BY_HASH[h - 1]) * (0.5 + 0.5 * dev / 100))
+      : 0;
+    const cap = (Boolean(y && y.star) || h >= 10) ? 72 : 68;
+    const lo = Math.min(cap, Math.max(1, Math.max(aMin, targetForce)));
+    const hi = Math.min(cap, Math.max(1, Math.max(aMax, targetForce)));
+    return { lo, hi, targetForce, exact: lo === hi, cap };
+  }
+
   LF.roster = {
     calcNetSaleProceeds,
     buildPlayerRecord,
     classifyUserAction,
     extractTeamRoster,
     estimatePeakEta,
+    estimatePromotionForce,
   };
 })(typeof window !== 'undefined' ? window : globalThis);

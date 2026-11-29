@@ -1483,7 +1483,10 @@
 
     const autoGuard = auditAutoSettings(save, uTeam, userRoster, trainAudit);
 
-    // Akademi Ranking (#22569 youthPeakEstimate — tanpa bonus plafon / mega offer fiktif)
+    // Akademi Ranking (#22569 youthPeakEstimate & #24143 promotionForce)
+    const avg11Senior = top11Slice.length >= 11 ? avgTop11Force : 0;
+    const promoClubCtx = { division: userDiv, reputation, country: userCountry };
+
     const youthRanked = userYouth.map(y => {
       const fillsHole = holePosSet.has(y.pos);
       const yScore = U.roundTo(
@@ -1496,11 +1499,20 @@
       let yAct = 'LEPAS / CADANGAN';
       if ((y.age > 20 || y.development >= 90 || (y.age === 20 && y.development >= 75)) && y.hash >= 5) yAct = 'PROMOSIKAN SEKARANG';
       else if (y.hash >= 6 || (fillsHole && y.hash >= 5)) yAct = 'TAHAN & LATIH';
+      const pNow = R.estimatePromotionForce(y, promoClubCtx, avg11Senior);
+      const p100 = R.estimatePromotionForce(y, promoClubCtx, avg11Senior, 100);
       return {
         ...y,
         fillsHole,
         pipeScore: yScore,
         action: yAct,
+        promoForceMin: pNow.lo,
+        promoForceMax: pNow.hi,
+        promoForceTarget: pNow.targetForce,
+        promoForceExact: pNow.exact,
+        promo100Min: p100.lo,
+        promo100Max: p100.hi,
+        promo100Target: p100.targetForce,
       };
     }).sort((a, b) => b.pipeScore - a.pipeScore);
 
@@ -2795,8 +2807,9 @@
     const data = {
       cfg: C.getClientConfig(),
       meta: {
-        version: 'v8.13.2 Web PWA (Engine v1.2.0 • OTA 2.1.0 Verified)',
+        version: 'v8.13.3 Web PWA (Engine v1.2.0 • OTA 3.0.0 Verified)',
         realScale: isRealScale,
+        avgTop11Force: U.roundTo(avg11Senior, 2),
         generatedAt,
         parseSec,
         userId,

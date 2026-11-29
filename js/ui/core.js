@@ -838,6 +838,14 @@ function openPlayerDrawer(kind, id) {
     const yStackHtml = typeof skillStackCellHtml === 'function'
       ? skillStackCellHtml(y)
       : `<span class="badge ${y.nonStack ? 'b-crit' : 'b-good'}">${fmtSkills(y.s1, y.s2)} (+${y.stackPct}%)</span>`;
+    const hasPromo = y.promoForceMin !== undefined && y.promoForceMin !== null;
+    const nowTxt = hasPromo
+      ? (y.promoForceMin === y.promoForceMax ? String(y.promoForceMin) : `${y.promoForceMin}–${y.promoForceMax}`)
+      : String(y.force);
+    const p100Txt = (y.promo100Min !== undefined && y.promo100Min !== null)
+      ? (y.promo100Min === y.promo100Max ? String(y.promo100Min) : `${y.promo100Min}–${y.promo100Max}`)
+      : '-';
+    const gain100 = hasPromo && y.promo100Min !== undefined ? Math.max(0, y.promo100Min - y.promoForceMin) : 0;
     body.innerHTML = `
       <div class="flex-between mb-8">
         <div>
@@ -855,7 +863,9 @@ function openPlayerDrawer(kind, id) {
       <div class="drawer-sec">
         <h3>🌱 Progres Akademi</h3>
         <div class="drawer-kv"><span>Status STAR (1%)</span>${y.star ? '<b class="c-amber">⭐ YA (+4 PotCap &amp; +5% Match Engine · Value ×1,7)</b>' : '<span class="c-muted">Normal</span>'}</div>
-        <div class="drawer-kv"><span>Force Saat Ini</span><b class="mono">${y.force}</b></div>
+        <div class="drawer-kv"><span>Force Promosi (Sekarang)</span><span><b class="mono c-sky">${nowTxt}</b> <span class="c-muted" style="font-size:11px">(${y.promoForceExact ? '100% eksak' : 'pasti ≥' + y.promoForceTarget})</span></span></div>
+        <div class="drawer-kv"><span>Force Promosi (@Dev 100%)</span><span><b class="mono c-green">${p100Txt}</b> <span class="c-muted" style="font-size:11px">(pasti ≥${y.promo100Target}${gain100 > 0 ? ', +' + gain100 + 'F jika tunggu' : ''})</span></span></div>
+        <div class="drawer-kv"><span>Force Akademi (Raw)</span><b class="mono">${y.force}</b></div>
         <div class="drawer-kv"><span>Est. Pot / PotCap</span><b class="mono c-green">${y.estPotCap || y.potCap || y.force}${Array.isArray(y.estPotRange) ? ` (rentang ${y.estPotRange[0]}–${y.estPotRange[1]})` : ''}</b></div>
         <div class="drawer-kv"><span>Value (Market Value)</span><b class="mono">${fmtM(y.marketValue)}</b></div>
         <div class="drawer-kv"><span>Gaji Akademi</span><b class="mono">${fmtM(y.salary)}/bln</b></div>
@@ -864,7 +874,7 @@ function openPlayerDrawer(kind, id) {
         <div class="drawer-kv"><span>Skill &amp; Stacking</span>${yStackHtml}</div>
         <div class="drawer-kv"><span>Skor Pipeline Akademi</span><b class="mono">${y.pipeScore}</b></div>
       </div>
-      <div class="c-muted mt-12" style="font-size:11px">Catatan engine (#22569): Laju development melambat di usia 20 (rate 0.35) dan berhenti bertambah pada usia 21+. Jika ★≥5 dan Dev ≥90 atau usia 20, promosikan untuk menambal skuad atau dijadikan aset flip.</div>`;
+      <div class="c-muted mt-12" style="font-size:11px">Catatan engine (#22569): Laju development melambat di usia 20 (rate 0.35) dan berhenti bertambah pada usia 21+. Force promosi (#24143) &amp; PotCap (#23474) di-roll saat klik Promote memakai ★ + Dev% + rata-rata Top-11 senior.</div>`;
   } else if (kind === 'scout') {
     const r = (D.scoutPool || []).find(x => x[19] === id);
     if (!r) return;

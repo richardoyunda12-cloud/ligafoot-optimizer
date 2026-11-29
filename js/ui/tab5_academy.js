@@ -52,7 +52,7 @@ function renderTab5() {
         <div class="t3-mini-card"><div class="kpi-lbl">Tambal Lubang</div><div class="kpi-val mono c-purple">${holeCnt}</div><div class="kpi-sub">Cocok lubang senior</div></div>
         <div class="t3-mini-card"><div class="kpi-lbl">Usia 20+ (Puncak)</div><div class="kpi-val mono ${age20Cnt ? 'c-amber' : 'c-muted'}">${age20Cnt}</div><div class="kpi-sub">Rate 0.35 @20, stop @21+</div></div>
       </div>
-      <div class="c-muted" style="font-size:11px;margin-top:6px">💡 <b>Alur Akademi → Tim B:</b> Matangkan di Akademi sampai Dev ≥90% (maks usia 20, stop tumbuh @21+) → Promosi → Jika Force masih jauh di bawah XI atau berlebih kuota asing, kirim gratis ke <b>Tim B</b>.</div>`;
+      <div class="c-muted" style="font-size:11px;margin-top:6px">💡 <b>Alur Akademi → Tim B:</b> Matangkan di Akademi sampai Dev ≥90–100% (maks usia 20, stop tumbuh @21+) → Promosi → Jika Force masih jauh di bawah XI atau berlebih kuota asing, kirim gratis ke <b>Tim B</b>. · Top-11 Avg: <b>${D.meta && D.meta.avgTop11Force ? D.meta.avgTop11Force : '-'}</b> (makin tinggi Top-11 senior, makin tinggi Force lulusan akademi).</div>`;
   }
 
   document.getElementById('t5-holes').innerHTML = (D.holes && D.holes.length)
@@ -84,6 +84,15 @@ function renderTab5() {
         if (pa !== pb) return (pa - pb) * acadSort.dir;
         return ((b.force || 0) - (a.force || 0)) || String(a.name || '').localeCompare(String(b.name || ''));
       }
+      if (acadSort.col === 'promoForceMin') {
+        const pa = Number(a.promoForceMin ?? a.force) || 0;
+        const pb = Number(b.promoForceMin ?? b.force) || 0;
+        if (pa !== pb) return (pa - pb) * acadSort.dir;
+        const ma = Number(a.promoForceMax ?? pa) || 0;
+        const mb = Number(b.promoForceMax ?? pb) || 0;
+        if (ma !== mb) return (ma - mb) * acadSort.dir;
+        return ((b.development || 0) - (a.development || 0)) || String(a.name || '').localeCompare(String(b.name || ''));
+      }
       const va = a[acadSort.col], vb = b[acadSort.col];
       if (typeof va === 'string') return va.localeCompare(vb) * acadSort.dir;
       const df = ((va || 0) - (vb || 0)) * acadSort.dir;
@@ -96,7 +105,7 @@ function renderTab5() {
     ${acadTh('hash', 'Bintang')}
     ${acadTh('development', 'Dev')}
     ${acadTh('age', 'Usia', 'col-hide-mob')}
-    ${acadTh('force', 'Force')}
+    ${acadTh('promoForceMin', 'Promo F')}
     ${acadTh('estPotCap', 'Est. PotCap')}
     ${acadTh('marketValue', 'Value', 'col-hide-mob')}
     ${acadTh('stackPct', 'Skill Stack')}
@@ -109,6 +118,15 @@ function renderTab5() {
     const age20Badge = (y.age || 0) > 20 ? '<span class="badge b-crit">⚠ STALLED 21+</span>' : ((y.age || 0) === 20 ? '<span class="badge b-warn">⏳ LAMBAT 20th</span>' : '');
     const starBadge = y.star ? '<span class="badge b-warn" style="border-color:rgba(251,191,36,.6);color:#fde68a" title="Status STAR langka (1%): +4 plafon PotCap &amp; +5% bonus permanen Match Engine (Value ×1,7)">⭐ STAR</span>' : '';
     const stackCell = typeof skillStackCellHtml === 'function' ? skillStackCellHtml(y) : `<span class="badge ${y.nonStack ? 'b-crit' : 'b-good'}">${fmtSkills(y.s1, y.s2)} (+${y.stackPct}%)</span>`;
+    const hasPromo = y.promoForceMin !== undefined && y.promoForceMin !== null;
+    const pNowTxt = hasPromo
+      ? (y.promoForceMin === y.promoForceMax ? String(y.promoForceMin) : `${y.promoForceMin}–${y.promoForceMax}`)
+      : String(y.force);
+    const p100Txt = (y.promo100Min !== undefined && y.promo100Min !== null)
+      ? (y.promo100Min === y.promo100Max ? String(y.promo100Min) : `${y.promo100Min}–${y.promo100Max}`)
+      : null;
+    const hasUpside = p100Txt && (y.promo100Max > (y.promoForceMax ?? y.force) || y.promo100Min > (y.promoForceMin ?? y.force));
+    const promoCls = devPct >= 90 ? 'c-green' : 'c-sky';
     return `<tr>
       <td>
         <div><a class="clickable-name" onclick="openPlayerDrawer('youth','${escJs(y.id)}')"><b>${esc(y.name)}</b></a></div>
@@ -123,7 +141,7 @@ function renderTab5() {
       <td class="mono c-amber"><b>★${y.hash}</b></td>
       <td><div class="mini-bar-wrap"><div class="mini-bar-bg"><div class="mini-bar-fill" style="width:${devPct}%;background:${devCol}"></div></div><span class="mono" style="font-size:11px;min-width:28px;text-align:right">${devPct}%</span></div></td>
       <td class="mono col-hide-mob ${y.age >= 20 ? 'c-amber' : ''}"><b>${y.age}</b></td>
-      <td class="mono"><b>${y.force}</b><div class="c-muted" style="font-size:10px">${fmtM(y.marketValue)}</div></td>
+      <td class="mono"><b class="${promoCls}">${pNowTxt}</b>${p100Txt ? `<div class="${hasUpside ? 'c-green' : 'c-muted'}" style="font-size:10px">@100%: ${p100Txt}</div>` : ''}<div class="c-muted" style="font-size:10px">F${y.force} · ${fmtM(y.marketValue)}</div></td>
       <td class="mono"><b class="c-green">${y.estPotCap || y.potCap || y.force}</b>${Array.isArray(y.estPotRange) ? `<div class="c-muted" style="font-size:10px">Est ${y.estPotRange[0]}–${y.estPotRange[1]}</div>` : ''}</td>
       <td class="mono col-hide-mob"><b>${fmtM(y.marketValue)}</b>${y.star ? '<div class="c-amber" style="font-size:10px">×1.7 STAR</div>' : ''}</td>
       <td>${stackCell}</td>
