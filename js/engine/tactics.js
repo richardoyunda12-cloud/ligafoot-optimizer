@@ -967,7 +967,8 @@
 
     for (const [sIdx, sCode, ruleId] of slotOrder) {
       let bestP = null;
-      let bestScore = -1e9;
+      let bestPickScore = -1e9;
+      let bestRealScore = 0;
       let bestWf = false;
       let bestCompat = 1.0;
 
@@ -993,8 +994,9 @@
           }
         }
 
-        if (sc > bestScore) {
-          bestScore = sc;
+        if (sc > bestPickScore) {
+          bestPickScore = sc;
+          bestRealScore = ev.score;
           bestP = p;
           bestWf = ev.wrongFoot;
           bestCompat = ev.compat;
@@ -1006,7 +1008,8 @@
           if (!usedIds.has(p.id)) {
             bestP = p;
             const ev = evalPlayerForSlot(p, sCode, true, repLevel, ruleId, isHuman);
-            bestScore = ev.score;
+            bestPickScore = ev.score;
+            bestRealScore = ev.score;
             bestWf = ev.wrongFoot;
             bestCompat = ev.compat;
             break;
@@ -1028,7 +1031,7 @@
           wildcard: Boolean(ri && ri.wildcard),
           droppedByBug: Boolean(ri && ri.sec === 'X'),
           player: bestP,
-          score: U.roundTo(bestScore, 2),
+          score: U.roundTo(bestRealScore, 2),
           wrongFoot: bestWf,
           compat: bestCompat,
         };
@@ -1401,9 +1404,9 @@
     }
     const shoutCardMul = (shout.includes('calm') || shout.includes('calma')) ? 0.85 : 1.0;
     const styleCardMul = sfx.card !== undefined ? sfx.card : 1.0;
-    if ((opts.cardMul !== undefined && opts.cardMul !== null) || styleCardMul !== 1.0) {
-      const baseCardM = U.safeNum(opts.cardMul, 1.0);
-      const redProb = Math.min(0.35, 0.045 * redMarkMul * (1.0 - captainCardCutPct / 100.0) * shoutCardMul * Math.max(0.5, baseCardM * styleCardMul));
+    const baseCardM = U.safeNum(opts.cardMul, 1.0);
+    const redProb = Math.min(0.35, 0.045 * redMarkMul * (1.0 - captainCardCutPct / 100.0) * shoutCardMul * Math.max(0.5, baseCardM * styleCardMul));
+    if (!opts.skipRedMul && ((opts.cardMul !== undefined && opts.cardMul !== null) || styleCardMul !== 1.0)) {
       const redMul = 1.0 - redProb * 0.14;
       rawDef *= redMul;
       rawMid *= redMul;
@@ -1524,6 +1527,7 @@
       gkSaveMul: U.roundTo(gkSaveMul, 4),
       conversionMul: U.roundTo(conversionMul, 4),
       speedRatio: U.roundTo(speedRatio, 3),
+      redProb: U.roundTo(redProb, 4),
       markAdj,
       redMarkMul,
       captainAge,
@@ -2836,7 +2840,9 @@
       falseNineTarget,
       falseNineWhy,
       marking: recMarking,
+      markingKey: recMarking.includes('Very') ? 'Very Heavy' : (recMarking.includes('Heavy') ? 'Heavy' : 'Light'),
       markingWhy: recMarkingWhy,
+      safeRotate: Boolean(safeRotate),
       refereePlan,
       weatherPlan,
       halftimePlan,

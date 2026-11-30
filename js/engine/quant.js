@@ -564,9 +564,9 @@
   }
 
   function gapDampMC(diffEngine) {
-    if (diffEngine > 1.5) return 1.5 + (diffEngine - 1.5) * 0.45;
-    if (diffEngine < -1.5) return -1.5 + (diffEngine + 1.5) * 0.45;
-    return diffEngine;
+    const abs = Math.abs(diffEngine);
+    if (abs <= 1.6) return diffEngine;
+    return (diffEngine < 0 ? -1 : 1) * (1.6 + (abs - 1.6) * 0.8);
   }
 
   function computeSideLanceRatesMC(attPow, defPow, attIsHome, neutral, attFocus, attStyle, missMul = 1.0) {
@@ -636,20 +636,108 @@
       const early = i === 0 ? 0.125 : (i === 1 ? 0.25 : (i === 2 ? 0.45 : 1.05));
 
       let uSh = uRates.shotProb;
-      if (i >= uRedLance) uSh *= 0.84;
-      if (i >= oRedLance) uSh *= 1.14;
+      if (i >= uRedLance) uSh *= 0.87;
+      if (i >= oRedLance) uSh *= 1.12;
       const uBaseC = gf >= 10 ? 0 : (gf >= 6 ? uRates.conv69 : (gf === 5 ? uRates.conv5 : (gf >= 3 ? uRates.conv34 : uRates.convLt3)));
       const pGoalU = uSh * Math.min(0.8, uBaseC * early);
       if (rnd() < pGoalU && gf < 10) gf++;
 
       let oSh = oRates.shotProb;
-      if (i >= oRedLance) oSh *= 0.84;
-      if (i >= uRedLance) oSh *= 1.14;
+      if (i >= oRedLance) oSh *= 0.87;
+      if (i >= uRedLance) oSh *= 1.12;
       const oBaseC = ga >= 10 ? 0 : (ga >= 6 ? oRates.conv69 : (ga === 5 ? oRates.conv5 : (ga >= 3 ? oRates.conv34 : oRates.convLt3)));
       const pGoalO = oSh * Math.min(0.8, oBaseC * early);
       if (rnd() < pGoalO && ga < 10) ga++;
     }
-    return { gf, ga };
+    return { gf, ga, uRed: uRedLance < 48, oRed: oRedLance < 48 };
+  }
+
+  const LP_ALL_GRID = [
+    ['high', 'short'], ['high', 'mixed'], ['high', 'long'],
+    ['normal', 'short'], ['normal', 'mixed'], ['normal', 'long'],
+    ['low', 'short'], ['low', 'mixed'], ['low', 'long'],
+  ];
+  const MARKINGS_ALL = ['Light', 'Heavy', 'Very Heavy'];
+
+  function normalizeMarkKeyMC(val) {
+    const k = String(val || '').toLowerCase();
+    if (k.includes('very')) return 'Very Heavy';
+    if (k.includes('light') || k.includes('ringan')) return 'Light';
+    return 'Heavy';
+  }
+
+  function getEligibleFalseNineListMC(xi) {
+    const items = (xi && Array.isArray(xi.xi)) ? xi.xi : [];
+    const atkItems = items.filter(it => it && it.player && !it.droppedByBug && it.sectorCode === 'A');
+    if (atkItems.length <= 1) return [null];
+    const elig = atkItems
+      .filter(it => it.slot === 'CA' || it.slot === 'SA' || it.slot === 'MO')
+      .map(it => ({ id: it.player.id, name: it.player.name, pos: it.player.pos }));
+    const seen = new Set();
+    const out = [null];
+    for (const e of elig) {
+      if (!seen.has(e.id)) { seen.add(e.id); out.push(e); }
+    }
+    return out;
+  }
+
+  function screenTacticalCombosMC(xi, fk, oppPow, opts) {
+    const {
+      allStyles, isHome, neutral, baseMarking, oppFocus, oppStyle, missMul, uCondOpts,
+    } = opts;
+    const f9Opts = getEligibleFalseNineListMC(xi);
+    const byStyle = [];
+    for (const st of allStyles) {
+      let bestBase = null;
+      for (const [line, pass] of LP_ALL_GRID) {
+        const uP = T.computeEngineSectorPower(xi, fk, {
+          isHome, neutral, crowdOver70: true, style: st, marking: baseMarking,
+          defenseLine: line, passStyle: pass, ...uCondOpts,
+        });
+        for (const focus of ['Center', 'Wings']) {
+          const sim = T.simulateMatchExpectation(uP, oppPow, {
+            isHome, neutral, focus, oppFocus, style: st, oppStyle, missMul,
+          });
+          if (!bestBase || sim.xPts > bestBase.xPts || (sim.xPts === bestBase.xPts && sim.winPct > bestBase.winPct)) {
+            bestBase = { fk, xi, st, line, pass, focus, marking: baseMarking, falseNine: null, uPow: uP, xPts: sim.xPts, winPct: sim.winPct };
+          }
+        }
+      }
+      if (bestBase) byStyle.push(bestBase);
+    }
+    byStyle.sort((a, b) => (b.xPts - a.xPts) || (b.winPct - a.winPct));
+
+    // Refine top-3 styles across 3 Marking × False Nine (when eligible)
+    const refined = [];
+    for (let i = 0; i < byStyle.length; i++) {
+      const base = byStyle[i];
+      if (i < 3) {
+        let bestRef = null;
+        for (const mk of MARKINGS_ALL) {
+          for (const f9 of f9Opts) {
+            const uP = T.computeEngineSectorPower(xi, fk, {
+              isHome, neutral, crowdOver70: true, style: base.st, marking: mk,
+              defenseLine: base.line, passStyle: base.pass,
+              falseNineId: f9 ? f9.id : null, ...uCondOpts,
+            });
+            const sim = T.simulateMatchExpectation(uP, oppPow, {
+              isHome, neutral, focus: base.focus, oppFocus, style: base.st, oppStyle, missMul,
+            });
+            if (!bestRef || sim.xPts > bestRef.xPts || (sim.xPts === bestRef.xPts && sim.winPct > bestRef.winPct)) {
+              bestRef = {
+                fk, xi, st: base.st, line: base.line, pass: base.pass, focus: base.focus,
+                marking: mk, falseNine: f9, uPow: uP, xPts: sim.xPts, winPct: sim.winPct,
+              };
+            }
+          }
+        }
+        refined.push(bestRef || base);
+      } else {
+        refined.push(base);
+      }
+    }
+    refined.sort((a, b) => (b.xPts - a.xPts) || (b.winPct - a.winPct));
+    return refined;
   }
 
   function sampleWeightedStyleMC(aiProbs, rnd) {
@@ -743,15 +831,15 @@
     const t0 = (typeof performance !== 'undefined' && performance.now) ? performance.now() : Date.now();
     const list = Array.isArray(roster) ? roster : [];
     if (!list.length) {
-      return { iterationsPerForm: 0, totalMatches: 0, elapsedMs: 0, bestOverall: null, bestGreatFit: null, rows: [] };
+      return { iterationsPerForm: 0, totalMatches: 0, elapsedMs: 0, bestOverall: null, bestGreatFit: null, markingCompare: [], styleRankTop: [], rows: [] };
     }
 
-    const iterationsPerForm = U.clamp(U.safeInt(opts.iterationsPerForm, 300), 50, 2000);
+    const iterationsPerForm = U.clamp(U.safeInt(opts.iterationsPerForm, 400), 50, 3000);
     const foreignCap = U.safeInt(opts.foreignCap, 7);
     const userCountry = String(opts.userCountry || '');
     const repLevel = U.safeInt(opts.repLevel, 3);
     const rotationMode = Boolean(opts.rotationMode);
-    const marking = String(opts.marking || 'Heavy');
+    const baseMarking = normalizeMarkKeyMC(opts.marking || 'Heavy');
     const rnd = makeRng(opts.seed || 20331130);
 
     const healthy = list.filter(p => !p.injured && !p.suspended).sort((a, b) => (b.force || 0) - (a.force || 0));
@@ -771,16 +859,10 @@
     }
 
     const refOppXi = T.solveBestXi(list, '4-3-3', foreignCap, userCountry, null, false, repLevel, false);
-    const refOppPow = T.computeEngineSectorPower(refOppXi, '4-3-3', { isHome: false, style: 'Balanced', marking: 'Heavy' });
+    const refOppPow = T.computeEngineSectorPower(refOppXi, '4-3-3', { isHome: false, style: 'Balanced', marking: 'Heavy', cardMul: 1.0 });
 
     const allStyles = (C.PLAY_STYLES_ALL || ['balanced', 'offensive', 'counter', 'defensive', 'possession', 'vertical', 'direct', 'highPress', 'counterPress', 'lowBlock'])
       .map(k => (typeof T.styleDisplayLabel === 'function' ? T.styleDisplayLabel(k) : k));
-    const lpPresets = [
-      ['high', 'short'],
-      ['high', 'mixed'],
-      ['normal', 'mixed'],
-      ['low', 'long'],
-    ];
     const oppFormPool = ['4-3-3', '4-4-2', '4-2-3-1', '3-5-2', '5-3-2', '4-5-1', '3-2-2-3 WM', '3-4-1-2', '4-3-3 Tiki', '4-2-1-3 Gegen', '5-3-2 Catenaccio'];
 
     // Pre-generate jadwal lawan universal agar semua formasi diuji pada lawan yang sama (apple-to-apple!)
@@ -796,6 +878,54 @@
       scenarios.push({ isHome, tier, oppStyle: oppBuilt.oppStyle, oppFocus: oppBuilt.oppFocus, oppPow: oppBuilt.pow, oppRed });
     }
 
+    function simOnScenarios(xi, fk, cfg) {
+      const f9Id = cfg.falseNine ? cfg.falseNine.id : null;
+      const uPowH = T.computeEngineSectorPower(xi, fk, {
+        isHome: true, crowdOver70: true, style: cfg.st, marking: cfg.marking,
+        defenseLine: cfg.line, passStyle: cfg.pass, falseNineId: f9Id,
+        skipRedMul: true, cardMul: 1.0,
+      });
+      const uPowA = T.computeEngineSectorPower(xi, fk, {
+        isHome: false, crowdOver70: true, style: cfg.st, marking: cfg.marking,
+        defenseLine: cfg.line, passStyle: cfg.pass, falseNineId: f9Id,
+        skipRedMul: true, cardMul: 1.0,
+      });
+      const uRed = uPowH.redProb !== undefined ? uPowH.redProb : redProbForMC(uPowH, 1.0);
+      let wins = 0, draws = 0, losses = 0, totGf = 0, totGa = 0, cs = 0, uReds = 0;
+      const tierStats = [{ w: 0, n: 0 }, { w: 0, n: 0 }, { w: 0, n: 0 }];
+      for (let it = 0; it < scenarios.length; it++) {
+        const sc = scenarios[it];
+        const uPow = sc.isHome ? uPowH : uPowA;
+        const uRates = computeSideLanceRatesMC(uPow, sc.oppPow, sc.isHome, false, cfg.focus, cfg.st, 1.0);
+        const oRates = computeSideLanceRatesMC(sc.oppPow, uPow, !sc.isHome, false, sc.oppFocus, sc.oppStyle, 1.0);
+        const res = simulateMatchOnceMC(uRates, oRates, uRed, sc.oppRed, rnd);
+        totGf += res.gf;
+        totGa += res.ga;
+        if (res.ga === 0) cs++;
+        if (res.uRed) uReds++;
+        tierStats[sc.tier].n++;
+        if (res.gf > res.ga) { wins++; tierStats[sc.tier].w++; }
+        else if (res.gf === res.ga) draws++;
+        else losses++;
+      }
+      const N = scenarios.length;
+      return {
+        winPct: U.roundTo((wins * 100) / N, 1),
+        drawPct: U.roundTo((draws * 100) / N, 1),
+        lossPct: U.roundTo((losses * 100) / N, 1),
+        xPts: U.roundTo((wins * 3 + draws) / N, 3),
+        xGF: U.roundTo(totGf / N, 2),
+        xGA: U.roundTo(totGa / N, 2),
+        csPct: U.roundTo((cs * 100) / N, 1),
+        redPct: U.roundTo((uReds * 100) / N, 1),
+        vsWeakWin: tierStats[0].n ? U.roundTo((tierStats[0].w * 100) / tierStats[0].n, 1) : 0,
+        vsEqualWin: tierStats[1].n ? U.roundTo((tierStats[1].w * 100) / tierStats[1].n, 1) : 0,
+        vsStrongWin: tierStats[2].n ? U.roundTo((tierStats[2].w * 100) / tierStats[2].n, 1) : 0,
+        styleFit: uPowH.styleFit !== undefined ? uPowH.styleFit : 1.0,
+      };
+    }
+
+    const screenedByForm = {};
     const rows = [];
     for (const fk of formKeys) {
       const xi = xiMap[fk];
@@ -803,61 +933,15 @@
         ? T.classifyFormationFit(xi.totalScore, maxScore)
         : { fitPct: 100, fitTier: 'great', fitLabel: 'Great Fit' };
 
-      // Pilih kombinasi Style x Line x Pass x Focus terbaik untuk formasi ini
-      let bestCfg = null;
-      for (const stTry of allStyles) {
-        for (const [line, pass] of lpPresets) {
-          const uP = T.computeEngineSectorPower(xi, fk, {
-            isHome: true, crowdOver70: true, style: stTry, marking, defenseLine: line, passStyle: pass,
-          });
-          for (const focus of ['Center', 'Wings']) {
-            const sim = T.simulateMatchExpectation(uP, refOppPow, {
-              isHome: true, focus, oppFocus: 'Center', style: stTry, oppStyle: 'Balanced',
-            });
-            if (!bestCfg || sim.xPts > bestCfg.xPts || (sim.xPts === bestCfg.xPts && sim.winPct > bestCfg.winPct)) {
-              bestCfg = {
-                style: stTry,
-                styleFit: uP.styleFit !== undefined ? uP.styleFit : 1.0,
-                styleEnergy: uP.styleEnergy !== undefined ? uP.styleEnergy : 1.0,
-                styleCard: uP.styleCard !== undefined ? uP.styleCard : 1.0,
-                line,
-                pass,
-                focus,
-                xPts: sim.xPts,
-                winPct: sim.winPct,
-              };
-            }
-          }
-        }
-      }
-
-      const uPowH = T.computeEngineSectorPower(xi, fk, {
-        isHome: true, crowdOver70: true, style: bestCfg.style, marking, defenseLine: bestCfg.line, passStyle: bestCfg.pass,
+      const refined = screenTacticalCombosMC(xi, fk, refOppPow, {
+        allStyles, isHome: true, neutral: false, baseMarking,
+        oppFocus: 'Center', oppStyle: 'Balanced', missMul: 1.0, uCondOpts: { cardMul: 1.0 },
       });
-      const uPowA = T.computeEngineSectorPower(xi, fk, {
-        isHome: false, crowdOver70: true, style: bestCfg.style, marking, defenseLine: bestCfg.line, passStyle: bestCfg.pass,
-      });
-      const uRed = redProbForMC(uPowH, 1.0);
-
-      let wins = 0, draws = 0, losses = 0, totGf = 0, totGa = 0, cs = 0;
-      const tierStats = [{ w: 0, n: 0 }, { w: 0, n: 0 }, { w: 0, n: 0 }];
-
-      for (let it = 0; it < scenarios.length; it++) {
-        const sc = scenarios[it];
-        const uPow = sc.isHome ? uPowH : uPowA;
-        const uRates = computeSideLanceRatesMC(uPow, sc.oppPow, sc.isHome, false, bestCfg.focus, bestCfg.style, 1.0);
-        const oRates = computeSideLanceRatesMC(sc.oppPow, uPow, !sc.isHome, false, sc.oppFocus, sc.oppStyle, 1.0);
-        const res = simulateMatchOnceMC(uRates, oRates, uRed, sc.oppRed, rnd);
-        totGf += res.gf;
-        totGa += res.ga;
-        if (res.ga === 0) cs++;
-        tierStats[sc.tier].n++;
-        if (res.gf > res.ga) { wins++; tierStats[sc.tier].w++; }
-        else if (res.gf === res.ga) draws++;
-        else losses++;
-      }
-
-      const N = scenarios.length;
+      screenedByForm[fk] = refined;
+      const bestCfg = refined[0] || {
+        fk, xi, st: 'Balanced', line: 'normal', pass: 'mixed', focus: 'Center', marking: baseMarking, falseNine: null,
+      };
+      const stats = simOnScenarios(xi, fk, bestCfg);
       const lineLbl = bestCfg.line === 'high' ? 'Tinggi' : (bestCfg.line === 'low' ? 'Rendah' : 'Normal');
       const passLbl = bestCfg.pass === 'short' ? 'Pendek' : (bestCfg.pass === 'long' ? 'Panjang' : 'Campur');
       rows.push({
@@ -870,23 +954,26 @@
         wrongFootCount: xi.wrongFootCount,
         hasFormationBug: Boolean(xi.hasFormationBug),
         ...fitInfo,
-        bestStyle: bestCfg.style,
-        bestStyleFit: bestCfg.styleFit,
+        bestStyle: bestCfg.st,
+        bestStyleFit: stats.styleFit,
         bestLine: bestCfg.line,
         bestPass: bestCfg.pass,
         bestLineLabel: lineLbl,
         bestPassLabel: passLbl,
         bestFocus: bestCfg.focus,
-        winPct: U.roundTo((wins * 100) / N, 1),
-        drawPct: U.roundTo((draws * 100) / N, 1),
-        lossPct: U.roundTo((losses * 100) / N, 1),
-        xPts: U.roundTo((wins * 3 + draws) / N, 3),
-        xGF: U.roundTo(totGf / N, 2),
-        xGA: U.roundTo(totGa / N, 2),
-        csPct: U.roundTo((cs * 100) / N, 1),
-        vsWeakWin: tierStats[0].n ? U.roundTo((tierStats[0].w * 100) / tierStats[0].n, 1) : 0,
-        vsEqualWin: tierStats[1].n ? U.roundTo((tierStats[1].w * 100) / tierStats[1].n, 1) : 0,
-        vsStrongWin: tierStats[2].n ? U.roundTo((tierStats[2].w * 100) / tierStats[2].n, 1) : 0,
+        bestMarking: bestCfg.marking,
+        bestFalseNine: bestCfg.falseNine,
+        winPct: stats.winPct,
+        drawPct: stats.drawPct,
+        lossPct: stats.lossPct,
+        xPts: stats.xPts,
+        xGF: stats.xGF,
+        xGA: stats.xGA,
+        csPct: stats.csPct,
+        redPct: stats.redPct,
+        vsWeakWin: stats.vsWeakWin,
+        vsEqualWin: stats.vsEqualWin,
+        vsStrongWin: stats.vsStrongWin,
       });
     }
 
@@ -895,6 +982,37 @@
       return (b.xPts - a.xPts) || (b.winPct - a.winPct);
     });
 
+    const topRow = rows[0] || null;
+    const markingCompare = [];
+    const styleRankTop = [];
+    if (topRow) {
+      const topXi = xiMap[topRow.formation];
+      for (const mk of MARKINGS_ALL) {
+        const ms = simOnScenarios(topXi, topRow.formation, {
+          st: topRow.bestStyle, line: topRow.bestLine, pass: topRow.bestPass,
+          focus: topRow.bestFocus, marking: mk, falseNine: topRow.bestFalseNine,
+        });
+        markingCompare.push({
+          marking: mk, winPct: ms.winPct, drawPct: ms.drawPct, lossPct: ms.lossPct,
+          xPts: ms.xPts, redPct: ms.redPct, xGF: ms.xGF, xGA: ms.xGA,
+        });
+      }
+      const topStyles = (screenedByForm[topRow.formation] || []).slice(0, 5);
+      for (const scfg of topStyles) {
+        const ss = simOnScenarios(topXi, topRow.formation, scfg);
+        styleRankTop.push({
+          style: scfg.st, styleFit: ss.styleFit,
+          line: scfg.line, pass: scfg.pass,
+          lineLabel: scfg.line === 'high' ? 'Tinggi' : (scfg.line === 'low' ? 'Rendah' : 'Normal'),
+          passLabel: scfg.pass === 'short' ? 'Pendek' : (scfg.pass === 'long' ? 'Panjang' : 'Campur'),
+          focus: scfg.focus, marking: scfg.marking,
+          winPct: ss.winPct, drawPct: ss.drawPct, lossPct: ss.lossPct,
+          xPts: ss.xPts, redPct: ss.redPct,
+        });
+      }
+      styleRankTop.sort((a, b) => (b.xPts - a.xPts) || (b.winPct - a.winPct));
+    }
+
     const t1 = (typeof performance !== 'undefined' && performance.now) ? performance.now() : Date.now();
     return {
       iterationsPerForm,
@@ -902,6 +1020,8 @@
       elapsedMs: Math.round(t1 - t0),
       bestOverall: rows[0] || null,
       bestGreatFit: rows.find(r => r.fitTier === 'great' && !r.hasFormationBug) || rows[0] || null,
+      markingCompare,
+      styleRankTop,
       rows,
     };
   }
@@ -914,29 +1034,47 @@
     const t0 = (typeof performance !== 'undefined' && performance.now) ? performance.now() : Date.now();
     const list = Array.isArray(userRoster) ? userRoster : [];
     if (!list.length || !oppXi) {
-      return { iterations: 0, elapsedMs: 0, best: null, candidates: [], aiStyleProbs: [] };
+      return { iterations: 0, elapsedMs: 0, best: null, warRecMc: null, candidates: [], markingCompare: [], styleCompareMc: [], aiStyleProbs: [] };
     }
 
-    const iterations = U.clamp(U.safeInt(opts.iterations, 1000), 150, 5000);
+    const iterations = U.clamp(U.safeInt(opts.iterations, 1000), 200, 5000);
     const isHome = opts.isHome !== undefined ? Boolean(opts.isHome) : true;
     const neutral = Boolean(opts.neutral);
     const foreignCap = U.safeInt(opts.foreignCap, 7);
     const userCountry = String(opts.userCountry || '');
     const repLevel = U.safeInt(opts.repLevel, 3);
-    const marking = String(opts.marking || 'Heavy');
+    const safeRotate = Boolean(opts.safeRotate);
+    const baseMarking = normalizeMarkKeyMC(opts.recMarking || opts.marking || 'Heavy');
     const condF = (opts.condFactors && typeof opts.condFactors === 'object') ? opts.condFactors : {};
     const missMul = U.safeNum(condF.missMul, 1.0);
     const uCondOpts = {
       altHit: U.safeNum(condF.altHit, 0),
       energyMul: U.safeNum(condF.userEnergyMul, 1.0),
-      cardMul: condF.userCardMul,
+      cardMul: condF.userCardMul !== undefined ? condF.userCardMul : 1.0,
       ...(opts.morale !== undefined && opts.morale !== null ? { morale: U.safeNum(opts.morale, 0) } : {}),
     };
     const oCondOpts = {
       altHit: U.safeNum(condF.altHit, 0),
       energyMul: U.safeNum(condF.oppEnergyMul, 1.0),
-      cardMul: condF.oppCardMul,
+      cardMul: condF.oppCardMul !== undefined ? condF.oppCardMul : 1.0,
     };
+
+    let excludeIds = null;
+    if (opts.excludeIds instanceof Set && opts.excludeIds.size) {
+      if (list.filter(p => !p.injured && !p.suspended && !opts.excludeIds.has(p.id)).length >= 14) {
+        excludeIds = opts.excludeIds;
+      }
+    } else if (Array.isArray(opts.excludeIds) && opts.excludeIds.length) {
+      const candSet = new Set(opts.excludeIds);
+      if (list.filter(p => !p.injured && !p.suspended && !candSet.has(p.id)).length >= 14) {
+        excludeIds = candSet;
+      }
+    } else if (safeRotate) {
+      const availNonYellow = list.filter(p => !p.injured && !p.suspended && !p.yellowRisk);
+      if (availNonYellow.length >= 14) {
+        excludeIds = new Set(list.filter(p => p.yellowRisk).map(p => p.id));
+      }
+    }
 
     const allFormKeys = [...Object.keys(C.FORMATIONS || {})];
     const actRaw = String(opts.activeFormationRaw || '').trim();
@@ -945,13 +1083,13 @@
     let maxFormScore = 0;
     const xiAll = {};
     for (const fk of allFormKeys) {
-      const xi = T.solveBestXi(list, fk, foreignCap, userCountry, null, false, repLevel, true);
+      const xi = T.solveBestXi(list, fk, foreignCap, userCountry, excludeIds, safeRotate, repLevel, true);
       xiAll[fk] = xi;
       if (!xi.hasFormationBug && xi.totalScore > maxFormScore) maxFormScore = xi.totalScore;
     }
 
     const seedCands = [
-      opts.recFormation, actRaw, '3-2-2-3 WM', '3-4-1-2', '3-5-2', '4-3-3', '4-2-3-1', '4-4-2',
+      opts.recFormation, actRaw, '3-2-2-3 WM', '3-4-1-2', '3-5-2', '4-3-3', '4-2-3-1', '4-4-2', '4-3-3 Tiki', '4-2-1-3 Gegen', '5-3-2 Catenaccio',
     ].filter(Boolean);
     const candForms = [];
     for (const f of seedCands) {
@@ -972,43 +1110,62 @@
     const oppFocus = aiInfo.aiFocus || 'Center';
     const oppForm = oppXi.formation || '4-4-2';
 
-    const oppPowByStyle = {};
-    const oppRatesCache = {};
+    const oppPowScreen = {};
+    const oppPowMc = {};
     for (const ap of aiProbs) {
-      oppPowByStyle[ap.style] = T.computeEngineSectorPower(oppXi, oppForm, {
+      oppPowScreen[ap.style] = T.computeEngineSectorPower(oppXi, oppForm, {
         isHome: !isHome, neutral, crowdOver70: true, style: ap.style, marking: 'Heavy', ...oCondOpts,
+      });
+      oppPowMc[ap.style] = T.computeEngineSectorPower(oppXi, oppForm, {
+        isHome: !isHome, neutral, crowdOver70: true, style: ap.style, marking: 'Heavy', skipRedMul: true, ...oCondOpts,
       });
     }
 
     const allStyles = (C.PLAY_STYLES_ALL || ['balanced', 'offensive', 'counter', 'defensive', 'possession', 'vertical', 'direct', 'highPress', 'counterPress', 'lowBlock'])
       .map(k => (typeof T.styleDisplayLabel === 'function' ? T.styleDisplayLabel(k) : k));
-    const lpPresets = [['high', 'short'], ['high', 'mixed'], ['normal', 'mixed']];
-    const mainOppPow = oppPowByStyle[aiInfo.aiStyle] || Object.values(oppPowByStyle)[0];
+    const mainOppPow = oppPowScreen[aiInfo.aiStyle] || Object.values(oppPowScreen)[0];
 
     const comboDefs = [];
+    const screenedByForm = {};
     for (const fk of candForms) {
       const xi = xiAll[fk];
-      const byStyle = [];
-      for (const st of allStyles) {
-        let bestLP = null;
-        for (const [line, pass] of lpPresets) {
-          const uP = T.computeEngineSectorPower(xi, fk, {
-            isHome, neutral, crowdOver70: true, style: st, marking, defenseLine: line, passStyle: pass, ...uCondOpts,
-          });
-          for (const focus of ['Center', 'Wings']) {
-            const sim = T.simulateMatchExpectation(uP, mainOppPow, {
-              isHome, neutral, focus, oppFocus, style: st, oppStyle: aiInfo.aiStyle, missMul,
-            });
-            if (!bestLP || sim.xPts > bestLP.xPts) {
-              bestLP = { fk, xi, st, line, pass, focus, uPow: uP, xPts: sim.xPts };
-            }
-          }
-        }
-        if (bestLP) byStyle.push(bestLP);
-      }
-      byStyle.sort((a, b) => b.xPts - a.xPts);
-      for (const pick of byStyle.slice(0, 2)) {
+      const refined = screenTacticalCombosMC(xi, fk, mainOppPow, {
+        allStyles, isHome, neutral, baseMarking,
+        oppFocus, oppStyle: aiInfo.aiStyle, missMul, uCondOpts,
+      });
+      screenedByForm[fk] = refined;
+      for (const pick of refined.slice(0, 2)) {
         comboDefs.push(pick);
+      }
+    }
+
+    // Pastikan kombinasi persis War Room Markov ikut disimulasikan untuk 1:1 parity
+    const recForm = opts.recFormation && xiAll[opts.recFormation] ? opts.recFormation : null;
+    if (recForm) {
+      const rXi = xiAll[recForm];
+      const rSt = opts.recStyle || 'Balanced';
+      const rLine = (typeof T.normalizeDefenseLine === 'function') ? T.normalizeDefenseLine(opts.recLine) : (opts.recLine || 'normal');
+      const rPass = (typeof T.normalizePassStyle === 'function') ? T.normalizePassStyle(opts.recPass) : (opts.recPass || 'mixed');
+      const rFocus = opts.recFocus || 'Center';
+      const rMark = normalizeMarkKeyMC(opts.recMarking || 'Heavy');
+      const rF9Id = opts.recFalseNineId || null;
+      let rF9Obj = null;
+      if (rF9Id && Array.isArray(rXi.xi)) {
+        const hit = rXi.xi.find(x => x && x.player && x.player.id === rF9Id);
+        if (hit) rF9Obj = { id: hit.player.id, name: hit.player.name, pos: hit.player.pos };
+      }
+      const matchIdx = comboDefs.findIndex(c => (
+        c.fk === recForm && c.st === rSt && c.line === rLine && c.pass === rPass
+        && c.focus === rFocus && c.marking === rMark
+        && ((c.falseNine ? c.falseNine.id : null) === (rF9Obj ? rF9Obj.id : null))
+      ));
+      if (matchIdx >= 0) {
+        comboDefs[matchIdx].isWarRec = true;
+      } else {
+        comboDefs.push({
+          fk: recForm, xi: rXi, st: rSt, line: rLine, pass: rPass, focus: rFocus,
+          marking: rMark, falseNine: rF9Obj, isWarRec: true,
+        });
       }
     }
 
@@ -1018,25 +1175,29 @@
       rolledOppStyles[it] = sampleWeightedStyleMC(aiProbs, rnd);
     }
 
-    const results = [];
-    for (let cIdx = 0; cIdx < comboDefs.length; cIdx++) {
-      const cb = comboDefs[cIdx];
+    function simComboMc(cb) {
+      const f9Id = cb.falseNine ? cb.falseNine.id : null;
+      const uPowMC = T.computeEngineSectorPower(cb.xi, cb.fk, {
+        isHome, neutral, crowdOver70: true, style: cb.st, marking: cb.marking,
+        defenseLine: cb.line, passStyle: cb.pass, falseNineId: f9Id,
+        skipRedMul: true, ...uCondOpts,
+      });
+      const uRed = uPowMC.redProb !== undefined ? uPowMC.redProb : redProbForMC(uPowMC, U.safeNum(condF.userCardMul, 1.0));
       const fitInfo = (typeof T.classifyFormationFit === 'function')
         ? T.classifyFormationFit(cb.xi.totalScore, maxFormScore)
         : { fitPct: 100, fitTier: 'great', fitLabel: 'Great Fit' };
-      const uRed = redProbForMC(cb.uPow, U.safeNum(condF.userCardMul, 1.0));
 
       const pairRates = {};
       for (const ap of aiProbs) {
-        const oP = oppPowByStyle[ap.style];
+        const oP = oppPowMc[ap.style];
         pairRates[ap.style] = {
-          u: computeSideLanceRatesMC(cb.uPow, oP, isHome, neutral, cb.focus, cb.st, missMul),
-          o: computeSideLanceRatesMC(oP, cb.uPow, !isHome, neutral, oppFocus, ap.style, missMul),
-          oRed: oppRatesCache[ap.style] || (oppRatesCache[ap.style] = redProbForMC(oP, U.safeNum(condF.oppCardMul, 1.0))),
+          u: computeSideLanceRatesMC(uPowMC, oP, isHome, neutral, cb.focus, cb.st, missMul),
+          o: computeSideLanceRatesMC(oP, uPowMC, !isHome, neutral, oppFocus, ap.style, missMul),
+          oRed: oP.redProb !== undefined ? oP.redProb : redProbForMC(oP, U.safeNum(condF.oppCardMul, 1.0)),
         };
       }
 
-      let wins = 0, draws = 0, losses = 0, totGf = 0, totGa = 0, cs = 0, btts = 0;
+      let wins = 0, draws = 0, losses = 0, totGf = 0, totGa = 0, cs = 0, btts = 0, uReds = 0, oReds = 0;
       const scoreCounts = Object.create(null);
 
       for (let it = 0; it < iterations; it++) {
@@ -1047,6 +1208,8 @@
         totGa += mRes.ga;
         if (mRes.ga === 0) cs++;
         if (mRes.gf > 0 && mRes.ga > 0) btts++;
+        if (mRes.uRed) uReds++;
+        if (mRes.oRed) oReds++;
         const skey = mRes.gf + '-' + mRes.ga;
         scoreCounts[skey] = (scoreCounts[skey] || 0) + 1;
         if (mRes.gf > mRes.ga) wins++;
@@ -1061,16 +1224,19 @@
 
       const lineLbl = cb.line === 'high' ? 'Tinggi' : (cb.line === 'low' ? 'Rendah' : 'Normal');
       const passLbl = cb.pass === 'short' ? 'Pendek' : (cb.pass === 'long' ? 'Panjang' : 'Campur');
-      results.push({
+      return {
         formation: cb.fk,
         baseFormation: cb.xi.baseFormation || cb.fk.split('~')[0],
         style: cb.st,
-        styleFit: cb.uPow.styleFit !== undefined ? cb.uPow.styleFit : 1.0,
+        styleFit: uPowMC.styleFit !== undefined ? uPowMC.styleFit : 1.0,
         line: cb.line,
         pass: cb.pass,
         lineLabel: lineLbl,
         passLabel: passLbl,
         focus: cb.focus,
+        marking: cb.marking,
+        falseNine: cb.falseNine || null,
+        isWarRec: Boolean(cb.isWarRec),
         ...fitInfo,
         avgScore: cb.xi.avgScore,
         wrongFootCount: cb.xi.wrongFootCount,
@@ -1082,20 +1248,55 @@
         xGA: U.roundTo(totGa / iterations, 2),
         csPct: U.roundTo((cs * 100) / iterations, 1),
         bttsPct: U.roundTo((btts * 100) / iterations, 1),
+        redPct: U.roundTo((uReds * 100) / iterations, 1),
+        oppRedPct: U.roundTo((oReds * 100) / iterations, 1),
         topScores,
-      });
+      };
     }
 
+    const results = comboDefs.map(simComboMc);
     results.sort((a, b) => (b.xPts - a.xPts) || (b.winPct - a.winPct));
+    const warRecMc = results.find(r => r.isWarRec) || null;
+    const best = results[0] || null;
     const top6 = results.slice(0, 6);
+
+    const markingCompare = [];
+    const styleCompareMc = [];
+    if (best) {
+      const bestXi = xiAll[best.formation];
+      for (const mk of MARKINGS_ALL) {
+        const ms = simComboMc({
+          fk: best.formation, xi: bestXi, st: best.style, line: best.line, pass: best.pass,
+          focus: best.focus, marking: mk, falseNine: best.falseNine, isWarRec: false,
+        });
+        markingCompare.push({
+          marking: mk, winPct: ms.winPct, drawPct: ms.drawPct, lossPct: ms.lossPct,
+          xPts: ms.xPts, redPct: ms.redPct, xGF: ms.xGF, xGA: ms.xGA,
+        });
+      }
+      const topStCands = (screenedByForm[best.formation] || []).slice(0, 5);
+      for (const scb of topStCands) {
+        const ss = simComboMc(scb);
+        styleCompareMc.push({
+          style: ss.style, styleFit: ss.styleFit, lineLabel: ss.lineLabel, passLabel: ss.passLabel,
+          focus: ss.focus, marking: ss.marking,
+          winPct: ss.winPct, drawPct: ss.drawPct, lossPct: ss.lossPct, xPts: ss.xPts, redPct: ss.redPct,
+        });
+      }
+      styleCompareMc.sort((a, b) => (b.xPts - a.xPts) || (b.winPct - a.winPct));
+    }
+
     const t1 = (typeof performance !== 'undefined' && performance.now) ? performance.now() : Date.now();
     return {
       iterations,
       combosTested: comboDefs.length,
       elapsedMs: Math.round(t1 - t0),
       aiStyleProbs: aiProbs,
-      best: top6[0] || null,
+      best,
+      warRecMc,
       candidates: top6,
+      markingCompare,
+      styleCompareMc,
     };
   }
 

@@ -9,7 +9,7 @@ let warCondManual = {};
 let warCondSaveSig = '';
 let warBonusMode = 'auto'; // 'auto' | 'win' (+0.30) | 'miss' (-0.20)
 let warMcCache = {};
-let warMcIter = 500;
+let warMcIter = 1000;
 let warMcRunId = 0;
 
 function resetWarMcCache() {
@@ -33,13 +33,47 @@ function getWarOppXiForMc(fx) {
   };
 }
 
-function renderWarRoomMcResult(res, oppName, isRotate) {
+function renderWarRoomMcResult(res, oppName, isRotate, fx, viewWin) {
   const el = document.getElementById('wr-mc-body');
   if (!el || !res || !res.best) return;
   const b = res.best;
   const rows = Array.isArray(res.candidates) ? res.candidates : [b];
   const fitCls = b.fitTier === 'great' ? 'b-good' : (b.fitTier === 'good' ? 'b-sky' : 'b-muted');
   const topScStr = (b.topScores || []).map(ts => `<b>${ts.score}</b> (${ts.pct}%)`).join(' · ');
+  const warRec = res.warRecMc || null;
+  const syncRow = warRec || b;
+
+  // Sinkronkan badge Win% di strip atas & kartu Formasi Rekomendasi Tab War Room
+  const cheatWinEl = document.getElementById('wr-cheat-win');
+  if (cheatWinEl) {
+    cheatWinEl.className = `badge ${syncRow.winPct >= syncRow.lossPct ? 'b-good' : 'b-warn'} mono`;
+    cheatWinEl.textContent = `📊 ${syncRow.winPct}% W · ${syncRow.drawPct}% D · ${syncRow.lossPct}% L`;
+    if (viewWin !== undefined) {
+      cheatWinEl.title = `MC ${syncRow.winPct}% vs Markov Engine ${viewWin}% (${syncRow.formation} ${syncRow.style})`;
+    }
+  }
+  const formWinEl = document.getElementById('wr-form-win-badge');
+  if (formWinEl) {
+    formWinEl.textContent = `${syncRow.winPct}% Win`;
+    if (viewWin !== undefined) {
+      formWinEl.title = `Monte Carlo ${syncRow.winPct}% Win · Markov ${viewWin}% Win`;
+    }
+  }
+
+  const parityLine = warRec
+    ? `<div class="c-muted mono" style="margin-top:2px;font-size:10.5px">🔗 Sinkron Tab War (Markov ${viewWin ?? '-'}%): <b>${esc(fmtForm(warRec.formation))}</b> · ${esc(warRec.style)} · Mark ${esc(warRec.marking)}${warRec.falseNine ? ` · F9 ${esc(warRec.falseNine.name)}` : ''} → MC <b class="c-green">${warRec.winPct}% Win</b> (xPts ${warRec.xPts} · 🟥 ${warRec.redPct}%)</div>`
+    : '';
+  const mkRows = Array.isArray(res.markingCompare) ? res.markingCompare : [];
+  const stRows = Array.isArray(res.styleCompareMc) ? res.styleCompareMc : [];
+  const cmpHtml = (mkRows.length || stRows.length) ? `
+    <details class="glossary-inline" style="margin-top:6px">
+      <summary>🎚️ Simulasi 3 Marking &amp; Play Styles vs ${esc(oppName)} ▼</summary>
+      <div class="grid g2" style="gap:8px;margin-top:6px">
+        ${mkRows.length ? `<div class="tbl-wrap"><table style="font-size:10px"><thead><tr><th>Marking</th><th>W/D/L</th><th>xPts</th><th>🟥 Red%</th></tr></thead><tbody>${mkRows.map(m => `<tr class="${m.marking === b.marking ? 'hl-user' : ''}"><td><b>${esc(m.marking)}</b>${m.marking === b.marking ? ' <span class="badge b-good">✓</span>' : ''}</td><td class="mono"><b class="c-green">${m.winPct}</b>/${m.drawPct}/${m.lossPct}%</td><td class="mono"><b>${m.xPts}</b></td><td class="mono">${m.redPct}%</td></tr>`).join('')}</tbody></table></div>` : ''}
+        ${stRows.length ? `<div class="tbl-wrap"><table style="font-size:10px"><thead><tr><th>Play Style</th><th>Line/Pass</th><th>Win%</th><th>xPts</th></tr></thead><tbody>${stRows.map((s, i) => `<tr class="${i === 0 ? 'hl-user' : ''}"><td><b>${esc(s.style)}</b> <span class="c-muted">${Math.round((s.styleFit || 1) * 100)}%</span></td><td class="mono c-muted">${esc(s.lineLabel)}/${esc(s.passLabel)}</td><td class="mono c-green"><b>${s.winPct}%</b></td><td class="mono"><b>${s.xPts}</b></td></tr>`).join('')}</tbody></table></div>` : ''}
+      </div>
+    </details>` : '';
+
   el.innerHTML = `
     <div style="background:var(--card);border:1px solid rgba(56,189,248,.45);border-radius:9px;padding:8px 10px;margin-bottom:8px">
       <div class="flex-between" style="gap:6px;flex-wrap:wrap">
@@ -50,52 +84,60 @@ function renderWarRoomMcResult(res, oppName, isRotate) {
             <span class="badge ${fitCls}">${esc(b.fitLabel || 'Fit')}</span>
             <span class="badge b-info mono">${esc(b.style)} (Fit ${Math.round((b.styleFit || 1) * 100)}%)</span>
             <span class="badge b-accent mono">${esc(b.lineLabel)} · ${esc(b.passLabel)} · ${esc(b.focus)}</span>
+            <span class="badge b-sky mono">Mark: ${esc(b.marking || 'Heavy')}</span>
+            <span class="badge ${b.falseNine ? 'b-accent' : 'b-muted'} mono">${b.falseNine ? `⚡ F9: ${esc(b.falseNine.name)}` : 'F9: OFF'}</span>
           </div>
           <div class="mono" style="margin-top:3px;font-size:11.5px">
-            MC Win <b class="c-green">${b.winPct}%</b> (${b.drawPct}D/${b.lossPct}L) · xPts <b>${b.xPts}</b> · Clean Sheet <b class="c-sky">${b.csPct}%</b> · BTTS <b>${b.bttsPct}%</b>
+            MC Win <b class="c-green">${b.winPct}%</b> (${b.drawPct}D/${b.lossPct}L) · xPts <b>${b.xPts}</b> · CS <b class="c-sky">${b.csPct}%</b> · BTTS <b>${b.bttsPct}%</b> · 🟥 <b>${b.redPct ?? '-'}%</b> (Lawan ${b.oppRedPct ?? '-'}%)
           </div>
           ${topScStr ? `<div class="c-muted mono" style="margin-top:2px;font-size:10.5px">Skor Tersering: ${topScStr}</div>` : ''}
+          ${parityLine}
         </div>
         <button type="button" class="btn btn-sm btn-green" onclick="openFormInTab3('${escJs(b.formation)}', ${isRotate ? 'true' : 'false'})">⚽ Lihat XI</button>
       </div>
     </div>
-    <div class="tbl-wrap"><table style="font-size:10.5px">
-      <thead><tr><th>Formasi &amp; Gaya</th><th>Fit</th><th>W / D / L</th><th>xPts</th><th class="col-hide-mob">CS% · xG</th><th class="col-hide-mob">Top Skor</th></tr></thead>
+    <div class="tbl-wrap" style="margin-top:6px"><table style="font-size:10.5px">
+      <thead><tr><th>Formasi &amp; Gaya</th><th>Fit · Mark</th><th>W / D / L</th><th>xPts</th><th class="col-hide-mob">CS% · xG</th><th class="col-hide-mob">Top Skor</th></tr></thead>
       <tbody>${rows.map((c, idx) => {
         const cCls = c.fitTier === 'great' ? 'b-good' : (c.fitTier === 'good' ? 'b-sky' : 'b-muted');
         const ts0 = (c.topScores && c.topScores[0]) ? `${c.topScores[0].score} (${c.topScores[0].pct}%)` : '-';
+        const mkSh = c.marking === 'Very Heavy' ? 'V.Hvy' : (c.marking || 'Heavy');
         return `<tr class="${idx === 0 ? 'hl-user' : ''}" style="cursor:pointer" onclick="openFormInTab3('${escJs(c.formation)}', ${isRotate ? 'true' : 'false'})">
-          <td><b>${idx === 0 ? '🥇 ' : '#' + (idx + 1) + ' '}${esc(fmtForm(c.formation))}</b> · ${esc(c.style === 'Counter-Attack' ? 'Counter' : c.style)} <span class="c-muted mono">${esc(c.lineLabel)}/${esc(c.passLabel)}·${c.focus === 'Wings' ? 'W' : 'C'}</span></td>
-          <td><span class="badge ${cCls}">${esc(c.fitLabel || '-')}</span></td>
+          <td><b>${idx === 0 ? '🥇 ' : '#' + (idx + 1) + ' '}${esc(fmtForm(c.formation))}</b> · ${esc(c.style === 'Counter-Attack' ? 'Counter' : c.style)} <span class="c-muted mono">${esc(c.lineLabel)}/${esc(c.passLabel)}·${c.focus === 'Wings' ? 'W' : 'C'}${c.falseNine ? ` · ⚡F9` : ''}</span></td>
+          <td><span class="badge ${cCls}">${esc(c.fitLabel || '-')}</span> <span class="c-muted mono">${esc(mkSh)}</span></td>
           <td class="mono"><b class="c-green">${c.winPct}</b>/<span class="c-amber">${c.drawPct}</span>/<span class="c-red">${c.lossPct}%</span></td>
           <td class="mono"><b>${c.xPts}</b></td>
           <td class="mono col-hide-mob">${c.csPct}% · ${c.xGF}–${c.xGA}</td>
           <td class="mono col-hide-mob">${ts0}</td>
         </tr>`;
       }).join('')}</tbody>
-    </table></div>`;
+    </table></div>
+    ${cmpHtml}`;
 }
 
 function triggerWarRoomMatchMC(fx, optsState = {}) {
   const box = document.getElementById('wr-mc-box');
   if (!box || !fx || !fx.matchup) return;
-  const n = optsState.iter || warMcIter || 500;
+  const n = optsState.iter || warMcIter || 1000;
   if (optsState.iter) warMcIter = n;
+  const m = fx.matchup;
+  const rec = m.recommended || {};
   const condKey = `${warSimMode ? 'sim_' + (fx.oppId || '') : 'fx_' + activeMatchIdx}|${warWeather}|${warRef}|${warBonusMode}|${n}`;
-  const btnBar = [500, 1000, 2000].map(k => `<button type="button" class="btn btn-sm ${n === k ? 'btn-green' : ''}" onclick="setWarRoomMcIter(${k})">${k}×</button>`).join('');
+  const btnBar = [1000, 2000, 5000].map(k => `<button type="button" class="btn btn-sm ${n === k ? 'btn-green' : ''}" onclick="setWarRoomMcIter(${k})">${k}×</button>`).join('');
   box.innerHTML = `<div style="background:var(--bg2);border:1px solid var(--border);border-radius:11px;padding:11px">
     <div class="flex-between mb-8" style="gap:6px;flex-wrap:wrap">
       <div>
         <span class="kpi-lbl" style="margin:0">🎲 Monte Carlo Khusus Melawan ${esc(fx.oppName)}</span>
-        <div class="c-muted" style="font-size:10.5px">Simulasi stokastik 96-lance vs XI lawan &amp; probabilitas gaya AI (<code>chooseAITactics</code>).</div>
+        <div class="c-muted" style="font-size:10.5px">Simulasi stokastik 96-lance (Formasi × 10 Style × 3 Marking × 9 Line/Pass × F9) vs XI &amp; probabilitas AI lawan.</div>
       </div>
       <div style="display:flex;gap:5px;flex-wrap:wrap">${btnBar}</div>
     </div>
     <div id="wr-mc-body"><div class="c-muted mono" style="font-size:11px">⏳ Menjalankan ${n.toLocaleString('id-ID')} simulasi laga vs ${esc(fx.oppName)}...</div></div>
   </div>`;
 
+  const viewWin = (rec && rec.winPct !== undefined) ? rec.winPct : undefined;
   if (warMcCache[condKey]) {
-    renderWarRoomMcResult(warMcCache[condKey], fx.oppName, Boolean(fx.safeRotate));
+    renderWarRoomMcResult(warMcCache[condKey], fx.oppName, Boolean(fx.safeRotate), fx, viewWin);
     return;
   }
   const runner = window.LFQuantRunner;
@@ -105,8 +147,6 @@ function triggerWarRoomMatchMC(fx, optsState = {}) {
     return;
   }
 
-  const m = fx.matchup;
-  const rec = m.recommended || {};
   const mo = D.morale || null;
   const simMorale = mo ? (warBonusMode === 'win' ? mo.winSimMorale : (warBonusMode === 'miss' ? mo.missSimMorale : mo.totalMorale)) : 0;
   const condEngine = (window.LFEngine && LFEngine.tactics && typeof LFEngine.tactics.resolveMatchCondFactors === 'function')
@@ -115,7 +155,7 @@ function triggerWarRoomMatchMC(fx, optsState = {}) {
 
   const slimRoster = (typeof slimRosterForMc === 'function')
     ? slimRosterForMc()
-    : (D.roster || []).map(p => ({ id: p.id, name: p.name, pos: p.pos, force: p.force, effForce: p.effForce, age: p.age, foot: p.foot, nationality: p.nationality, s1: p.s1, s2: p.s2, energy: p.energy, injured: p.injured, suspended: p.suspended, star: p.star, top: p.top, starAwarded: p.starAwarded, mood: p.mood, fineSlump: p.fineSlump, ap: p.ap, apv: p.apv, adaptedPos: p.adaptedPos, adaptingPos: p.adaptingPos, adaptStage: p.adaptStage }));
+    : (D.roster || []).map(p => ({ id: p.id, name: p.name, pos: p.pos, force: p.force, effForce: p.effForce, age: p.age, foot: p.foot, nationality: p.nationality, s1: p.s1, s2: p.s2, energy: p.energy, injured: p.injured, suspended: p.suspended, star: p.star, top: p.top, starAwarded: p.starAwarded, mood: p.mood, moodTier: p.moodTier, minPct: p.minPct, potCap: p.potCap, yellowRisk: p.yellowRisk, fineSlump: p.fineSlump, ap: p.ap, apv: p.apv, adaptedPos: p.adaptedPos, adaptingPos: p.adaptingPos, adaptStage: p.adaptStage }));
   const oppXi = getWarOppXiForMc(fx);
   const myId = ++warMcRunId;
   runner.run('runMatchupMonteCarlo', slimRoster, oppXi, {
@@ -125,14 +165,22 @@ function triggerWarRoomMatchMC(fx, optsState = {}) {
     foreignCap: (D.meta && D.meta.foreignCap) || 7,
     userCountry: (D.meta && D.meta.country) || '',
     repLevel: (D.meta && D.meta.repLevel) !== undefined ? D.meta.repLevel : 3,
+    safeRotate: Boolean(fx.safeRotate),
+    excludeIds: (fx.safeRotate && Array.isArray(fx.yellowRisks) && fx.yellowRisks.length) ? fx.yellowRisks.map(y => y.id) : null,
     activeFormationRaw: (D.meta && (D.meta.activeFormationRaw || D.meta.activeFormation)) || '4-3-3',
     recFormation: rec.formation || '3-2-2-3 WM',
-    marking: m.marking || 'Heavy',
+    recStyle: m.playStyle || 'Balanced',
+    recLine: m.defenseLine || 'normal',
+    recPass: m.passStyle || 'mixed',
+    recFocus: m.attackFocus || 'Center',
+    recMarking: m.markingKey || m.marking || 'Heavy',
+    recFalseNineId: (m.falseNine && m.falseNineTarget) ? m.falseNineTarget.id : null,
+    marking: m.markingKey || m.marking || 'Heavy',
     condFactors: condEngine,
     morale: simMorale,
   }).then(res => {
     warMcCache[condKey] = res;
-    if (myId === warMcRunId) renderWarRoomMcResult(res, fx.oppName, Boolean(fx.safeRotate));
+    if (myId === warMcRunId) renderWarRoomMcResult(res, fx.oppName, Boolean(fx.safeRotate), fx, viewWin);
   }).catch(err => {
     const bEl = document.getElementById('wr-mc-body');
     if (myId === warMcRunId && bEl) bEl.innerHTML = `<div class="c-amber">MC gagal: ${esc((err && err.message) || err)}</div>`;
@@ -140,7 +188,7 @@ function triggerWarRoomMatchMC(fx, optsState = {}) {
 }
 
 function setWarRoomMcIter(n) {
-  warMcIter = Number(n) || 500;
+  warMcIter = Number(n) || 1000;
   renderTab2();
 }
 
@@ -1151,7 +1199,7 @@ function renderWarRoomMatchCard(fx, isFirstOfficial) {
           <div style="margin-top:3px;display:flex;align-items:center;gap:6px;flex-wrap:wrap">
             <span style="font-size:19px;font-weight:900" class="mono c-green">${esc(fmtForm(rec.formation))}</span>
             <span class="badge ${m.keepActive ? 'b-good' : 'b-info'}">${m.keepActive ? '✓ PERTAHANKAN' : `🔄 GANTI (+${m.scoreGain}% W)`}</span>
-            ${viewWin !== undefined ? `<span class="badge b-good mono">${viewWin}% Win</span>` : ''}
+            ${viewWin !== undefined ? `<span id="wr-form-win-badge" class="badge b-good mono">${viewWin}% Win</span>` : ''}
             ${m.falseNine && m.falseNineTarget ? `<span class="badge b-accent">⚡ F9: ${esc(m.falseNineTarget.name)}</span>` : ''}
           </div>
         </div>

@@ -338,8 +338,16 @@ function runStage2Engine(savePath) {
   // 2. Best XI & Rotation XI & War Room Matchup Parity
   assert.strictEqual(D.bestXi.xi.length, 11, 'Best XI harus tepat 11 pemain');
   assert.strictEqual(D.rotXi.xi.length, 11, 'Rotation XI harus tepat 11 pemain');
+  for (const rSlot of D.rotXi.xi) {
+    const pObj = D.roster.find(x => x.id === rSlot.id);
+    if (pObj) {
+      const evPure = global.LFEngine.tactics.evalPlayerForSlot(pObj, rSlot.slot, true, D.meta.repLevel, rSlot.ruleId, true);
+      assert.ok(Math.abs(rSlot.score - Math.round(evPure.score * 10) / 10) < 0.11, `Rotation XI score untuk ${rSlot.name} (${rSlot.score}) tidak boleh terinflasi rotationBias (real ${evPure.score})`);
+    }
+  }
   if (D.upcoming.length > 0 && D.upcoming[0].matchup) {
-    const m0 = D.upcoming[0].matchup;
+    const fx0 = D.upcoming[0];
+    const m0 = fx0.matchup;
     assert(Array.isArray(m0.styleCompare) && m0.recommended, 'Matchup styleCompare/recommended hilang');
     const recRow = m0.styleCompare.find(s => s.style === m0.recommended.optStyle);
     assert(recRow, `styleCompare tidak memuat optStyle ${m0.recommended.optStyle}`);
@@ -350,23 +358,40 @@ function runStage2Engine(savePath) {
     );
     const Q = global.LFEngine.quant;
     const uMc = Q.runUniversalFormationMonteCarlo(D.roster, {
-      iterationsPerForm: 60,
+      iterationsPerForm: 80,
       foreignCap: D.meta.foreignCap,
       userCountry: D.meta.country,
       repLevel: D.meta.repLevel,
       activeFormationRaw: D.meta.activeFormationRaw,
     });
     assert.ok(uMc.rows.length >= 25 && uMc.bestOverall && uMc.bestOverall.fitTier, 'Universal Formation MC harus menguji >=25 formasi & fitTier');
-    const oppXi0 = D.upcoming[0].oppXi || { formation: D.upcoming[0].oppFormation, avgScore: D.upcoming[0].oppAvg, xi: [] };
+    assert.strictEqual(uMc.markingCompare.length, 3, 'Universal MC harus mengembalikan markingCompare 3 tier');
+    const oppXi0 = fx0.oppXi || { formation: fx0.oppFormation, avgScore: fx0.oppAvg, xi: [] };
     const wMc = Q.runMatchupMonteCarlo(D.roster, oppXi0, {
-      iterations: 200,
-      isHome: Boolean(D.upcoming[0].isHome),
+      iterations: 1000,
+      isHome: Boolean(fx0.isHome),
+      neutral: Boolean(fx0.neutral),
       foreignCap: D.meta.foreignCap,
       userCountry: D.meta.country,
       repLevel: D.meta.repLevel,
+      safeRotate: Boolean(fx0.safeRotate),
+      excludeIds: (fx0.safeRotate && Array.isArray(fx0.yellowRisks) && fx0.yellowRisks.length) ? fx0.yellowRisks.map(y => y.id) : null,
+      activeFormationRaw: D.meta.activeFormationRaw,
       recFormation: m0.recommended.formation,
+      recStyle: m0.playStyle,
+      recLine: m0.defenseLine,
+      recPass: m0.passStyle,
+      recFocus: m0.attackFocus,
+      recMarking: m0.markingKey || m0.marking || 'Heavy',
+      recFalseNineId: (m0.falseNine && m0.falseNineTarget) ? m0.falseNineTarget.id : null,
+      condFactors: m0.condFactors,
+      morale: D.morale ? D.morale.totalMorale : 0,
     });
     assert.ok(wMc.best && Array.isArray(wMc.candidates) && wMc.candidates.length >= 1 && Array.isArray(wMc.best.topScores), 'War Room Matchup MC harus mengembalikan kandidat & topScores');
+    assert.strictEqual(wMc.markingCompare.length, 3, 'War Room MC harus mengembalikan markingCompare 3 tier');
+    assert.ok(wMc.warRecMc, 'War Room MC harus mengembalikan warRecMc untuk sinkronisasi Markov 1:1');
+    const parityDiff = Math.abs(wMc.warRecMc.winPct - m0.recommended.winPct);
+    assert.ok(parityDiff <= 4.0, `Sinkronisasi War Room MC (${wMc.warRecMc.winPct}%) vs Markov (${m0.recommended.winPct}%) terlalu jauh: diff=${parityDiff.toFixed(1)}%`);
   }
   assert.ok(Array.isArray(D.formCompare) && D.formCompare.every(f => f.fitTier && f.fitLabel), 'Semua D.formCompare harus punya fitTier & fitLabel');
 
