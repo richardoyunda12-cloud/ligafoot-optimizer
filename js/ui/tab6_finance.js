@@ -85,6 +85,7 @@ function renderTab6() {
           <div class="mono">• Sponsor Tetap: <b>${fmtM(b.fixedSponsor ?? b.sponsors)}</b></div>
           ${b.varSponsor ? `<div class="mono">• Sponsor Bulanan: <b>${fmtM(b.varSponsor)}</b></div>` : ''}
           <div class="mono">• Naming Rights (/12): <b>${fmtM(b.naming)}</b></div>
+          <div class="mono" title="${esc(tipFor('ADS'))}">• Papan Iklan Stadion (Ads): <b class="c-sky">${fmtM(b.ads || 0)}</b>${cf.adsMeta && cf.adsMeta.occPct !== null ? ` <span class="c-muted">(${cf.adsMeta.occPct}% isi)</span>` : ''}</div>
           <div class="mono">• Iuran Member: <b>${fmtM(b.members)}</b></div>
           <div class="mono">• Club Shop: <b>${fmtM(b.shop)}</b></div>
         </div>
@@ -174,8 +175,19 @@ function renderTab6() {
     if (pg.league) items.push(`<div>• <b>${esc(pg.league.name || 'Liga')}:</b> ${formatPresTarget('league', pg.league.target)}</div>`);
     if (pg.cup) items.push(`<div>• <b>${esc(pg.cup.name || 'Piala')}:</b> ${formatPresTarget('cup', pg.cup.target)}</div>`);
     if (pg.cont) items.push(`<div>• <b>${esc(pg.cont.name || 'Kontinental')}:</b> ${formatPresTarget('cont', pg.cont.target)}</div>`);
+    if (Array.isArray(pg.extras) && pg.extras.length) {
+      for (const ex of pg.extras) {
+        if (!ex || typeof ex !== 'object') continue;
+        const exLbl = ex.label || ex.name || ex.kind || 'Target Tambahan';
+        const exTgt = ex.target !== undefined ? formatPresTarget(ex.kind || 'extra', ex.target) : '';
+        items.push(`<div>• <b>${esc(exLbl)}:</b> ${esc(exTgt)} ${ex.done ? '<span class="badge b-good">✓</span>' : ''}</div>`);
+      }
+    }
     if (pg.last && pg.last.bonus) items.push(`<div class="c-green" style="margin-top:3px">🏆 Bonus Musim Lalu: <b class="mono">+${fmtM(pg.last.bonus)}</b></div>`);
-    if (items.length) pgHtml = '<div class="mt-12"><b>🎯 Target Presiden (M' + (pg.season || D.meta.season) + '):</b>' + items.join('') + '</div>';
+    if (pg.last && pg.last.fine) items.push(`<div class="c-amber" style="margin-top:3px">⚠ Denda Musim Lalu: <b class="mono">-${fmtM(pg.last.fine)}</b></div>`);
+    if (pg.last && pg.last.fired) items.push(`<div class="c-red" style="margin-top:3px">🚨 Evaluasi Dewan Musim Lalu: Terancam Pecat!</div>`);
+    const softBadge = pg.soft ? ' <span class="badge b-info">🛡️ Musim Adaptasi</span>' : '';
+    if (items.length) pgHtml = '<div class="mt-12"><b>🎯 Target Presiden (M' + (pg.season || D.meta.season) + '):</b>' + softBadge + items.join('') + '</div>';
   }
   const calcBtnHtml = needSponsorCalc
     ? `<div class="mt-12"><button type="button" class="btn btn-sm btn-green" onclick="goToView('t6','t6-calc')">🤝 Buka Kalkulator Sponsor →</button></div>`

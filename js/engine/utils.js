@@ -336,6 +336,7 @@
     shop: 'Club Shop (Jersey)',
     members: 'Iuran Member (Sócio)',
     naming: 'Naming Rights Stadion',
+    ads: 'Papan Iklan Stadion (Ads)',
     fines: 'Denda Pemain',
     salaries: 'Gaji Skuad',
     purchases: 'Pembelian Pemain',

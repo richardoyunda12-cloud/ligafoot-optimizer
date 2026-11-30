@@ -522,19 +522,31 @@ function computeLiveWarSim(fx, rec, m, activeWeather, activeRef, moraleOverride 
     ...(hasMoraleOv ? { morale: Number(moraleOverride) } : {}),
   };
 
+  const allStyles = (CFG && Array.isArray(CFG.PLAY_STYLES_ALL) && typeof Tac.styleDisplayLabel === 'function')
+    ? CFG.PLAY_STYLES_ALL.map(k => Tac.styleDisplayLabel(k))
+    : ['Balanced', 'Offensive', 'Counter-Attack', 'Defensive', 'Possession', 'Vertical', 'Direct', 'High Press', 'Counter Press', 'Low Block'];
   const styleSims = {};
-  for (const stTry of ['Balanced', 'Offensive', 'Counter-Attack', 'Defensive']) {
+  const stylePowMeta = {};
+  for (const stTry of allStyles) {
     const pTry = Tac.computeEngineSectorPower(uXiObj, rec.formation, {
       isHome: fx.isHome, crowdOver70: true, style: stTry, marking: liveMarking, falseNineId: f9Id, ...uCondOpts,
     });
     styleSims[stTry] = Tac.simulateMatchExpectation(pTry, oPowLive, {
       isHome: fx.isHome, neutral: Boolean(fx.neutral), focus: recFocus, oppFocus, style: stTry, oppStyle, missMul: newCondF.missMul,
     });
+    stylePowMeta[stTry] = {
+      styleKey: pTry.styleKey,
+      styleFit: pTry.styleFit,
+      energyMul: pTry.styleEnergy,
+      cardMul: pTry.styleCard,
+      isNew: Boolean(CFG && CFG.STYLE_EFFECTS && CFG.STYLE_EFFECTS[pTry.styleKey]),
+    };
   }
 
   let liveStyle = 'Balanced';
   let bestPts = styleSims.Balanced.xPts;
-  for (const stOpt of ['Offensive', 'Counter-Attack', 'Defensive']) {
+  for (const stOpt of allStyles) {
+    if (stOpt === 'Balanced') continue;
     if (styleSims[stOpt].xPts >= bestPts + 0.012) {
       liveStyle = stOpt;
       bestPts = styleSims[stOpt].xPts;
@@ -582,11 +594,12 @@ function computeLiveWarSim(fx, rec, m, activeWeather, activeRef, moraleOverride 
   }
 
   const enginePow = { ...finalPowRaw, ATK: finalSim.effAtkUser, atkMod: rec.atkMod || 0, defMod: rec.defMod || 0 };
-  const styleCompare = ['Balanced', 'Offensive', 'Counter-Attack', 'Defensive'].map(stName => ({
+  const styleCompare = allStyles.map(stName => ({
     ...styleSims[stName],
+    ...(stylePowMeta[stName] || {}),
     style: stName,
     isRec: stName === liveStyle,
-  }));
+  })).sort((a, b) => (b.isRec - a.isRec) || (b.xPts - a.xPts) || (b.winPct - a.winPct));
 
   const oCleanRatio = (redMulHeavy(1.0) / redMulHeavy(baseCondF.oppCardMul))
     * (fatMul(1.0) / fatMul(baseCondF.oppEnergyMul));
@@ -610,6 +623,7 @@ function computeLiveWarSim(fx, rec, m, activeWeather, activeRef, moraleOverride 
     uShots: finalSim.uShots,
     oShots: finalSim.oShots,
     playStyle: liveStyle,
+    playStyleFit: (stylePowMeta[liveStyle] && stylePowMeta[liveStyle].styleFit) !== undefined ? stylePowMeta[liveStyle].styleFit : 1.0,
     styleCompare,
     defenseLine: liveLine,
     passStyle: livePass,
@@ -641,7 +655,11 @@ function renderPreMatchDiffChecklist(fx, m, rec, refObj, isFirstOfficial, active
   const ll = D.lastLineup;
 
   const normStyle = s => {
-    const k = String(s || '').toLowerCase();
+    if (window.LFEngine && LFEngine.tactics && typeof LFEngine.tactics.normalizeStyleKey === 'function') {
+      return LFEngine.tactics.normalizeStyleKey(s);
+    }
+    const k = String(s || '').toLowerCase().replace(/[\s_-]+/g, '');
+    if (k === 'possession' || k === 'vertical' || k === 'direct' || k === 'highpress' || k === 'counterpress' || k === 'lowblock') return k;
     if (k.includes('off')) return 'offensive';
     if (k.includes('def')) return 'defensive';
     if (k.includes('counter')) return 'counter';
@@ -827,6 +845,7 @@ function renderWarRoomMatchCard(fx, isFirstOfficial) {
   const viewUShots = liveSim ? liveSim.uShots : (rec ? rec.uShots : undefined);
   const viewOShots = liveSim ? liveSim.oShots : (rec ? rec.oShots : undefined);
   const viewStyle = liveSim ? liveSim.playStyle : (m ? m.playStyle : '-');
+  const viewStyleFit = liveSim ? (liveSim.playStyleFit ?? 1.0) : (m ? (m.playStyleFit ?? 1.0) : 1.0);
   const viewStyleCompare = liveSim ? liveSim.styleCompare : (m ? m.styleCompare : []);
   const viewLineLbl = liveSim ? liveSim.defenseLineLabel : (m ? (m.defenseLineLabel || 'Normal') : 'Normal');
   const viewPassLbl = liveSim ? liveSim.passStyleLabel : (m ? (m.passStyleLabel || 'Campuran') : 'Campuran');
@@ -1048,16 +1067,26 @@ function renderWarRoomMatchCard(fx, isFirstOfficial) {
 
   const styleCmpRows = (Array.isArray(viewStyleCompare) && viewStyleCompare.length) ? `
     <details class="wr-xi-peek" style="margin-top:5px">
-      <summary>📊 Bandingkan 4 Gaya Main (Balanced · Off · Counter · Def)</summary>
+      <summary>📊 Bandingkan ${viewStyleCompare.length} Gaya Main (4 Klasik + 6 OTA 3.0.0)</summary>
       <div class="tbl-wrap" style="margin-top:5px">
         <table style="font-size:10px">
-          <thead><tr><th>Gaya Main</th><th>W / D / L</th><th>xPts</th><th>xG (Ball)</th></tr></thead>
-          <tbody>${viewStyleCompare.map(sc => `<tr class="${sc.isRec ? 'hl-user' : ''}">
-            <td><b>${esc(sc.style === 'Counter-Attack' ? 'Counter' : sc.style)}</b>${sc.isRec ? ' <span class="badge b-good">✓</span>' : ''}</td>
-            <td class="mono"><b class="c-green">${sc.winPct}</b>/<span class="c-amber">${sc.drawPct}</span>/<span class="c-red">${sc.lossPct}%</span></td>
-            <td class="mono"><b>${sc.xPts}</b></td>
-            <td class="mono">${sc.xGF}–${sc.xGA} <span class="c-muted">(${sc.possPct}%)</span></td>
-          </tr>`).join('')}</tbody>
+          <thead><tr><th>Gaya Main</th><th>Fit</th><th>W / D / L</th><th>xPts</th><th>xG (Ball)</th></tr></thead>
+          <tbody>${viewStyleCompare.map(sc => {
+            const fitPct = sc.isNew && sc.styleFit !== undefined ? `${Math.round(sc.styleFit * 100)}%` : '100%';
+            const fitCls = sc.isNew ? (sc.styleFit >= 1.0 ? 'c-green' : (sc.styleFit >= 0.8 ? 'c-sky' : 'c-amber')) : 'c-muted';
+            const ePct = sc.energyMul !== undefined ? Math.round((sc.energyMul - 1) * 100) : 0;
+            const cPct = sc.cardMul !== undefined ? Math.round((sc.cardMul - 1) * 100) : 0;
+            const extraTag = (ePct || cPct)
+              ? `<div class="c-muted mono" style="font-size:9px">${ePct ? `⚡${ePct > 0 ? '+' : ''}${ePct}%` : ''}${ePct && cPct ? ' ' : ''}${cPct ? `🟨${cPct > 0 ? '+' : ''}${cPct}%` : ''}</div>`
+              : '';
+            return `<tr class="${sc.isRec ? 'hl-user' : ''}">
+              <td><b>${esc(sc.style === 'Counter-Attack' ? 'Counter' : sc.style)}</b>${sc.isRec ? ' <span class="badge b-good">✓</span>' : ''}${extraTag}</td>
+              <td class="mono ${fitCls}">${fitPct}</td>
+              <td class="mono"><b class="c-green">${sc.winPct}</b>/<span class="c-amber">${sc.drawPct}</span>/<span class="c-red">${sc.lossPct}%</span></td>
+              <td class="mono"><b>${sc.xPts}</b></td>
+              <td class="mono">${sc.xGF}–${sc.xGA} <span class="c-muted">(${sc.possPct}%)</span></td>
+            </tr>`;
+          }).join('')}</tbody>
         </table>
       </div>
     </details>` : '';
@@ -1087,8 +1116,11 @@ function renderWarRoomMatchCard(fx, isFirstOfficial) {
       <div class="mb-8" style="background:var(--card);padding:6px 8px;border-radius:7px">
         <b>🤖 Prediksi AI Lawan:</b> <span class="badge b-warn">${esc(fx.aiStyle)}</span>
         <span class="badge b-accent">Fokus: ${esc(aiFocus)}</span>
+        ${(m.aiInfo && Array.isArray(m.aiInfo.aiStyleProbs) && m.aiInfo.aiStyleProbs.length > 1)
+          ? `<div class="c-muted mono" style="margin-top:3px;font-size:10px">Peluang gaya AI: ${m.aiInfo.aiStyleProbs.slice(0, 3).map(sp => `${esc(sp.style)} <b>${sp.probPct}%</b>`).join(' · ')}</div>`
+          : ''}
       </div>
-      <div class="mb-8"><b>Gaya Main:</b> <span class="badge b-good">${esc(viewStyle)}</span>
+      <div class="mb-8"><b>Gaya Main:</b> <span class="badge b-good">${esc(viewStyle)}</span>${viewStyleFit !== 1.0 ? ` <span class="badge ${viewStyleFit >= 1.0 ? 'b-sky' : 'b-warn'} mono" title="${esc(tipFor('STYLEFIT'))}">Fit ${Math.round(viewStyleFit * 100)}%</span>` : ''}
         <div class="c-muted" style="margin-top:2px">${esc(liveSim ? `Live simulasi kondisi ${wMeta.lbl} & wasit ${rMeta.lbl} menghasilkan xPts tertinggi pada ${viewStyle}.` : m.playReason)}</div>
         ${styleCmpRows}
       </div>

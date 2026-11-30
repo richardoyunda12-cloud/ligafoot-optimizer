@@ -279,9 +279,10 @@ function renderTab3Pitch() {
 
   const diffEl = document.getElementById('t3-rot-diff');
   if (diffEl) {
+    const fNote = (CFG && CFG.FORMATION_NOTES && CFG.FORMATION_NOTES[res.baseFormation || fk]) || '';
     const bugBanner = res.hasFormationBug && res.formationBugInfo
       ? `<div class="alert-item CRITICAL mb-8"><span class="badge b-crit">BUG 3-4-3 (#34992)</span><div style="font-size:11px"><b>${esc(res.formationBugInfo.title)}:</b> ${esc(res.formationBugInfo.desc)}</div></div>`
-      : '';
+      : (fNote ? `<div class="alert-item mb-8" style="border-color:rgba(56,189,248,.45)"><span class="badge b-info">CATATAN 4-2-4</span><div style="font-size:11px">${esc(fNote)}</div></div>` : '');
     if (isRot) {
       if (rotInPlayers.length) {
         const pairs = rotInPlayers.map((pin, idx) => {
@@ -321,7 +322,7 @@ function renderTab3Pitch() {
   const fkStr = String(res.baseFormation || fk || '').split('~')[0];
   const defSlots = res.xi.filter(a => ['LE', 'LD', 'Z', 'ZE', 'ZD', 'ZAG', 'LAT'].includes(a.slot));
   const isFiveBack = defSlots.length >= 5;
-  const is433 = fkStr.startsWith('4-3-3') || fkStr === '3-4-3' || fkStr === '4-2-4';
+  const is433 = fkStr.startsWith('4-3-3') || fkStr === '3-4-3' || fkStr.startsWith('4-2-4') || fkStr === '4-2-1-3 Gegen' || fkStr === '3-2-2-3 WM';
   const isMidWings = fkStr === '4-1-4-1' || fkStr === '4-4-1-1' || fkStr === '5-4-1' || fkStr === '3-4-1-2';
 
   const bands = { 0: [], 1: [], 2: [], 3: [], 4: [], 5: [], 6: [] };
@@ -370,7 +371,10 @@ function renderTab3Pitch() {
       const en = a.p.energy ?? 100;
       const enCol = en >= 90 ? '#10b981' : (en >= 80 ? '#38bdf8' : (en >= 65 ? '#f59e0b' : '#ef4444'));
       const ico = isRotIn ? '🔄 ' : (a.p.top ? '👑 ' : (a.p.star ? '⭐ ' : ''));
-      const penTag = a.p.fineSlump > 0 ? ` -${a.p.fineSlumpPct}%` : (a.wf ? ' ⚠' : '');
+      const apTag = (a.p.adaptedPos && a.p.adaptedPos === a.slot && a.p.pos !== a.slot)
+        ? ' +AP'
+        : ((a.p.adaptingPos && a.p.adaptStage === 'mid' && a.p.adaptingPos === a.slot) ? ' ~AP' : '');
+      const penTag = a.p.fineSlump > 0 ? ` -${a.p.fineSlumpPct}%` : (a.wf ? ' ⚠' : apTag);
       d.innerHTML = `
         <div class="pn">${ico}${esc(a.p.name)}</div>
         <div class="ps mono">${fmtPos(a.slot)} <b>${a.p.force}</b>${penTag} ${en}%</div>

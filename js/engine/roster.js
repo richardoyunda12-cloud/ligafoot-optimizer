@@ -80,6 +80,14 @@
     const rx = (dyn.rx !== undefined && dyn.rx !== null) ? U.safeInt(dyn.rx, 7) : 7;
     const rhythm = U.roundTo(T.rhythmOf(dyn), 2);
 
+    // OTA 3.0.0: Position Adaptation (ap & apv 0..100, >=34 partial 0.85x, >=100 penuh)
+    const rawAp = dyn.ap ? String(dyn.ap).trim().toUpperCase() : '';
+    const ap = (rawAp && C.EXACT_CAT && (rawAp in C.EXACT_CAT)) ? rawAp : (rawAp || null);
+    const apv = ap ? U.clamp(U.safeNum(dyn.apv, 0), 0, C.ADAPT_DONE || 100) : 0;
+    const adaptedPos = (ap && apv >= (C.ADAPT_DONE || 100)) ? ap : null;
+    const adaptingPos = (ap && apv < (C.ADAPT_DONE || 100)) ? ap : null;
+    const adaptStage = !ap ? null : (apv >= (C.ADAPT_DONE || 100) ? 'done' : (apv >= (C.ADAPT_MID_AT || 34) ? 'mid' : 'start'));
+
     const seasonGoals = U.safeInt(dyn.seasonGoals !== undefined ? dyn.seasonGoals : dyn.goals, 0);
     const seasonAssists = U.safeInt(dyn.seasonAssists !== undefined ? dyn.seasonAssists : dyn.assists, 0);
     const careerGoals = U.safeInt(dyn.careerGoals, 0);
@@ -252,6 +260,11 @@
       integration,
       rx,
       rhythm,
+      ap,
+      apv,
+      adaptedPos,
+      adaptingPos,
+      adaptStage,
       seasonGoals,
       seasonAssists,
       goals: seasonGoals,

@@ -50,6 +50,15 @@
     '4-3-3 def.': '4-3-3 Def',
     '4-3-3 ofe.': '4-3-3 Off',
     '4-2-3-1 Alas': '4-2-3-1 Wide',
+    '4-2-4': '4-2-4',
+    '4-3-3 Tiki': '4-3-3 Tiki',
+    '4-3-3 Total': '4-3-3 Total',
+    '4-2-1-3 Gegen': '4-2-1-3 Gegen',
+    '3-2-2-3 WM': '3-2-2-3 WM',
+    '5-3-2 Catenaccio': '5-3-2 Catenaccio',
+    '3-5-2 Conte': '3-5-2 Conte',
+    '4-2-4 Joga': '4-2-4 Joga',
+    '4-3-3 Tridente': '4-3-3 Tridente',
   };
 
   // Matriks Kompatibilitas Posisi (1.00 = natural, 0.99 = satu kategori, 0.70 = outOfPosition #21882)
@@ -103,22 +112,32 @@
   };
 
   const FORMATION_RULE_SLOTS = {
-    '4-4-2':        [0, 1, 2, 3, 5, 6, 7, 12, 13, 15, 16],
-    '4-4-2 def.':   [0, 1, 2, 3, 5, 6, 7, 6,  12, 15, 16],
-    '4-4-2 ofe.':   [0, 1, 2, 3, 5, 6, 12, 13, 12, 15, 16],
-    '4-3-3':        [0, 1, 2, 3, 5, 6, 8, 9,  15, 15, 16],
-    '4-3-3 def.':   [0, 1, 2, 3, 5, 6, 7, 12, 15, 15, 16],
-    '4-3-3 ofe.':   [0, 1, 2, 3, 5, 6, 8, 12, 15, 15, 16],
-    '4-2-3-1':      [0, 1, 2, 3, 5, 6, 7, 12, 13, 12, 16],
-    '4-2-3-1 Alas': [0, 1, 2, 3, 5, 6, 7, 17, 12, 10, 16],
-    '4-5-1':        [0, 1, 2, 3, 5, 17, 6, 7, 10, 12, 16],
-    '4-1-4-1':      [0, 1, 2, 3, 5, 6, 8, 9,  17, 10, 16],
-    '4-4-1-1':      [0, 1, 2, 3, 5, 6, 7, 12, 13, 15, 16],
-    '5-4-1':        [0, 1, 2, 4, 3, 5, 6, 7,  12, 13, 16],
-    '5-3-2':        [0, 1, 2, 4, 3, 5, 6, 12, 13, 15, 16],
-    '3-5-2':        [0, 2, 4, 3, 10, 6, 7, 17, 12, 15, 16],
-    '3-4-3':        [0, 2, 4, 3, 10, 6, 7, 17, 15, 16, 18],
-    '3-4-1-2':      [0, 2, 4, 3, 17, 6, 12, 10, 15, 16, 16],
+    '4-4-2':           [0, 1, 2, 3, 5, 6, 7, 12, 13, 15, 16],
+    '4-4-2 def.':      [0, 1, 2, 3, 5, 6, 7, 6,  12, 15, 16],
+    '4-4-2 ofe.':      [0, 1, 2, 3, 5, 6, 12, 13, 12, 15, 16],
+    '4-3-3':           [0, 1, 2, 3, 5, 6, 8, 9,  15, 15, 16],
+    '4-3-3 def.':      [0, 1, 2, 3, 5, 6, 7, 12, 15, 15, 16],
+    '4-3-3 ofe.':      [0, 1, 2, 3, 5, 6, 8, 12, 15, 15, 16],
+    '4-2-3-1':         [0, 1, 2, 3, 5, 6, 7, 12, 13, 12, 16],
+    '4-2-3-1 Alas':    [0, 1, 2, 3, 5, 6, 7, 17, 12, 10, 16],
+    '4-5-1':           [0, 1, 2, 3, 5, 17, 6, 7, 10, 12, 16],
+    '4-1-4-1':         [0, 1, 2, 3, 5, 6, 8, 9,  17, 10, 16],
+    '4-4-1-1':         [0, 1, 2, 3, 5, 6, 7, 12, 13, 15, 16],
+    '5-4-1':           [0, 1, 2, 4, 3, 5, 6, 7,  12, 13, 16],
+    '5-3-2':           [0, 1, 2, 4, 3, 5, 6, 12, 13, 15, 16],
+    '3-5-2':           [0, 2, 4, 3, 10, 6, 7, 17, 12, 15, 16],
+    '3-4-3':           [0, 2, 4, 3, 10, 6, 7, 17, 15, 16, 18],
+    '3-4-1-2':         [0, 2, 4, 3, 17, 6, 12, 10, 15, 16, 16],
+    // OTA 3.0.0: 9 formasi tambahan (total 25)
+    '4-2-4':           [0, 1, 2, 3, 5, 6, 7, 15, 15, 16, 16],
+    '4-3-3 Tiki':      [0, 1, 2, 3, 5, 6, 8, 12, 15, 15, 15],
+    '4-3-3 Total':     [0, 1, 2, 3, 5, 8, 9, 8,  15, 15, 16],
+    '4-2-1-3 Gegen':   [0, 1, 2, 3, 5, 6, 7, 12, 15, 15, 16],
+    '3-2-2-3 WM':      [0, 2, 4, 3, 6, 7, 12, 13, 15, 15, 16],
+    '5-3-2 Catenaccio':[0, 1, 2, 4, 3, 5, 6, 7,  8,  15, 16],
+    '3-5-2 Conte':     [0, 2, 4, 3, 10, 6, 8, 17, 12, 15, 16],
+    '4-2-4 Joga':      [0, 1, 2, 3, 5, 6, 12, 15, 15, 15, 16],
+    '4-3-3 Tridente':  [0, 1, 2, 3, 5, 6, 8, 9,  15, 15, 16],
   };
 
   // Bug engine asli di #34992 slotSector: slot ke-11 pada 3-4-3 memakai rule 18 -> sec 'X' (ATK -33%)
@@ -132,65 +151,176 @@
     },
   };
 
-  // 16 Formasi RESMI LigaFoot (#614 & #3699)
+  // Catatan mekanik non-bug (OTA 3.0.0 effectiveSectors: ATK di-slice(0,3) & 4-2-4 minMid=2)
+  const FORMATION_NOTES = {
+    '4-2-4': 'Engine effectiveSectors memotong sektor ATK dengan slice(0,3) (maks 3 penyerang dihitung, penyerang ke-4 di slot #11 tidak masuk skor ATK; minMid=2).',
+    '4-2-4 Joga': 'Engine effectiveSectors memotong sektor ATK dengan slice(0,3) (maks 3 penyerang dihitung, penyerang ke-4 di slot #11 tidak masuk skor ATK; minMid=2).',
+  };
+
+  // 25 Formasi RESMI LigaFoot (OTA 3.0.0)
   const FORMATIONS = {
-    '4-4-2':        ['G', 'LD', 'ZD', 'ZE', 'LE', 'VOL', 'VOL', 'MA', 'MA', 'ATA', 'ATA'],
-    '4-4-2 def.':   ['G', 'LD', 'ZD', 'ZE', 'LE', 'VOL', 'VOL', 'VOL', 'MA', 'ATA', 'ATA'],
-    '4-4-2 ofe.':   ['G', 'LD', 'ZD', 'ZE', 'LE', 'VOL', 'MA', 'MA', 'MA', 'ATA', 'ATA'],
-    '4-3-3':        ['G', 'LD', 'ZD', 'ZE', 'LE', 'VOL', 'MC', 'MC', 'PD', 'PE', 'ATA'],
-    '4-3-3 def.':   ['G', 'LD', 'ZD', 'ZE', 'LE', 'VOL', 'VOL', 'MA', 'PD', 'PE', 'ATA'],
-    '4-3-3 ofe.':   ['G', 'LD', 'ZD', 'ZE', 'LE', 'VOL', 'MC', 'MA', 'PD', 'PE', 'ATA'],
-    '4-2-3-1':      ['G', 'LD', 'ZD', 'ZE', 'LE', 'VOL', 'VOL', 'MA', 'MA', 'MA', 'ATA'],
-    '4-2-3-1 Alas': ['G', 'LD', 'ZD', 'ZE', 'LE', 'VOL', 'VOL', 'PE', 'MA', 'PD', 'ATA'],
-    '4-5-1':        ['G', 'LD', 'ZD', 'ZE', 'LE', 'PE', 'VOL', 'VOL', 'PD', 'MA', 'ATA'],
-    '4-1-4-1':      ['G', 'LD', 'ZD', 'ZE', 'LE', 'VOL', 'MC', 'MC', 'MA', 'MA', 'ATA'],
-    '4-4-1-1':      ['G', 'LD', 'ZD', 'ZE', 'LE', 'VOL', 'VOL', 'MA', 'MA', 'SA', 'ATA'],
-    '5-4-1':        ['G', 'LD', 'ZD', 'ZD', 'ZE', 'LE', 'VOL', 'VOL', 'MA', 'MA', 'ATA'],
-    '5-3-2':        ['G', 'LD', 'ZD', 'ZD', 'ZE', 'LE', 'VOL', 'MA', 'MA', 'ATA', 'ATA'],
-    '3-5-2':        ['G', 'ZD', 'ZD', 'ZE', 'PD', 'VOL', 'VOL', 'PE', 'MA', 'ATA', 'ATA'],
-    '3-4-3':        ['G', 'ZD', 'ZD', 'ZE', 'PD', 'VOL', 'VOL', 'PE', 'ATA', 'ATA', 'ATA'],
-    '3-4-1-2':      ['G', 'ZD', 'ZD', 'ZE', 'PE', 'VOL', 'MA', 'PD', 'SA', 'ATA', 'ATA'],
+    '4-4-2':           ['G', 'LD', 'ZD', 'ZE', 'LE', 'VOL', 'VOL', 'MA', 'MA', 'ATA', 'ATA'],
+    '4-4-2 def.':      ['G', 'LD', 'ZD', 'ZE', 'LE', 'VOL', 'VOL', 'VOL', 'MA', 'ATA', 'ATA'],
+    '4-4-2 ofe.':      ['G', 'LD', 'ZD', 'ZE', 'LE', 'VOL', 'MA', 'MA', 'MA', 'ATA', 'ATA'],
+    '4-3-3':           ['G', 'LD', 'ZD', 'ZE', 'LE', 'VOL', 'MC', 'MC', 'PD', 'PE', 'ATA'],
+    '4-3-3 def.':      ['G', 'LD', 'ZD', 'ZE', 'LE', 'VOL', 'VOL', 'MA', 'PD', 'PE', 'ATA'],
+    '4-3-3 ofe.':      ['G', 'LD', 'ZD', 'ZE', 'LE', 'VOL', 'MC', 'MA', 'PD', 'PE', 'ATA'],
+    '4-2-3-1':         ['G', 'LD', 'ZD', 'ZE', 'LE', 'VOL', 'VOL', 'MA', 'MA', 'MA', 'ATA'],
+    '4-2-3-1 Alas':    ['G', 'LD', 'ZD', 'ZE', 'LE', 'VOL', 'VOL', 'PE', 'MA', 'PD', 'ATA'],
+    '4-5-1':           ['G', 'LD', 'ZD', 'ZE', 'LE', 'PE', 'VOL', 'VOL', 'PD', 'MA', 'ATA'],
+    '4-1-4-1':         ['G', 'LD', 'ZD', 'ZE', 'LE', 'VOL', 'MC', 'MC', 'MA', 'MA', 'ATA'],
+    '4-4-1-1':         ['G', 'LD', 'ZD', 'ZE', 'LE', 'VOL', 'VOL', 'MA', 'MA', 'SA', 'ATA'],
+    '5-4-1':           ['G', 'LD', 'ZD', 'ZD', 'ZE', 'LE', 'VOL', 'VOL', 'MA', 'MA', 'ATA'],
+    '5-3-2':           ['G', 'LD', 'ZD', 'ZD', 'ZE', 'LE', 'VOL', 'MA', 'MA', 'ATA', 'ATA'],
+    '3-5-2':           ['G', 'ZD', 'ZD', 'ZE', 'PD', 'VOL', 'VOL', 'PE', 'MA', 'ATA', 'ATA'],
+    '3-4-3':           ['G', 'ZD', 'ZD', 'ZE', 'PD', 'VOL', 'VOL', 'PE', 'ATA', 'ATA', 'ATA'],
+    '3-4-1-2':         ['G', 'ZD', 'ZD', 'ZE', 'PE', 'VOL', 'MA', 'PD', 'SA', 'ATA', 'ATA'],
+    '4-2-4':           ['G', 'LD', 'ZD', 'ZE', 'LE', 'VOL', 'VOL', 'PD', 'PE', 'ATA', 'ATA'],
+    '4-3-3 Tiki':      ['G', 'LD', 'ZD', 'ZE', 'LE', 'VOL', 'MC', 'MA', 'PD', 'PE', 'SA'],
+    '4-3-3 Total':     ['G', 'LD', 'ZD', 'ZE', 'LE', 'MC', 'MC', 'MC', 'PD', 'PE', 'ATA'],
+    '4-2-1-3 Gegen':   ['G', 'LD', 'ZD', 'ZE', 'LE', 'VOL', 'VOL', 'MA', 'PD', 'PE', 'ATA'],
+    '3-2-2-3 WM':      ['G', 'ZD', 'ZD', 'ZE', 'VOL', 'VOL', 'MA', 'MA', 'PD', 'PE', 'ATA'],
+    '5-3-2 Catenaccio':['G', 'LD', 'ZD', 'ZD', 'ZE', 'LE', 'VOL', 'VOL', 'MC', 'ATA', 'ATA'],
+    '3-5-2 Conte':     ['G', 'ZD', 'ZD', 'ZE', 'PE', 'VOL', 'MC', 'PD', 'MA', 'ATA', 'ATA'],
+    '4-2-4 Joga':      ['G', 'LD', 'ZD', 'ZE', 'LE', 'VOL', 'MA', 'PD', 'PE', 'SA', 'ATA'],
+    '4-3-3 Tridente':  ['G', 'LD', 'ZD', 'ZE', 'LE', 'VOL', 'MC', 'MC', 'PD', 'PE', 'ATA'],
   };
 
-  // Modifier resmi atkMod & defMod dari bytecode #614
+  // Modifier resmi atkMod & defMod dari bytecode #614 & OTA 3.0.0
   const FORMATION_MODS = {
-    '4-4-2':        { atkMod:  0, defMod:  0 },
-    '4-4-2 def.':   { atkMod: -3, defMod:  5 },
-    '4-4-2 ofe.':   { atkMod:  5, defMod: -4 },
-    '4-3-3':        { atkMod:  3, defMod: -2 },
-    '4-3-3 def.':   { atkMod:  0, defMod:  3 },
-    '4-3-3 ofe.':   { atkMod:  5, defMod: -4 },
-    '4-2-3-1':      { atkMod:  2, defMod:  0 },
-    '4-2-3-1 Alas': { atkMod:  3, defMod: -1 },
-    '4-5-1':        { atkMod: -2, defMod:  3 },
-    '4-1-4-1':      { atkMod: -2, defMod:  3 },
-    '4-4-1-1':      { atkMod:  1, defMod:  0 },
-    '5-4-1':        { atkMod: -3, defMod:  5 },
-    '5-3-2':        { atkMod: -1, defMod:  3 },
-    '3-5-2':        { atkMod:  1, defMod: -1 },
-    '3-4-3':        { atkMod:  5, defMod: -4 },
-    '3-4-1-2':      { atkMod:  2, defMod: -1 },
+    '4-4-2':           { atkMod:  0, defMod:  0 },
+    '4-4-2 def.':      { atkMod: -3, defMod:  5 },
+    '4-4-2 ofe.':      { atkMod:  5, defMod: -4 },
+    '4-3-3':           { atkMod:  3, defMod: -2 },
+    '4-3-3 def.':      { atkMod:  0, defMod:  3 },
+    '4-3-3 ofe.':      { atkMod:  5, defMod: -4 },
+    '4-2-3-1':         { atkMod:  2, defMod:  0 },
+    '4-2-3-1 Alas':    { atkMod:  3, defMod: -1 },
+    '4-5-1':           { atkMod: -2, defMod:  3 },
+    '4-1-4-1':         { atkMod: -2, defMod:  3 },
+    '4-4-1-1':         { atkMod:  1, defMod:  0 },
+    '5-4-1':           { atkMod: -3, defMod:  5 },
+    '5-3-2':           { atkMod: -1, defMod:  3 },
+    '3-5-2':           { atkMod:  1, defMod: -1 },
+    '3-4-3':           { atkMod:  5, defMod: -4 },
+    '3-4-1-2':         { atkMod:  2, defMod: -1 },
+    '4-2-4':           { atkMod:  5, defMod: -5 },
+    '4-3-3 Tiki':      { atkMod:  2, defMod: -1 },
+    '4-3-3 Total':     { atkMod:  2, defMod: -1 },
+    '4-2-1-3 Gegen':   { atkMod:  3, defMod: -2 },
+    '3-2-2-3 WM':      { atkMod:  3, defMod: -3 },
+    '5-3-2 Catenaccio':{ atkMod: -3, defMod:  4 },
+    '3-5-2 Conte':     { atkMod:  2, defMod: -1 },
+    '4-2-4 Joga':      { atkMod:  5, defMod: -4 },
+    '4-3-3 Tridente':  { atkMod:  4, defMod: -3 },
   };
 
-  // Struktur jumlah pemain tiap sektor (G=1, D, M, A) sesuai #3699 & #614
+  // Struktur jumlah pemain tiap sektor (G=1, D, M, A) sesuai #3699 & OTA 3.0.0
   const FORMATION_SHAPE = {
-    '4-4-2':        { D: 4, M: 4, A: 2, width: 'NARROW' },
-    '4-4-2 def.':   { D: 4, M: 4, A: 2, width: 'NARROW' },
-    '4-4-2 ofe.':   { D: 4, M: 4, A: 2, width: 'NARROW' },
-    '4-3-3':        { D: 4, M: 3, A: 3, width: 'WIDE'   },
-    '4-3-3 def.':   { D: 4, M: 3, A: 3, width: 'WIDE'   },
-    '4-3-3 ofe.':   { D: 4, M: 3, A: 3, width: 'WIDE'   },
-    '4-2-3-1':      { D: 4, M: 5, A: 1, width: 'NARROW' },
-    '4-2-3-1 Alas': { D: 4, M: 5, A: 1, width: 'WIDE'   },
-    '4-5-1':        { D: 4, M: 5, A: 1, width: 'WIDE'   },
-    '4-1-4-1':      { D: 4, M: 5, A: 1, width: 'WIDE'   },
-    '4-4-1-1':      { D: 4, M: 4, A: 2, width: 'WIDE'   },
-    '5-4-1':        { D: 5, M: 4, A: 1, width: 'NARROW' },
-    '5-3-2':        { D: 5, M: 3, A: 2, width: 'NARROW' },
-    '3-5-2':        { D: 3, M: 5, A: 2, width: 'WIDE'   },
-    '3-4-3':        { D: 3, M: 4, A: 2, X: 1, width: 'WIDE' }, // slot 11 jatuh ke X (#34992)
-    '3-4-1-2':      { D: 3, M: 4, A: 3, width: 'WIDE'   },
+    '4-4-2':           { D: 4, M: 4, A: 2, width: 'NARROW' },
+    '4-4-2 def.':      { D: 4, M: 4, A: 2, width: 'NARROW' },
+    '4-4-2 ofe.':      { D: 4, M: 4, A: 2, width: 'NARROW' },
+    '4-3-3':           { D: 4, M: 3, A: 3, width: 'WIDE'   },
+    '4-3-3 def.':      { D: 4, M: 3, A: 3, width: 'WIDE'   },
+    '4-3-3 ofe.':      { D: 4, M: 3, A: 3, width: 'WIDE'   },
+    '4-2-3-1':         { D: 4, M: 5, A: 1, width: 'NARROW' },
+    '4-2-3-1 Alas':    { D: 4, M: 5, A: 1, width: 'WIDE'   },
+    '4-5-1':           { D: 4, M: 5, A: 1, width: 'WIDE'   },
+    '4-1-4-1':         { D: 4, M: 5, A: 1, width: 'WIDE'   },
+    '4-4-1-1':         { D: 4, M: 4, A: 2, width: 'WIDE'   },
+    '5-4-1':           { D: 5, M: 4, A: 1, width: 'NARROW' },
+    '5-3-2':           { D: 5, M: 3, A: 2, width: 'NARROW' },
+    '3-5-2':           { D: 3, M: 5, A: 2, width: 'WIDE'   },
+    '3-4-3':           { D: 3, M: 4, A: 2, X: 1, width: 'WIDE' }, // slot 11 jatuh ke X (#34992)
+    '3-4-1-2':         { D: 3, M: 4, A: 3, width: 'WIDE'   },
+    '4-2-4':           { D: 4, M: 2, A: 4, width: 'WIDE'   },
+    '4-3-3 Tiki':      { D: 4, M: 3, A: 3, width: 'WIDE'   },
+    '4-3-3 Total':     { D: 4, M: 3, A: 3, width: 'WIDE'   },
+    '4-2-1-3 Gegen':   { D: 4, M: 3, A: 3, width: 'WIDE'   },
+    '3-2-2-3 WM':      { D: 3, M: 4, A: 3, width: 'WIDE'   },
+    '5-3-2 Catenaccio':{ D: 5, M: 3, A: 2, width: 'NARROW' },
+    '3-5-2 Conte':     { D: 3, M: 5, A: 2, width: 'WIDE'   },
+    '4-2-4 Joga':      { D: 4, M: 2, A: 4, width: 'WIDE'   },
+    '4-3-3 Tridente':  { D: 4, M: 3, A: 3, width: 'WIDE'   },
   };
+
+  // OTA 3.0.0: 6 Play Styles Baru + Legacy Styles (#24078 styleFx & effectiveSectors)
+  const STYLE_EFFECTS = {
+    possession:   { label: 'Possession',    sec: [0, 0.05, -0.02],    skills: ['PAS', 'ARM', 'DRI'],        fit: [0.5, 1.2, 0.5], energy: -0.03, card: -0.05 },
+    vertical:     { label: 'Vertical',      sec: [0, -0.03, 0.045],   skills: ['VEL', 'PAS', 'ARM'],        fit: [0.5, 1.2, 0.5], energy:  0.04, card:  0    },
+    direct:       { label: 'Direct',        sec: [0, -0.05, 0.05],    skills: ['CAB', 'VEL'],               fit: [0.4, 1.2, 0.4], energy: -0.04, card:  0    },
+    highPress:    { label: 'High Press',    sec: [-0.03, 0.055, 0.02],skills: ['RES', 'VEL', 'DES', 'MAR'], fit: [0.5, 1.2, 0.5], energy:  0.12, card:  0.10 },
+    counterPress: { label: 'Counter Press', sec: [-0.02, 0.03, 0.03], skills: ['RES', 'VEL', 'DES'],        fit: [0.5, 1.2, 0.5], energy:  0.07, card:  0.06 },
+    lowBlock:     { label: 'Low Block',     sec: [0.06, 0.01, -0.06], skills: ['DES', 'MAR', 'CAB'],        fit: [0.5, 1.2, 0.5], energy: -0.06, card:  0    },
+  };
+
+  const PLAY_STYLES_ALL = [
+    'balanced', 'offensive', 'counter', 'defensive',
+    'possession', 'vertical', 'direct', 'highPress', 'counterPress', 'lowBlock',
+  ];
+
+  const PLAY_STYLE_LABELS = {
+    balanced: 'Balanced',
+    offensive: 'Offensive',
+    counter: 'Counter-Attack',
+    defensive: 'Defensive',
+    possession: 'Possession',
+    vertical: 'Vertical',
+    direct: 'Direct',
+    highPress: 'High Press',
+    counterPress: 'Counter Press',
+    lowBlock: 'Low Block',
+  };
+
+  // OTA 3.0.0: Position Adaptation (ADAPT_PAIRS & ADAPT_HELPERS)
+  const ADAPT_DONE = 100;
+  const ADAPT_MID_AT = 34;
+  const ADAPT_PARTIAL_MUL = 0.85;
+  const ADAPT_DIFF_WEEKS = { 1: 8, 2: 14 };
+  const ADAPT_CT_BONUS = 0.04;
+
+  const ADAPT_PAIRS = {
+    LD:  { LE: 1, ZD: 2, MD: 2 },
+    LE:  { LD: 1, ZE: 2, ME: 2 },
+    ZD:  { ZE: 1, LD: 2, VOL: 2 },
+    ZE:  { ZD: 1, LE: 2, VOL: 2 },
+    VOL: { MC: 1, ZD: 2, ZE: 2 },
+    MC:  { VOL: 1, MA: 1, MD: 1, ME: 1 },
+    MD:  { ME: 1, MC: 1, MA: 1, LD: 2, PD: 2 },
+    ME:  { MD: 1, MC: 1, MA: 1, LE: 2, PE: 2 },
+    MA:  { MC: 1, MD: 1, ME: 1, SA: 1 },
+    PD:  { PE: 1, SA: 1, ATA: 1, MD: 2 },
+    PE:  { PD: 1, SA: 1, ATA: 1, ME: 2 },
+    SA:  { ATA: 1, PD: 1, PE: 1, MA: 1 },
+    ATA: { SA: 1, PD: 1, PE: 1 },
+  };
+
+  const ADAPT_HELPERS = {
+    LD:  ['CRU', 'VEL', 'MAR', 'DES'],
+    LE:  ['CRU', 'VEL', 'MAR', 'DES'],
+    ZD:  ['MAR', 'DES', 'CAB'],
+    ZE:  ['MAR', 'DES', 'CAB'],
+    VOL: ['DES', 'MAR', 'PAS'],
+    MC:  ['PAS', 'ARM', 'DES'],
+    MD:  ['CRU', 'VEL', 'DRI', 'PAS'],
+    ME:  ['CRU', 'VEL', 'DRI', 'PAS'],
+    MA:  ['ARM', 'PAS', 'FIN', 'DRI'],
+    PD:  ['DRI', 'VEL', 'CRU'],
+    PE:  ['DRI', 'VEL', 'CRU'],
+    SA:  ['ARM', 'FIN', 'DRI', 'PAS'],
+    ATA: ['FIN', 'CAB', 'VEL'],
+  };
+
+  // OTA 3.0.0: Stadium Ad Boards (ADS_* & SPONSOR_SHARE & REP_MULT)
+  const ADS_SHARE = 0.05;
+  const ADS_CAP_REF = 20000;
+  const ADS_CAP_MIN = 0.5;
+  const ADS_CAP_MAX = 1.8;
+  const ADS_FILL_MIN = 0.7;
+  const ADS_FILL_NEUTRAL = 0.85;
+  const ADS_ROUND = 100;
+  const SPONSOR_SHARE = { 0: 0.9, 1: 0.2, 2: 0.26, 3: 0.32, 4: 0.32 };
+  const REP_MULT = [0.9, 1.0, 1.1, 1.2, 1.25, 1.5];
 
   // Custom Formation Role Overrides (Bytecode #2999 / #19552–#19560 / #22023)
   const CUSTOM_MID_ROLES = ['VOL', 'MC', 'MA', 'PD', 'PE'];
@@ -949,9 +1079,29 @@
       RULE_SLOT_INFO,
       FORMATION_RULE_SLOTS,
       FORMATION_BUGS,
+      FORMATION_NOTES,
       FORMATIONS,
       FORMATION_MODS,
       FORMATION_SHAPE,
+      STYLE_EFFECTS,
+      PLAY_STYLES_ALL,
+      PLAY_STYLE_LABELS,
+      ADAPT_DONE,
+      ADAPT_MID_AT,
+      ADAPT_PARTIAL_MUL,
+      ADAPT_DIFF_WEEKS,
+      ADAPT_CT_BONUS,
+      ADAPT_PAIRS,
+      ADAPT_HELPERS,
+      ADS_SHARE,
+      ADS_CAP_REF,
+      ADS_CAP_MIN,
+      ADS_CAP_MAX,
+      ADS_FILL_MIN,
+      ADS_FILL_NEUTRAL,
+      ADS_ROUND,
+      SPONSOR_SHARE,
+      REP_MULT,
       CUSTOM_MID_ROLES,
       CUSTOM_ATK_ROLES,
       CUSTOM_MID_OFF,

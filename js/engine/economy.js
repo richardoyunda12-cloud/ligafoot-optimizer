@@ -848,6 +848,66 @@
     };
   }
 
+  // Bytecode OTA 3.0.0 annualSponsorship + adsYearly + adsParcel (Stadium Ad Boards)
+  function annualSponsorship(division = 1, country = 'OTHER') {
+    const shareTbl = C.SPONSOR_SHARE || { 0: 0.9, 1: 0.2, 2: 0.26, 3: 0.32, 4: 0.32 };
+    const d = U.clamp(U.safeNum(division, 1), 0, 4);
+    const lo = Math.floor(d);
+    const hi = Math.ceil(d);
+    const forDiv = (dv) => {
+      const ref = U.payrollRef(country || 'OTHER', dv, 0);
+      const share = shareTbl[dv] !== undefined ? shareTbl[dv] : 0.2;
+      return Math.max(10000, Math.round((ref * share) / 10000) * 10000);
+    };
+    if (lo === hi) return forDiv(lo);
+    const frac = d - lo;
+    return Math.max(10000, Math.round((forDiv(lo) * (1 - frac) + forDiv(hi) * frac) / 10000) * 10000);
+  }
+
+  function adsYearly(uTeam, division = 1, country = 'OTHER') {
+    const rep = (uTeam && uTeam.reputation !== undefined) ? uTeam.reputation : 50;
+    const repLvl = U.clamp(U.reputationLevel(rep), 0, 5);
+    const sec = (uTeam && uTeam.stadiumSections && typeof uTeam.stadiumSections === 'object') ? uTeam.stadiumSections : {};
+    const sumSec = U.safeInt(sec.geral, 0) + U.safeInt(sec.arquibancada, 0) + U.safeInt(sec.cadeiras, 0) + U.safeInt(sec.camarotes, 0);
+    const capRef = C.ADS_CAP_REF || 20000;
+    const cap = sumSec > 0 ? sumSec : U.safeInt(uTeam && uTeam.stadium && uTeam.stadium.capacity, capRef);
+    const capMul = U.clamp(Math.sqrt(cap / capRef), C.ADS_CAP_MIN || 0.5, C.ADS_CAP_MAX || 1.8);
+
+    const fillMin = C.ADS_FILL_MIN || 0.7;
+    let fillMul = C.ADS_FILL_NEUTRAL || 0.85;
+    let occPct = null;
+    const lg = uTeam && uTeam.lastGate;
+    if (lg && Array.isArray(lg.s) && Array.isArray(lg.c)) {
+      const sumC = lg.c.reduce((a, b) => a + U.safeNum(b, 0), 0);
+      if (sumC > 0) {
+        const sumS = lg.s.reduce((a, b) => a + U.safeNum(b, 0), 0);
+        const occ = U.clamp(sumS / sumC, 0, 1);
+        occPct = U.roundTo(occ * 100, 1);
+        fillMul = fillMin + (1 - fillMin) * occ;
+      }
+    }
+
+    const repMults = C.REP_MULT || [0.9, 1.0, 1.1, 1.2, 1.25, 1.5];
+    const rMul = repMults[repLvl] !== undefined ? repMults[repLvl] : 1.0;
+    const yearly = annualSponsorship(division, country) * (C.ADS_SHARE || 0.05) * rMul * capMul * fillMul;
+    const roundUnit = C.ADS_ROUND || 100;
+    const parcel = yearly > 0 ? Math.max(roundUnit, Math.round((yearly / 12) / roundUnit) * roundUnit) : 0;
+
+    return {
+      yearly: Math.round(yearly),
+      parcel,
+      cap,
+      capMul: U.roundTo(capMul, 3),
+      fillMul: U.roundTo(fillMul, 3),
+      occPct,
+      repLvl,
+    };
+  }
+
+  function adsParcel(uTeam, division = 1, country = 'OTHER') {
+    return adsYearly(uTeam, division, country).parcel;
+  }
+
   // Bytecode #20258 loanLimit + #35792: selalu memakai repLvl = 0 (bukan PAYROLL_REF_BIG)
   function computeLoanLimit(country = 'OTHER', division = 1, _repLvl = 0) {
     const ref = U.payrollRef(country, division, 0);
@@ -905,7 +965,7 @@
 
     function summarizeLedger(lg) {
       if (!lg || typeof lg !== 'object') return { rev: 0, exp: 0, net: 0, raw: {} };
-      const revKeys = ['tickets', 'gate', 'sponsors', 'sponsor', 'tv', 'shop', 'members', 'member', 'naming', 'prizes', 'prize', 'fines'];
+      const revKeys = ['tickets', 'gate', 'sponsors', 'sponsor', 'tv', 'shop', 'members', 'member', 'naming', 'ads', 'prizes', 'prize', 'fines'];
       const expKeys = ['salaries', 'wages', 'payroll', 'stadium', 'ct', 'maintenance', 'interest', 'loan', 'loans', 'loanInterest', 'youth', 'youthCoach'];
       const rev = revKeys.reduce((acc, k) => acc + U.safeNum(lg[k], 0), 0);
       const exp = expKeys.reduce((acc, k) => acc + Math.abs(U.safeNum(lg[k], 0)), 0);
@@ -991,6 +1051,10 @@
       ? memberAudit.cur_parcel
       : Math.round(U.safeInt(memberAudit && memberAudit.n, 0) * 3.5);
 
+    const adsMeta = adsYearly(uTeam, userDiv, country);
+    const estAds = adsMeta.parcel;
+    const estAdsYearly = adsMeta.yearly;
+
     const ctLv = Math.max(1, U.safeInt(uTeam && uTeam.ctLevel, 1));
     const ctMaintOff = Boolean(uTeam && uTeam.ctMaintOff);
     const curBudget = U.safeNum(uTeam && uTeam.budget, 0);
@@ -1023,7 +1087,7 @@
       }
     }
 
-    const estMonthlyRev = Math.round(estTickets + estSponsors + estNaming + estShop + estMember);
+    const estMonthlyRev = Math.round(estTickets + estSponsors + estNaming + estAds + estShop + estMember);
     const estMonthlyExp = Math.round(combinedPayroll + stadiumOps + ctCost + youthCost + bankLoanParcel + transferDebtParcel);
     const estProjectedNet = estMonthlyRev - estMonthlyExp;
     const estEffectiveNet = estProjectedNet + estUpfrontSponsorMonthly;
@@ -1057,6 +1121,9 @@
       estUpfrontSponsorMonthly,
       estEffectiveNet,
       estNaming,
+      estAds,
+      estAdsYearly,
+      adsMeta,
       estShop,
       estMember,
       seniorPayroll: Math.round(seniorPayrollOnly),
@@ -1091,6 +1158,7 @@
         fixedSponsor: estFixedSponsor,
         varSponsor: estVarSponsor,
         naming: estNaming,
+        ads: estAds,
         members: estMember,
         tv: estTvQuota,
         shop: estShop,
@@ -1379,6 +1447,9 @@
     calcExpansionCost,
     calcStadiumRoi,
     tvQuotaMonthly,
+    annualSponsorship,
+    adsYearly,
+    adsParcel,
     ctUpkeepMonthly,
     youthCoachMonthly,
     computeMonthlyLoanDue,

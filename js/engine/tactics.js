@@ -374,10 +374,198 @@
     };
   }
 
-  // Bytecode #21826: slotCompatFactor dengan dukungan RULE_SLOT_INFO & Wildcard slots 10/17
-  // Di engine #21826, pemain dengan kategori yang sama dengan slot mendapat 1.00 (tidak ada penalti 0.99/0.995),
-  // GK di slot outfield = 0.70 (kecuali wildcard 10/17 = 1.00), outfield di slot GK = 0.20, dan OOP = 0.70.
-  function slotCompatFactor(playerPos, targetSlot, ruleId = null) {
+  // ==================== OTA 3.0.0: POSITION ADAPTATION & PLAY STYLE FX ====================
+
+  function normalizeStyleKey(style) {
+    const raw = String(style || 'balanced').trim();
+    const low = raw.toLowerCase().replace(/[\s_-]+/g, '');
+    if (low === 'possession' || low === 'posse') return 'possession';
+    if (low === 'vertical' || low === 'verticaltika') return 'vertical';
+    if (low === 'direct' || low === 'direto' || low === 'longball') return 'direct';
+    if (low === 'highpress' || low === 'pressaoalta' || low === 'gegenpress') return 'highPress';
+    if (low === 'counterpress' || low === 'contrapressao') return 'counterPress';
+    if (low === 'lowblock' || low === 'blocobaixo' || low === 'parkbus') return 'lowBlock';
+    if (low.includes('counter') || low.includes('balik') || low.includes('contra')) return 'counter';
+    if (low.includes('off') || low.includes('serang') || low.includes('ofensiv')) return 'offensive';
+    if (low.includes('def') || low.includes('bertahan')) return 'defensive';
+    return 'balanced';
+  }
+
+  function styleDisplayLabel(styleOrKey) {
+    const key = normalizeStyleKey(styleOrKey);
+    return (C.PLAY_STYLE_LABELS && C.PLAY_STYLE_LABELS[key]) || 'Balanced';
+  }
+
+  /**
+   * Bytecode OTA 3.0.0 styleFx (#24078 / #42681 / #59244):
+   * - fit = fit[0] + (fit[1] - fit[0]) * min(1, matchRatio / fit[2])
+   * - energy = energy > 0 ? 1 + energy * (1 - 0.5 * resRatio) : 1 + energy
+   * - card = 1 + cfg.card
+   */
+  function styleFx(style, xiPlayers = []) {
+    const key = normalizeStyleKey(style);
+    const label = styleDisplayLabel(key);
+    const cfg = C.STYLE_EFFECTS && C.STYLE_EFFECTS[key];
+    if (!cfg) {
+      return { key, label, fit: 1.0, matchRatio: 0.0, resRatio: 0.0, energy: 1.0, card: 1.0, isNew: false };
+    }
+    const rawList = Array.isArray(xiPlayers) ? xiPlayers : [];
+    const out = rawList
+      .map(x => (x && x.player ? x.player : x))
+      .filter(p => p && String(p.pos || '').toUpperCase() !== 'G');
+    if (!out.length) {
+      return {
+        key,
+        label: cfg.label || label,
+        fit: cfg.fit[0],
+        matchRatio: 0.0,
+        resRatio: 0.0,
+        energy: U.roundTo(1.0 + cfg.energy, 3),
+        card: U.roundTo(1.0 + cfg.card, 3),
+        isNew: true,
+      };
+    }
+    const matchCnt = out.filter(p => cfg.skills.some(sk => p.s1 === sk || p.s2 === sk)).length;
+    const matchRatio = matchCnt / out.length;
+    const fitSpan = cfg.fit[1] - cfg.fit[0];
+    const fit = cfg.fit[0] + fitSpan * Math.min(1.0, matchRatio / Math.max(0.01, cfg.fit[2]));
+    const resCnt = out.filter(p => p.s1 === 'RES' || p.s2 === 'RES').length;
+    const resRatio = resCnt / out.length;
+    const energy = cfg.energy > 0
+      ? (1.0 + cfg.energy * (1.0 - 0.5 * resRatio))
+      : (1.0 + cfg.energy);
+    const card = 1.0 + cfg.card;
+    return {
+      key,
+      label: cfg.label || label,
+      fit: U.roundTo(fit, 3),
+      matchRatio: U.roundTo(matchRatio, 3),
+      resRatio: U.roundTo(resRatio, 3),
+      energy: U.roundTo(energy, 3),
+      card: U.roundTo(card, 3),
+      isNew: true,
+    };
+  }
+
+  function adaptSlots(ctLevel = 1) {
+    return U.safeInt(ctLevel, 1) >= 5 ? 2 : 1;
+  }
+
+  function adaptedPos(p) {
+    if (!p || !p.ap) return null;
+    return U.safeNum(p.apv, 0) >= (C.ADAPT_DONE || 100) ? String(p.ap).trim().toUpperCase() : null;
+  }
+
+  function adaptingPos(p) {
+    if (!p || !p.ap) return null;
+    return U.safeNum(p.apv, 0) < (C.ADAPT_DONE || 100) ? String(p.ap).trim().toUpperCase() : null;
+  }
+
+  function adaptStage(p) {
+    if (!p || !p.ap) return null;
+    const v = U.safeNum(p.apv, 0);
+    if (v >= (C.ADAPT_DONE || 100)) return 'done';
+    if (v >= (C.ADAPT_MID_AT || 34)) return 'mid';
+    return 'start';
+  }
+
+  function adaptWeeklyGain(p, targetPos, ctLevel = 1) {
+    if (!p || !targetPos) return 0;
+    const fromPos = String(p.pos || '').toUpperCase();
+    const toPos = String(targetPos || '').toUpperCase();
+    const pairTbl = C.ADAPT_PAIRS && C.ADAPT_PAIRS[fromPos];
+    const diff = pairTbl ? pairTbl[toPos] : null;
+    if (!diff) return 0;
+    const weeksMap = C.ADAPT_DIFF_WEEKS || { 1: 8, 2: 14 };
+    const base = 100.0 / (weeksMap[diff] || 14);
+    const age = U.safeNum(p.age, 24);
+    const ageMul = age <= 20 ? 1.5 : age <= 23 ? 1.3 : age <= 27 ? 1.0 : age <= 30 ? 0.8 : age <= 33 ? 0.6 : 0.45;
+    const helpers = (C.ADAPT_HELPERS && C.ADAPT_HELPERS[toPos]) || [];
+    const matches = (helpers.includes(p.s1) ? 1 : 0) + (helpers.includes(p.s2) ? 1 : 0);
+    const skillMul = matches === 0 ? 1.0 : (matches === 1 ? 1.25 : 1.5);
+    const ctMul = 1.0 + (C.ADAPT_CT_BONUS || 0.04) * (Math.max(1, U.safeInt(ctLevel, 1)) - 1);
+    return U.roundTo(base * ageMul * skillMul * ctMul, 2);
+  }
+
+  function adaptWeeksLeft(p, targetPos = null, ctLevel = 1) {
+    if (!p) return 99;
+    const toPos = String(targetPos || p.ap || '').toUpperCase();
+    if (!toPos) return 99;
+    const curV = (p.ap && String(p.ap).toUpperCase() === toPos) ? U.safeNum(p.apv, 0) : 0;
+    const rem = Math.max(0, (C.ADAPT_DONE || 100) - curV);
+    if (rem <= 0) return 0;
+    const g = adaptWeeklyGain(p, toPos, ctLevel);
+    return g > 0 ? Math.max(1, Math.ceil(rem / g)) : 99;
+  }
+
+  function recommendPositionAdaptations(roster, activeFormation = '4-3-3', ctLevel = 1, holePositions = []) {
+    const spec = resolveFormationSpec(activeFormation);
+    const formPosSet = new Set(spec.slots || []);
+    const holeSet = new Set(holePositions || []);
+    const posCounts = {};
+    for (const p of (roster || [])) {
+      posCounts[p.pos] = (posCounts[p.pos] || 0) + 1;
+      const apDone = adaptedPos(p);
+      if (apDone) posCounts[apDone] = (posCounts[apDone] || 0) + 1;
+    }
+
+    const cands = [];
+    for (const p of (roster || [])) {
+      if (!p || p.pos === 'G' || p.injured || p.ap || (p.age || 25) > 29) continue;
+      const pairs = C.ADAPT_PAIRS && C.ADAPT_PAIRS[p.pos];
+      if (!pairs) continue;
+      for (const [toPos, diff] of Object.entries(pairs)) {
+        const weeklyGain = adaptWeeklyGain(p, toPos, ctLevel);
+        if (weeklyGain <= 0) continue;
+        const weeksEst = adaptWeeksLeft(p, toPos, ctLevel);
+        const helpers = (C.ADAPT_HELPERS && C.ADAPT_HELPERS[toPos]) || [];
+        const helperMatches = (helpers.includes(p.s1) ? 1 : 0) + (helpers.includes(p.s2) ? 1 : 0);
+        const fillsHole = holeSet.has(toPos);
+        const inForm = formPosSet.has(toPos);
+        const thinDepth = (posCounts[toPos] || 0) < 2;
+        const unlocksOtherFlank = (p.pos === 'LD' && toPos === 'LE') || (p.pos === 'LE' && toPos === 'LD') || (p.pos === 'PD' && toPos === 'PE') || (p.pos === 'PE' && toPos === 'PD');
+        let score = (p.force || 20) * 1.1 + Math.max(0, (p.potCap || p.force) - p.force) * 0.6 + weeklyGain * 1.4 + helperMatches * 4.0;
+        if (fillsHole) score += 18.0;
+        else if (inForm && thinDepth) score += 10.0;
+        else if (inForm) score += 4.0;
+        if (unlocksOtherFlank && p.foot === 'A') score += 8.0;
+        if (diff === 1) score += 3.0;
+        const whyParts = [];
+        if (fillsHole) whyParts.push(`Tutup lubang ${U.posEn(toPos)}`);
+        else if (inForm) whyParts.push(`Pelapis formasi ${U.posEn(toPos)}`);
+        if (helperMatches > 0) whyParts.push(`${helperMatches} skill cocok (+${helperMatches === 2 ? 50 : 25}%)`);
+        if (p.foot === 'A' && (toPos === 'LD' || toPos === 'LE')) whyParts.push('Kaki Both (0% penalti)');
+        cands.push({
+          id: p.id,
+          name: p.name,
+          pos: p.pos,
+          targetPos: toPos,
+          age: p.age,
+          force: p.force,
+          potCap: p.potCap,
+          diff,
+          weeklyGain,
+          weeksEst,
+          helperMatches,
+          fillsHole,
+          score: U.roundTo(score, 1),
+          reason: whyParts.join(' · ') || `Adaptasi Tier ${diff}`,
+        });
+      }
+    }
+    cands.sort((a, b) => b.score - a.score);
+    const seenPid = new Set();
+    const out = [];
+    for (const c of cands) {
+      if (seenPid.has(c.id)) continue;
+      seenPid.add(c.id);
+      out.push(c);
+      if (out.length >= 6) break;
+    }
+    return out;
+  }
+
+  function basePosCompatFactor(playerPos, targetSlot, ruleId = null) {
     if (ruleId !== null && ruleId !== undefined && C.RULE_SLOT_INFO && C.RULE_SLOT_INFO[ruleId]) {
       const ri = C.RULE_SLOT_INFO[ruleId];
       if (ri.wildcard) {
@@ -409,6 +597,24 @@
     return pCat5 === tCat5 ? 1.00 : 0.70;
   }
 
+  // Bytecode #21826 + OTA 3.0.0 Position Adaptation:
+  // apv >= 100 -> compat penuh (1.00); 34 <= apv < 100 -> partial mul (0.85) pada target posisi adaptasi.
+  function slotCompatFactor(playerPos, targetSlot, ruleId = null, playerObj = null) {
+    const base = basePosCompatFactor(playerPos, targetSlot, ruleId);
+    if (base >= 1.00 || !playerObj) return base;
+    const apDone = adaptedPos(playerObj);
+    if (apDone && basePosCompatFactor(apDone, targetSlot, ruleId) >= 1.00) {
+      return 1.00;
+    }
+    if (adaptStage(playerObj) === 'mid') {
+      const apMid = adaptingPos(playerObj);
+      if (apMid && basePosCompatFactor(apMid, targetSlot, ruleId) >= 1.00) {
+        return Math.max(base, C.ADAPT_PARTIAL_MUL || 0.85);
+      }
+    }
+    return base;
+  }
+
   function isPlayerStar(p) {
     return Boolean(p && (p.star || p.top || p.starAwarded));
   }
@@ -423,7 +629,7 @@
    * - humanBoost = isHuman ? 1.05 : 1.00 (berlaku flat untuk tim user saja, tidak digate OOP).
    */
   function evalPlayerForSlot(p, targetSlot, includeEnergy = true, repLevel = 3, ruleId = null, isHuman = true) {
-    const compat = slotCompatFactor(p.pos, targetSlot, ruleId);
+    const compat = slotCompatFactor(p.pos, targetSlot, ruleId, p);
 
     // #22444: wrongFoot (-5%) dicek pada slot dengan category===1 & side 'D' atau 'E' (termasuk wildcard 10/17)
     let wrongFoot = false;
@@ -943,10 +1149,14 @@
     const midAvg = avg(midScores);
     const atkAvg = avg(atkScores);
 
-    // Power Sektor Engine #22453 (denominator tetap DEF/5, MID/5, ATK/3)
-    const engineDef = defScores.reduce((a, b) => a + b, 0) / 5.0;
-    const engineMid = midScores.reduce((a, b) => a + b, 0) / 5.0;
-    const engineAtk = atkScores.reduce((a, b) => a + b, 0) / 3.0;
+    // Power Sektor Engine #22453 + OTA 3.0.0 effectiveSectors (.slice(0,5) D/M, .slice(0,3) A, 4-2-4 minMid=2)
+    const defSlice = defScores.slice(0, 5);
+    const midSlice = midScores.slice(0, 5);
+    const atkSlice = atkScores.slice(0, 3);
+    const minMidReq = String(spec.base || fk).startsWith('4-2-4') ? 2 : 3;
+    const engineDef = defSlice.length >= 3 ? defSlice.reduce((a, b) => a + b, 0) / 5.0 : 0.01;
+    const engineMid = midSlice.length >= minMidReq ? midSlice.reduce((a, b) => a + b, 0) / 5.0 : 0.01;
+    const engineAtk = atkSlice.length >= 1 ? atkSlice.reduce((a, b) => a + b, 0) / 3.0 : 0.01;
 
     const totalScore = xiClean.reduce((acc, x) => acc + x.score, 0);
     const avgScore = xiClean.length ? totalScore / xiClean.length : 0.0;
@@ -1017,6 +1227,10 @@
 
     let sumG = 0, sumD = 0, sumM = 0, sumA = 0;
     let cntG = 0, cntD = 0, cntM = 0, cntA = 0;
+    const defList = [];
+    const midList = [];
+    const atkList = [];
+    let f9MidBonus = 0;
 
     const xiList = (xiObj && Array.isArray(xiObj.xi)) ? xiObj.xi : [];
     const f9Id = opts.falseNineId ? String(opts.falseNineId) : null;
@@ -1045,37 +1259,52 @@
           if (p && (p.s1 === 'VEL' || p.s2 === 'VEL')) velCount++;
         }
         if (sec === 'G') { sumG += sc; cntG++; }
-        else if (sec === 'D') { sumD += sc; cntD++; }
+        else if (sec === 'D') { defList.push(sc); }
         else if (sec === 'M') {
-          sumM += sc;
-          cntM++;
-          const isMidPm = Boolean(p && (p.s1 === 'PAS' || p.s2 === 'PAS' || p.s1 === 'ARM' || p.s2 === 'ARM'));
-          const mw = isMidPm ? 1.5 : 1.0; // #36802/#36803
-          midWeightNum += sc * mw;
-          midWeightDen += mw;
+          midList.push(sc);
+          if (midList.length <= 5) {
+            const isMidPm = Boolean(p && (p.s1 === 'PAS' || p.s2 === 'PAS' || p.s1 === 'ARM' || p.s2 === 'ARM'));
+            const mw = isMidPm ? 1.5 : 1.0; // #36802/#36803
+            midWeightNum += sc * mw;
+            midWeightDen += mw;
+          }
         }
         else if (sec === 'A') {
-          atkRawSum += sc;
+          if (atkList.length < 3) {
+            atkRawSum += sc;
+          }
           const pPos = String((p && p.pos) || '').toUpperCase();
           if (f9Id && p && String(p.id) === f9Id && F9_ELIGIBLE_POS.includes(pPos)) {
             // #22453 effectiveSectors: f9Atk = 0.6, f9MidPlaymaker (PAS/ARM) = 0.5, f9MidOther = 0.35
             const isPm = (p.s1 === 'PAS' || p.s2 === 'PAS' || p.s1 === 'ARM' || p.s2 === 'ARM');
-            sumA += sc * 0.6;
-            sumM += sc * (isPm ? 0.5 : 0.35);
+            atkList.push(sc * 0.6);
+            f9MidBonus += sc * (isPm ? 0.5 : 0.35);
             f9Applied = true;
           } else {
-            sumA += sc;
+            atkList.push(sc);
           }
-          cntA++;
         }
       });
+      // OTA 3.0.0 effectiveSectors: DEF.slice(0,5), MID.slice(0,5), ATK.slice(0,3)
+      const defSl = defList.slice(0, 5);
+      const midSl = midList.slice(0, 5);
+      const atkSl = atkList.slice(0, 3);
+      cntD = defSl.length;
+      cntM = midSl.length;
+      cntA = atkSl.length;
+      sumD = defSl.reduce((a, b) => a + b, 0);
+      sumM = midSl.reduce((a, b) => a + b, 0) + f9MidBonus;
+      sumA = atkSl.reduce((a, b) => a + b, 0);
     } else {
       const sec = (xiObj && xiObj.sectors) || {};
       const shape = spec.shape || { D: 4, M: 3, A: 3 };
       sumG = U.safeNum(sec.GK, 15); cntG = 1;
-      sumD = U.safeNum(sec.DEF, 15) * shape.D; cntD = shape.D;
-      sumM = U.safeNum(sec.MID, 15) * shape.M; cntM = shape.M;
-      sumA = U.safeNum(sec.ATK, 15) * shape.A; cntA = shape.A;
+      cntD = Math.min(5, shape.D);
+      cntM = Math.min(5, shape.M);
+      cntA = Math.min(3, shape.A);
+      sumD = U.safeNum(sec.DEF, 15) * cntD;
+      sumM = U.safeNum(sec.MID, 15) * cntM;
+      sumA = U.safeNum(sec.ATK, 15) * cntA;
       atkRawSum = sumA;
       midWeightNum = sumM;
       midWeightDen = Math.max(1, cntM);
@@ -1083,12 +1312,13 @@
     }
     if (!captainAge) captainAge = 25;
 
+    const sfx = styleFx(opts.style || 'Balanced', xiList);
     const lockerMul = Math.max(0.96, 1.0 - lockerHitPct / 100.0);
     const chem = (xiObj && xiObj.chemistry !== undefined) ? xiObj.chemistry : 100;
     const chemMul = chemistryMul(chem);
     const altHitSide = (!neutral && !isHome) ? Math.max(0, U.safeNum(opts.altHit, 0)) : 0.0;
     const altMul = altHitSide > 0 ? Math.max(0.85, 1.0 - 0.12 * altHitSide) : 1.00; // #22453 L1159: diterapkan SETELAH clamp ±8%
-    const condEnergyMul = U.safeNum(opts.energyMul, 1.0);
+    const condEnergyMul = U.safeNum(opts.energyMul, 1.0) * (sfx.energy !== undefined ? sfx.energy : 1.0);
     const condFatigueMul = condEnergyMul > 1.0 ? Math.max(0.95, 1.0 - 0.001 * ((condEnergyMul - 1.0) * 14.0)) : 1.0;
     const outfieldGlobalMul = lockerMul * chemMul * condFatigueMul;
 
@@ -1097,11 +1327,12 @@
     const isHeavyMark = !isVeryHeavyMark && (marking.includes('heavy') || marking.includes('ketat'));
     const markAdj = isVeryHeavyMark ? 0.08 : (isHeavyMark ? 0.04 : 0.0);
 
-    // #22453: Denominator tetap /5, /5, /3; lockerMul, chemMul & cond hanya berlaku pada DEF, MID, ATK (bukan GK)
+    // #22453 + OTA 3.0.0: minMid = 2 untuk 4-2-4 / 4-2-4 Joga, lainnya 3; denominator tetap /5, /5, /3
+    const minMidReq = String(spec.base || fk).startsWith('4-2-4') ? 2 : 3;
     const baseGk = (cntG > 0 ? sumG / cntG : 15.0);
-    const baseDef = (sumD / 5.0);
-    const baseMid = ((sumM + markAdj) / 5.0);
-    const baseAtk = (sumA / 3.0);
+    const baseDef = cntD >= 3 ? (sumD / 5.0) : 0.01;
+    const baseMid = cntM >= minMidReq ? ((sumM + markAdj) / 5.0) : 0.01;
+    const baseAtk = cntA >= 1 ? (sumA / 3.0) : 0.01;
 
     let rawGk = baseGk;
     let rawDef = baseDef * outfieldGlobalMul;
@@ -1128,13 +1359,19 @@
 
     const speedRatio = amxCount > 0 ? (velCount / amxCount) : 0.33;
     let convBonusPct = 0.0;
-    if (style.includes('off') || style.includes('serang')) {
+    const stCfg = C.STYLE_EFFECTS && C.STYLE_EFFECTS[sfx.key];
+    if (stCfg) {
+      const [dMod, mMod, aMod] = stCfg.sec;
+      rawDef *= 1.0 + (dMod > 0 ? dMod * sfx.fit : dMod);
+      rawMid *= 1.0 + (mMod > 0 ? mMod * sfx.fit : mMod);
+      rawAtk *= 1.0 + (aMod > 0 ? aMod * sfx.fit : aMod);
+    } else if (sfx.key === 'offensive') {
       rawAtk *= 1.08;
       rawDef *= 0.92;
-    } else if (style.includes('def')) {
+    } else if (sfx.key === 'defensive') {
       rawAtk *= 0.92;
       rawDef *= 1.08;
-    } else if (style.includes('counter') || style.includes('balik')) {
+    } else if (sfx.key === 'counter') {
       rawMid *= 0.94;
       // #22454: Counter-Attack konversi + (0.06 + 0.06 * speedRatio) berdasarkan rasio pemain VEL di lini A/M/X
       convBonusPct = U.roundTo((0.06 + 0.06 * speedRatio) * 100.0, 1);
@@ -1163,8 +1400,10 @@
       cardRiskLabel = 'Sedang (merah 1.05× · fullback assist+)';
     }
     const shoutCardMul = (shout.includes('calm') || shout.includes('calma')) ? 0.85 : 1.0;
-    if (opts.cardMul !== undefined && opts.cardMul !== null) {
-      const redProb = Math.min(0.35, 0.045 * redMarkMul * (1.0 - captainCardCutPct / 100.0) * shoutCardMul * Math.max(0.5, U.safeNum(opts.cardMul, 1.0)));
+    const styleCardMul = sfx.card !== undefined ? sfx.card : 1.0;
+    if ((opts.cardMul !== undefined && opts.cardMul !== null) || styleCardMul !== 1.0) {
+      const baseCardM = U.safeNum(opts.cardMul, 1.0);
+      const redProb = Math.min(0.35, 0.045 * redMarkMul * (1.0 - captainCardCutPct / 100.0) * shoutCardMul * Math.max(0.5, baseCardM * styleCardMul));
       const redMul = 1.0 - redProb * 0.14;
       rawDef *= redMul;
       rawMid *= redMul;
@@ -1301,6 +1540,12 @@
       formationBugInfo: bugInfo,
       defenseLine: lineKey,
       passStyle: passKey,
+      styleKey: sfx.key,
+      styleLabel: sfx.label,
+      styleFit: sfx.fit,
+      styleEnergy: sfx.energy,
+      styleCard: sfx.card,
+      atkCapped4: atkList.length > 3,
     };
   }
 
@@ -1622,15 +1867,12 @@
     };
   }
 
-  // Bytecode #24016 chooseAITactics:
-  // - diff = oppTop11ForceAvg - userTop11ForceAvg (TIDAK ADA bonus kandang ±1.5!)
-  // - diff <= -4: velDefCount >= 2 ? 'Counter-Attack' : 'Balanced' (velDefCount = non-G/ZD/ZE dengan VEL)
-  // - diff >= 6: 'Offensive' (60% chance) / 'Balanced' (40%)
-  // - -4 < diff < 6: velDefCount >= 3 ? 'Balanced (30% Counter)' : 'Balanced'
-  // - attackFocus: count(pos in ['LD','LE','PD','PE'] && has CRU) >= 2 ? 'Wings' : 'Center'
+  // Bytecode #24016 / OTA 3.0.0 chooseAITactics:
+  // Bobot probabilitas gaya main berdasarkan diff + VEL + styleFx fit^2
   function predictAiTacticsDetail(oppForce, userForce, oppIsHome = false, oppXiPlayers = null) {
     const diff = oppForce - userForce;
     let velDefCount = 0;
+    let velTotalCount = 0;
     let wingCruCount = 0;
     let centerTags = 0;
     const wingNames = [];
@@ -1640,8 +1882,11 @@
       const pos = p.pos || '';
       const s1 = p.s1 || '';
       const s2 = p.s2 || '';
-      if (!['G', 'ZD', 'ZE', 'ZAG', 'Z'].includes(pos) && (s1 === 'VEL' || s2 === 'VEL')) {
-        velDefCount++;
+      if (s1 === 'VEL' || s2 === 'VEL') {
+        velTotalCount++;
+        if (!['G', 'ZD', 'ZE', 'ZAG', 'Z'].includes(pos)) {
+          velDefCount++;
+        }
       }
       if (['LD', 'LE', 'LAT', 'PD', 'PE'].includes(pos) && (s1 === 'CRU' || s2 === 'CRU')) {
         wingCruCount++;
@@ -1653,22 +1898,66 @@
       }
     }
 
-    let aiStyle = 'Balanced';
-    let styleReason = `Selisih Force Top-11 (${diff >= 0 ? '+' : ''}${diff.toFixed(1)}) di rentang -4 s.d. +6 (#24891) → AI memilih Balanced`;
-    if (diff >= 6.0) {
-      aiStyle = 'Balanced';
-      styleReason = `Lawan unggul Force +${diff.toFixed(1)} (≥ +6.0 di #24891) → AI 60% pilih Balanced / 40% Offensive (+8% ATK, -8% DEF)`;
-    } else if (diff <= -4.0) {
+    const fitSq = (stKey) => {
+      const f = styleFx(stKey, oppXiPlayers || []).fit;
+      return f * f;
+    };
+
+    let weights = {};
+    if (diff <= -4.0) {
       if (velDefCount >= 2) {
-        aiStyle = 'Counter-Attack';
-        styleReason = `Lawan kalah Force ${diff.toFixed(1)} (≤ -4.0) & punya ${velDefCount} pemain cepat VEL (≥2) → AI otomatis Counter-Attack (-6% MID, +6..12% konversi)`;
+        weights = {
+          counter: 50,
+          counterPress: 10 * fitSq('counterPress'),
+          lowBlock: 25 * fitSq('lowBlock'),
+          balanced: 15,
+        };
       } else {
-        aiStyle = 'Balanced';
-        styleReason = `Lawan kalah Force ${diff.toFixed(1)} (≤ -4.0) & pemain VEL <2 → AI 60% Balanced / 40% Defensive (-8% ATK, +8% DEF di #24891)`;
+        weights = {
+          defensive: 25,
+          lowBlock: 35 * fitSq('lowBlock'),
+          balanced: 40,
+        };
       }
-    } else if (velDefCount >= 3) {
-      aiStyle = 'Balanced';
-      styleReason = `Selisih Force berimbang (${diff >= 0 ? '+' : ''}${diff.toFixed(1)}), punya ${velDefCount} pemain VEL (≥3) → AI 70% Balanced / 30% Counter-Attack`;
+    } else if (diff >= 6.0) {
+      weights = {
+        offensive: 30,
+        highPress: 20 * fitSq('highPress'),
+        possession: 20 * fitSq('possession'),
+        vertical: 8 * fitSq('vertical'),
+        balanced: 22,
+      };
+    } else {
+      weights = {
+        balanced: 52,
+        counter: velDefCount >= 3 ? 8 : 2,
+        possession: 9 * fitSq('possession'),
+        vertical: 8 * fitSq('vertical'),
+        direct: 5 * fitSq('direct'),
+        highPress: 5 * fitSq('highPress'),
+        counterPress: 4 * fitSq('counterPress'),
+        lowBlock: 4 * fitSq('lowBlock'),
+      };
+    }
+
+    const totW = Math.max(0.01, Object.values(weights).reduce((s, v) => s + v, 0));
+    const aiStyleProbs = Object.entries(weights)
+      .map(([k, w]) => ({
+        styleKey: k,
+        style: styleDisplayLabel(k),
+        probPct: U.roundTo((w / totW) * 100, 1),
+      }))
+      .sort((a, b) => b.probPct - a.probPct);
+
+    const topAi = aiStyleProbs[0] || { styleKey: 'balanced', style: 'Balanced', probPct: 100 };
+    const aiStyle = topAi.style;
+    const aiStyleKey = topAi.styleKey;
+    const topSummary = aiStyleProbs.slice(0, 3).map(x => `${x.style} ${x.probPct}%`).join(' / ');
+    let styleReason = `Selisih Force (${diff >= 0 ? '+' : ''}${diff.toFixed(1)}, OTA 3.0.0) → peluang AI: ${topSummary}`;
+    if (diff <= -4.0 && velDefCount >= 2) {
+      styleReason = `Lawan kalah Force ${diff.toFixed(1)} (≤ -4.0) & punya ${velDefCount} VEL → favorit AI: ${topSummary}`;
+    } else if (diff >= 6.0) {
+      styleReason = `Lawan unggul Force +${diff.toFixed(1)} (≥ +6.0) → favorit AI: ${topSummary}`;
     }
 
     let aiFocus = 'Center';
@@ -1679,23 +1968,26 @@
     }
 
     let counterTip = 'Balanced';
-    if (aiStyle === 'Offensive') {
-      counterTip = 'Counter-Attack (+6..12% konversi peluang vs DEF lawan yang terbuka -8%)';
-    } else if (aiStyle === 'Defensive') {
-      counterTip = 'Offensive (+8% ATK untuk menembus DEF lawan yang menumpuk +8%)';
-    } else if (aiStyle === 'Counter-Attack') {
-      counterTip = 'Dominasi MID + Offensive (+8% ATK untuk membongkar lawan yang melepas -6% MID)';
+    if (aiStyleKey === 'offensive' || aiStyleKey === 'highPress') {
+      counterTip = 'Counter-Attack / Vertical (+konversi saat DEF lawan terbuka / high press boros stamina)';
+    } else if (aiStyleKey === 'defensive' || aiStyleKey === 'lowBlock') {
+      counterTip = 'Possession (+MID) atau Offensive (+ATK) untuk membongkar parkir bus lawan';
+    } else if (aiStyleKey === 'counter' || aiStyleKey === 'counterPress') {
+      counterTip = 'Possession / Balanced (+PAS/ARM) untuk menjaga penguasaan tanpa membuka transisi';
     } else {
-      counterTip = 'Dominasi H2H Lini Tengah (3-5-2 / 4-5-1) + Marking Heavy';
+      counterTip = 'Dominasi H2H Lini Tengah + Marking Heavy / gaya dengan Style Fit tertinggi';
     }
 
     return {
       aiStyle,
+      aiStyleKey,
+      aiStyleProbs,
       aiFocus,
       diff: U.roundTo(diff, 1),
       wingTags: wingCruCount,
       centerTags,
       velDefCount,
+      velTotalCount,
       styleReason,
       focusReason,
       counterTip,
@@ -2021,9 +2313,16 @@
           wildcard: a.wildcard,
           score: U.roundTo(a.score, 1),
           wrongFoot: a.wrongFoot,
+          compat: a.compat,
           id: a.player.id,
           name: a.player.name,
           pos: a.player.pos,
+          foot: a.player.foot,
+          ap: a.player.ap || null,
+          apv: a.player.apv || 0,
+          adaptedPos: a.player.adaptedPos || null,
+          adaptingPos: a.player.adaptingPos || null,
+          adaptStage: a.player.adaptStage || null,
           force: a.player.force,
           age: a.player.age,
           energy: a.player.energy,
@@ -2098,19 +2397,30 @@
     }
     const recMarking = bestMark;
 
+    // Uji seluruh 10 Play Styles (4 legacy + 6 OTA 3.0.0) pada formasi terbaik via Markov #48031 + autoCond
+    const allStyleNames = (C.PLAY_STYLES_ALL || ['balanced', 'offensive', 'counter', 'defensive', 'possession', 'vertical', 'direct', 'highPress', 'counterPress', 'lowBlock'])
+      .map(k => styleDisplayLabel(k));
     const styleSims = {};
-    for (const stTry of ['Balanced', 'Offensive', 'Counter-Attack', 'Defensive']) {
+    const stylePowMeta = {};
+    for (const stTry of allStyleNames) {
       const pTry = computeEngineSectorPower(bestXiObj, best.formation, {
         isHome, neutral, crowdOver70: true, style: stTry, marking: bestMark, ...uCondOpts,
       });
       styleSims[stTry] = simulateMatchExpectation(pTry, effectiveOppPow, {
         isHome, neutral, focus: best.optFocus, oppFocus, style: stTry, oppStyle: finalAi.aiStyle, missMul: condF.missMul,
       });
+      stylePowMeta[stTry] = {
+        styleKey: pTry.styleKey,
+        styleFit: pTry.styleFit,
+        energyMul: pTry.styleEnergy,
+        cardMul: pTry.styleCard,
+      };
     }
 
     let recStyle = 'Balanced';
     let bestStylePts = styleSims.Balanced.xPts;
-    for (const stOpt of ['Offensive', 'Counter-Attack', 'Defensive']) {
+    for (const stOpt of allStyleNames) {
+      if (stOpt === 'Balanced') continue;
       if (styleSims[stOpt].xPts >= bestStylePts + 0.012) {
         recStyle = stOpt;
         bestStylePts = styleSims[stOpt].xPts;
@@ -2157,9 +2467,9 @@
     const recLine = lpEval.defenseLine;
     const recPass = lpEval.passStyle;
 
-    // Sinkronkan styleCompare dengan konfigurasi False Nine + Line/Pass aktif agar konsisten 100% dengan finalRecSim
+    // Sinkronkan styleCompare (seluruh 10 Play Styles) dengan konfigurasi False Nine + Line/Pass aktif agar konsisten 100% dengan finalRecSim
     const compareStyleSims = {};
-    for (const stName of ['Balanced', 'Offensive', 'Counter-Attack', 'Defensive']) {
+    for (const stName of allStyleNames) {
       if (!finalF9Id && recLine === 'normal' && recPass === 'mixed') {
         compareStyleSims[stName] = styleSims[stName];
       } else if (stName === recStyle) {
@@ -2175,6 +2485,8 @@
       }
     }
 
+    const recMeta = stylePowMeta[recStyle] || { styleKey: 'balanced', styleFit: 1.0, energyMul: 1.0, cardMul: 1.0 };
+    const recFitPct = Math.round((recMeta.styleFit || 1.0) * 100);
     let recStyleWhy = '';
     if (recStyle === 'Counter-Attack') {
       recStyleWhy = `Uji simulasi memberi ekspektasi poin tertinggi (${compareStyleSims['Counter-Attack'].winPct}% Win) vs AI ${finalAi.aiStyle}: +6..12% bonus konversi peluang sangat efektif saat transisi cepat.`;
@@ -2182,16 +2494,30 @@
       recStyleWhy = `Uji simulasi unggul di Offensive (${compareStyleSims.Offensive.winPct}% Win, xG ${compareStyleSims.Offensive.xGF} vs Balanced ${compareStyleSims.Balanced.xGF}): +8% ATK memaksimalkan volume gol tanpa mengorbankan dominasi MID.`;
     } else if (recStyle === 'Defensive') {
       recStyleWhy = `Uji simulasi unggul di Defensive (${compareStyleSims.Defensive.winPct}% Win · ${compareStyleSims.Defensive.drawPct}% Seri, xGA ${compareStyleSims.Defensive.xGA}): +8% DEF meredam gempuran lawan.`;
+    } else if (recMeta.styleKey && C.STYLE_EFFECTS && C.STYLE_EFFECTS[recMeta.styleKey]) {
+      const sWin = compareStyleSims[recStyle];
+      const ePct = Math.round(((recMeta.energyMul || 1.0) - 1.0) * 100);
+      const cPct = Math.round(((recMeta.cardMul || 1.0) - 1.0) * 100);
+      const tags = [`Style Fit ${recFitPct}%`];
+      if (ePct !== 0) tags.push(`Stamina ${ePct > 0 ? '+' : ''}${ePct}%`);
+      if (cPct !== 0) tags.push(`Kartu ${cPct > 0 ? '+' : ''}${cPct}%`);
+      recStyleWhy = `Gaya OTA 3.0.0 ${recStyle} unggul (${sWin.winPct}% Win · xPts ${sWin.xPts} vs Balanced ${compareStyleSims.Balanced.xPts}) — ${tags.join(' · ')}.`;
     } else if (finalAi.aiStyle === 'Offensive') {
       recStyleWhy = `Lawan diprediksi Offensive (+8% ATK, -8% DEF). Balanced menjaga DEF tetap rapat; siapkan Counter-Attack jika tertekan.`;
     } else {
-      recStyleWhy = `Balanced paling stabil (${compareStyleSims.Balanced.winPct}% Win · ${compareStyleSims.Balanced.drawPct}% Seri · xPts ${compareStyleSims.Balanced.xPts}) — menjaga 3 sektor tanpa penalti -8% DEF (Offensive), -8% ATK (Defensive), maupun -6% MID (Counter).`;
+      recStyleWhy = `Balanced paling stabil (${compareStyleSims.Balanced.winPct}% Win · ${compareStyleSims.Balanced.drawPct}% Seri · xPts ${compareStyleSims.Balanced.xPts}) — menjaga 3 sektor tanpa penalti maupun beban stamina ekstra.`;
     }
 
-    const styleCompare = ['Balanced', 'Offensive', 'Counter-Attack', 'Defensive'].map(stName => {
+    const styleCompare = allStyleNames.map(stName => {
       const s = compareStyleSims[stName];
+      const meta = stylePowMeta[stName] || {};
       return {
         style: stName,
+        styleKey: meta.styleKey || normalizeStyleKey(stName),
+        styleFit: meta.styleFit !== undefined ? meta.styleFit : 1.0,
+        energyMul: meta.energyMul !== undefined ? meta.energyMul : 1.0,
+        cardMul: meta.cardMul !== undefined ? meta.cardMul : 1.0,
+        isNew: Boolean(C.STYLE_EFFECTS && C.STYLE_EFFECTS[meta.styleKey]),
         winPct: s.winPct,
         drawPct: s.drawPct,
         lossPct: s.lossPct,
@@ -2201,7 +2527,7 @@
         possPct: s.possPct,
         isRec: stName === recStyle,
       };
-    });
+    }).sort((a, b) => (b.isRec - a.isRec) || (b.xPts - a.xPts) || (b.winPct - a.winPct));
 
     const finalRecPow = lpEval.chosenPow;
     const finalRecSim = lpEval.chosenSim;
@@ -2215,6 +2541,10 @@
     best.uShots = finalRecSim.uShots;
     best.oShots = finalRecSim.oShots;
     best.optStyle = recStyle;
+    best.optStyleKey = recMeta.styleKey;
+    best.optStyleFit = recMeta.styleFit;
+    best.optStyleEnergy = recMeta.energyMul;
+    best.optStyleCard = recMeta.cardMul;
     best.matchupScore = U.roundTo(finalRecSim.winPct - finalRecSim.lossPct, 1);
     best.atkVsDef = U.roundTo(finalRecSim.effAtkUser - effectiveOppPow.DEF, 1);
     best.midVsMid = U.roundTo(finalRecPow.MID - effectiveOppPow.MID, 1);
@@ -2484,6 +2814,10 @@
       recEdge,
       activeEdge,
       playStyle: recStyle,
+      playStyleKey: recMeta.styleKey,
+      playStyleFit: recMeta.styleFit,
+      playStyleEnergy: recMeta.energyMul,
+      playStyleCard: recMeta.cardMul,
       playReason: recStyleWhy,
       playStyleWhy: recStyleWhy,
       styleCompare,
@@ -2527,7 +2861,7 @@
     for (const [posCode, minStarter] of Object.entries(reqCounts)) {
       const idealDepth = minStarter * 2;
       const naturalPlayers = (roster || [])
-        .filter(p => p.pos === posCode)
+        .filter(p => p.pos === posCode || adaptedPos(p) === posCode)
         .sort((a, b) => b.force - a.force);
 
       let footValid = naturalPlayers;
@@ -3063,11 +3397,14 @@
 
     if (!best) return null;
 
-    // Cek juga apakah Offensive atau Counter-Attack memberi xPts lebih tinggi pada formasi terbaik
+    // Cek seluruh 10 Play Styles (4 legacy + 6 OTA 3.0.0) pada formasi terbaik
     let bestStyle = 'Balanced';
     let bestSim = best.sim;
     let bestPow = best.uPow;
-    for (const stTry of ['Offensive', 'Counter-Attack', 'Defensive']) {
+    const impStyles = (C.PLAY_STYLES_ALL || ['balanced', 'offensive', 'counter', 'defensive', 'possession', 'vertical', 'direct', 'highPress', 'counterPress', 'lowBlock'])
+      .map(k => styleDisplayLabel(k));
+    for (const stTry of impStyles) {
+      if (stTry === 'Balanced') continue;
       const pTry = computeEngineSectorPower(best.xiRes, best.formation, {
         isHome, crowdOver70: true, style: stTry, marking: 'Heavy',
       });
@@ -3189,6 +3526,16 @@
 
   LF.tactics = {
     repToLevel,
+    normalizeStyleKey,
+    styleDisplayLabel,
+    styleFx,
+    adaptSlots,
+    adaptedPos,
+    adaptingPos,
+    adaptStage,
+    adaptWeeklyGain,
+    adaptWeeksLeft,
+    recommendPositionAdaptations,
     evalSkillStacking,
     evalSkillStackingForSector,
     integrationOf,

@@ -317,6 +317,10 @@ function buildBadgeTips() {
     YSCOUT: 'Prospek U-21 (#25091): pemain senior U-21 dengan margin potensi tinggi (rawan ditawar AI ~2.0x MV). Untuk bajak akademi junior rival, cek panel Olheiro da Base di Tab Akademi.',
     INJDISC: `Diskon Cedera (#23498 INJURED_SALE): harga pasar sedang terpotong -${pctOff(inj.minorFactor)}% (≤${inj.minorMaxDays}d), -${pctOff(inj.moderateFactor)}% (≤${inj.moderateMaxDays}d), -${pctOff(inj.majorFactor)}% (≤${inj.majorMaxDays}d), atau -${pctOff(inj.severeFactor)}% (>${inj.majorMaxDays}d) karena cedera.`,
     BUG343: 'Bug Engine v1.2.0 (#34992): slot ke-11 pada formasi 3-4-3 memakai rule 18 yang jatuh ke sektor X (ATK hilang -33%)!',
+    ADAPT: 'Adaptasi Posisi (OTA 3.0.0): capai ≥34% untuk penalti ringan 0.85x OOP (bukan 0.70x) & 100% untuk natural penuh 1.00x! CT Lv <5 = 1 slot, CT Lv ≥5 = 2 slot.',
+    STYLEFIT: 'Style Fit (OTA 3.0.0): gaya baru hanya memberi bonus sektor penuh (+50% s.d. 120%) jika minimal 40–50% pemain XI punya skill yang cocok!',
+    ADS: 'Papan Iklan Stadion (Ads OTA 3.0.0): pendapatan bulanan dari sponsor papan stadion berdasarkan divisi, reputasi, kapasitas, & tingkat keterisian stadion.',
+    FOOTA: 'Ambidextrous / Kedua Kaki (Both · OTA 3.0.0): bisa main di sisi kiri & kanan (LB/RB) tanpa penalti salah kaki -5%!',
   };
 }
 const BADGE_TIPS = buildBadgeTips();
@@ -427,12 +431,22 @@ function fallbackCopy(txt, cb) {
 }
 
 function formatPresTarget(kind, t) {
+  if (typeof t === 'string') {
+    const low = t.toLowerCase();
+    if (low === 'safe' || low === 'stay') return 'Bertahan di Divisi';
+    if (low === 'last16' || low === 'r16') return '16 Besar (R16)';
+    if (low === 'qf') return 'Perempat Final (QF)';
+    if (low === 'sf') return 'Semifinal (SF)';
+    if (low === 'final' || low === '2') return 'Finalis (Top 2)';
+    if (low === 'win' || low === 'title' || low === '1') return 'Juara (#1)';
+  }
   const n = Number(t) || 1;
   if (n === 1) return 'Juara (#1)';
   if (kind === 'league') return 'Top ' + n;
   if (n === 2) return 'Finalis (Top 2)';
   if (n === 4) return 'Semifinalis (Top 4)';
   if (n === 8) return 'Perempat Final (Top 8)';
+  if (n === 16) return '16 Besar (Top 16)';
   return 'Top ' + n;
 }
 

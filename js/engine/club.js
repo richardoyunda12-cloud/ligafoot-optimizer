@@ -509,6 +509,17 @@
         }
       }
     }
+    if (Array.isArray(pg.extras)) {
+      pg.extras = pg.extras.map(ex => {
+        if (!ex || typeof ex !== 'object') return ex;
+        const cid = String(ex.comp || '');
+        if (cid) {
+          const wcName = comps[cid] && comps[cid].name ? comps[cid].name : '';
+          return { ...ex, name: U.translateCompName(ex.name || wcName || cid, cid) };
+        }
+        return ex;
+      });
+    }
     return pg;
   }
 
@@ -2573,6 +2584,43 @@
       ctLevel,
     });
 
+    const adaptSlotsTotal = (typeof T.adaptSlots === 'function') ? T.adaptSlots(ctLevel) : (ctLevel >= 5 ? 2 : 1);
+    const adaptActive = userRoster
+      .filter(p => p.ap && p.apv < 100)
+      .map(p => ({
+        id: p.id,
+        name: p.name,
+        pos: p.pos,
+        targetPos: p.ap,
+        pct: U.roundTo(p.apv, 1),
+        stage: p.adaptStage,
+        partialReady: p.adaptStage === 'mid',
+        weeklyGain: (typeof T.adaptWeeklyGain === 'function') ? T.adaptWeeklyGain(p, p.ap, ctLevel) : 0,
+        weeksLeft: (typeof T.adaptWeeksLeft === 'function') ? T.adaptWeeksLeft(p, p.ap, ctLevel) : 0,
+      }));
+    const adaptCompleted = userRoster
+      .filter(p => p.ap && p.apv >= 100)
+      .map(p => ({
+        id: p.id,
+        name: p.name,
+        pos: p.pos,
+        adaptedPos: p.ap,
+        force: p.force,
+        age: p.age,
+        foot: p.foot,
+      }));
+    const adaptRecommendations = (typeof T.recommendPositionAdaptations === 'function')
+      ? T.recommendPositionAdaptations(userRoster, activeFormation, ctLevel, holePositions)
+      : [];
+    const adaptAudit = {
+      ctLevel,
+      slots: adaptSlotsTotal,
+      usedSlots: adaptActive.length,
+      active: adaptActive,
+      completed: adaptCompleted,
+      recommendations: adaptRecommendations,
+    };
+
     function slimXi(xiObj) {
       return {
         ...xiObj,
@@ -2584,9 +2632,15 @@
           droppedByBug: a.droppedByBug,
           score: U.roundTo(a.score, 1),
           wrongFoot: a.wrongFoot,
+          compat: a.compat !== undefined ? a.compat : 1.0,
           id: a.player.id,
           name: a.player.name,
           pos: a.player.pos,
+          ap: a.player.ap || null,
+          apv: a.player.apv || 0,
+          adaptedPos: a.player.adaptedPos || null,
+          adaptingPos: a.player.adaptingPos || null,
+          adaptStage: a.player.adaptStage || null,
           force: a.player.force,
           effForce: a.player.effForce,
           age: a.player.age,
@@ -2607,6 +2661,10 @@
           id: p.id,
           name: p.name,
           pos: p.pos,
+          foot: p.foot,
+          ap: p.ap || null,
+          apv: p.apv || 0,
+          adaptedPos: p.adaptedPos || null,
           force: p.force,
           age: p.age,
           energy: p.energy,
@@ -2807,7 +2865,7 @@
     const data = {
       cfg: C.getClientConfig(),
       meta: {
-        version: 'v8.13.4 Web PWA (Engine v1.2.0 • OTA 3.0.0 Verified)',
+        version: 'v8.14.0 Web PWA (Engine v1.2.0 • OTA 3.0.0 Verified)',
         realScale: isRealScale,
         avgTop11Force: U.roundTo(avg11Senior, 2),
         generatedAt,
@@ -2879,6 +2937,7 @@
       loanBuyWatch,
       idols: idolsList,
       trainAudit,
+      adaptAudit,
       bestXi: slimXi(bestXi),
       rotXi: slimXi(rotXi),
       formCompare,

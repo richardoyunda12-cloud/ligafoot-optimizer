@@ -412,7 +412,10 @@ function renderRosterTable() {
           ${demCompact}
         </div>
       </td>
-      <td><b>${fmtPos(p.pos)}</b> <span class="c-muted" style="font-size:10px">${fmtFoot(p.foot)}</span></td>
+      <td>
+        <div><b>${fmtPos(p.pos)}</b> <span class="${p.foot === 'A' ? 'c-green' : 'c-muted'}" style="font-size:10px;${p.foot === 'A' ? 'font-weight:800' : ''}" ${p.foot === 'A' ? `title="${esc(tipFor('FOOTA'))}"` : ''}>${fmtFoot(p.foot)}</span></div>
+        ${p.adaptedPos ? `<span class="badge b-good" style="font-size:9px" title="${esc(tipFor('ADAPT'))}">+${fmtPos(p.adaptedPos)}</span>` : (p.adaptingPos ? `<span class="badge b-sky" style="font-size:9px" title="${esc(tipFor('ADAPT'))}">→${fmtPos(p.adaptingPos)} ${Math.round(p.apv || 0)}%</span>` : '')}
+      </td>
       <td class="mono"><b>${p.force}</b></td>
       <td class="mono"><b class="c-green">${p.potCap}</b><div class="c-muted" style="font-size:10px">UI ${p.potential}${gap > 0 ? ` · +${gap}` : ' · max'}</div></td>
       <td>${skillStackCellHtml(p)}</td>
@@ -483,13 +486,50 @@ function renderTrainingAudit() {
   const autoWarn = tr.mode === 'auto'
     ? `<div class="alert-item CRITICAL mb-8"><span class="badge b-crit">AUTO AKTIF</span><div><b>Mode AUTO Special Training aktif!</b> Di bytecode #22099, <code>trainAutoPicks</code> Pass 1 hanya memilih usia termuda (&lt;32 thn) tanpa cek potCap, lalu Pass 2 mengisi sisa slot over-cap usia ≤30 (bukan prioritas Wonderkid &amp; Skill Stack terbaikmu). Sebaiknya ubah ke <b>MANUAL</b>!</div></div>`
     : '';
+  const ad = D.adaptAudit || null;
+  const adaptHtml = ad ? (() => {
+    const actCards = (ad.active || []).length
+      ? ad.active.map(a => `<div class="alert-item" style="cursor:pointer;margin-bottom:6px;border-color:${a.partialReady ? 'rgba(56,189,248,.45)' : 'var(--border)'}" onclick="openPlayerDrawer('roster','${escJs(a.id)}')">
+          <span class="badge ${a.partialReady ? 'b-sky' : 'b-info'} mono">${a.pct}%</span>
+          <div style="flex:1;min-width:0">
+            <b>${esc(a.name)}</b> <span class="mono">${fmtPos(a.pos)} → <b class="c-green">${fmtPos(a.targetPos)}</b></span>
+            <div class="c-muted" style="font-size:11px;margin-top:2px">+${a.weeklyGain}%/mgg · ETA ~<b>${a.weeksLeft} mgg</b>${a.partialReady ? ' · <b class="c-sky">≥34% aktif 0.85x OOP!</b>' : ' (butuh ≥34% untuk 0.85x)'}</div>
+          </div>
+        </div>`).join('')
+      : `<div class="c-muted" style="font-size:11.5px;margin-bottom:6px">Belum ada pemain yang sedang menjalani adaptasi posisi (${ad.usedSlots}/${ad.slots} slot CT terpakai).</div>`;
+    const donePills = (ad.completed || []).length
+      ? `<div style="margin-bottom:8px;display:flex;flex-wrap:wrap;gap:5px;align-items:center"><span class="c-muted" style="font-size:11px">✅ Selesai (100%):</span>${ad.completed.map(c => `<span class="tl-pill" onclick="openPlayerDrawer('roster','${escJs(c.id)}')"><b>${esc(c.name)}</b> <span class="mono c-green">${fmtPos(c.pos)}+${fmtPos(c.adaptedPos)}</span></span>`).join('')}</div>`
+      : '';
+    const recCards = (ad.recommendations || []).length
+      ? ad.recommendations.slice(0, 4).map(r => `<div class="alert-item" style="cursor:pointer;margin-bottom:6px" onclick="openPlayerDrawer('roster','${escJs(r.id)}')">
+          <span class="badge ${r.fillsHole ? 'b-good' : 'b-accent'}">${fmtPos(r.pos)}→${fmtPos(r.targetPos)}</span>
+          <div style="flex:1;min-width:0">
+            <b>${esc(r.name)}</b> <span class="c-muted mono">(F${r.force}→${r.potCap} · ${r.age}th)</span> · <b class="c-sky mono">~${r.weeksEst} mgg</b>
+            <div class="c-muted" style="font-size:11px;margin-top:2px">${esc(r.reason)} (+${r.weeklyGain}%/mgg)</div>
+          </div>
+        </div>`).join('')
+      : '<div class="c-muted" style="font-size:11.5px">Kedalaman tiap posisi sudah merata.</div>';
+    return `<div style="margin-top:12px;padding-top:10px;border-top:1px solid var(--border)">
+      <div class="flex-between mb-8" style="gap:6px;flex-wrap:wrap">
+        <b title="${esc(tipFor('ADAPT'))}">🎯 Adaptasi Posisi OTA 3.0.0 <span class="c-muted mono">(${ad.usedSlots}/${ad.slots} Slot · CT Lv ${ad.ctLevel})</span></b>
+        <span class="badge b-info">≥34% → 0.85x · 100% → 1.00x</span>
+      </div>
+      ${donePills}
+      <div class="grid g2">
+        <div><h3>📌 Sedang Adaptasi (${(ad.active || []).length}/${ad.slots})</h3>${actCards}</div>
+        <div><h3>✨ Kandidat Adaptasi Terbaik</h3>${recCards}</div>
+      </div>
+    </div>`;
+  })() : '';
+
   el.innerHTML = `
     <div class="mb-8">Mode: <b class="${tr.mode === 'auto' ? 'c-red' : 'c-green'}">${tr.mode.toUpperCase()}</b> | Kapasitas CT Lv ${D.meta.ctLevel}: <b class="c-sky">${totalSlots} slot</b></div>
     ${autoWarn}
     <div class="grid g2">
       <div><h3>📌 Slot Aktif Saat Ini (${curIds.length}/${totalSlots})</h3>${curCards}</div>
       <div><h3>✨ Rekomendasi Terbaik (Top ${totalSlots} + Alternatif)</h3>${idealCards || '<div class="c-muted">Tidak ada kandidat muda dengan gap > 0.</div>'}</div>
-    </div>`;
+    </div>
+    ${adaptHtml}`;
 }
 
 // ==================== PELACAK PROGRESI WONDERKID & MULTI-SAVE (TIER 3) ====================

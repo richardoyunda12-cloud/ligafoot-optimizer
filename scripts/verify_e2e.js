@@ -192,9 +192,23 @@ function runStage2Engine(savePath) {
   const C = global.LFEngine.config;
   const T = global.LFEngine.tactics;
 
-  assert.strictEqual(Object.keys(C.FORMATIONS).length, 16, 'Harus ada tepat 16 formasi resmi termasuk 3-4-1-2');
+  assert.strictEqual(Object.keys(C.FORMATIONS).length, 25, 'Harus ada tepat 25 formasi resmi (16 klasik + 9 OTA 3.0.0)');
   assert.ok(C.FORMATIONS['3-4-1-2'], 'Formasi 3-4-1-2 harus terdaftar');
-  assert.strictEqual(C.FORMATION_RULE_SLOTS['3-4-1-2'].length, 11, '3-4-1-2 ruleSlots harus 11');
+  assert.ok(C.FORMATIONS['4-2-4'], 'Formasi 4-2-4 harus terdaftar');
+  assert.ok(C.FORMATIONS['4-3-3 Tiki'], 'Formasi 4-3-3 Tiki harus terdaftar');
+  assert.ok(C.FORMATIONS['4-3-3 Total'], 'Formasi 4-3-3 Total harus terdaftar');
+  assert.ok(C.FORMATIONS['4-2-1-3 Gegen'], 'Formasi 4-2-1-3 Gegen harus terdaftar');
+  assert.ok(C.FORMATIONS['3-2-2-3 WM'], 'Formasi 3-2-2-3 WM harus terdaftar');
+  assert.ok(C.FORMATIONS['5-3-2 Catenaccio'], 'Formasi 5-3-2 Catenaccio harus terdaftar');
+  assert.ok(C.FORMATIONS['3-5-2 Conte'], 'Formasi 3-5-2 Conte harus terdaftar');
+  assert.ok(C.FORMATIONS['4-2-4 Joga'], 'Formasi 4-2-4 Joga harus terdaftar');
+  assert.ok(C.FORMATIONS['4-3-3 Tridente'], 'Formasi 4-3-3 Tridente harus terdaftar');
+  for (const fk of Object.keys(C.FORMATIONS)) {
+    assert.strictEqual(C.FORMATIONS[fk].length, 11, `Formasi ${fk} harus punya 11 slot`);
+    assert.strictEqual(C.FORMATION_RULE_SLOTS[fk].length, 11, `Rule slots ${fk} harus 11`);
+    assert.ok(C.FORMATION_MODS[fk], `FORMATION_MODS ${fk} harus ada`);
+    assert.ok(C.FORMATION_SHAPE[fk], `FORMATION_SHAPE ${fk} harus ada`);
+  }
   assert.deepStrictEqual(C.FORMATION_MODS['3-4-1-2'], { atkMod: 2, defMod: -1 }, '3-4-1-2 mods harus +2/-1');
   assert.strictEqual(T.slotCompatFactor('LD', 'ZD', 2), 0.70, 'FB di slot CB (rule 2) harus OOP 0.70');
   assert.strictEqual(T.slotCompatFactor('ZD', 'ZD', 2), 1.00, 'CB di slot CB (rule 2) harus 1.00');
@@ -245,7 +259,52 @@ function runStage2Engine(savePath) {
   ]);
   assert.strictEqual(sp.takers.captain[0].id, 'c1', 'Captain urut usia murni (#22450)');
   assert.strictEqual(sp.autoPick.freeKick.id, sp.autoPick.penalty.id, 'Auto FK fallback sama dengan Auto PK');
-  assert.strictEqual(T.predictAiTacticsDetail(30, 20, false, []).aiStyle, 'Balanced', 'AI diff>=6 default Balanced (#24891)');
+  const aiHigh = T.predictAiTacticsDetail(30, 20, false, []);
+  assert.strictEqual(aiHigh.aiStyle, 'Offensive', 'OTA 3.0.0 diff>=6 top weighted style tanpa skill cocok -> Offensive (30 vs Balanced 22)');
+  const aiProbSum = (aiHigh.aiStyleProbs || []).reduce((s, x) => s + x.probPct, 0);
+  assert.ok(aiProbSum >= 99.0 && aiProbSum <= 101.0, 'aiStyleProbs harus berjumlah ~100%');
+
+  // Regresi OTA 3.0.0 (9 formasi / 4-2-4 effectiveSectors, 6 styleFx, Adaptasi ap/apv, Kaki 'A', Stadium Ads)
+  {
+    const xi424 = ['G', 'LD', 'ZD', 'ZE', 'LE', 'VOL', 'VOL', 'PD', 'PE', 'ATA', 'ATA'].map((pos, idx) => ({
+      slot: pos,
+      ruleId: C.FORMATION_RULE_SLOTS['4-2-4'][idx],
+      sectorCode: idx === 0 ? 'G' : (idx <= 4 ? 'D' : (idx <= 6 ? 'M' : 'A')),
+      score: idx === 10 ? 40 : 20,
+      player: { id: 'f' + idx, name: 'F' + idx, pos, force: idx === 10 ? 40 : 20, age: 25, s1: '', s2: '' },
+    }));
+    const pow424 = T.computeEngineSectorPower({ xi: xi424, formation: '4-2-4', chemistry: 100 }, '4-2-4', { style: 'Balanced' });
+    assert.ok(pow424.MID > 1.0, '4-2-4 minMid=2 tidak jatuh ke 0.01');
+    assert.ok(pow424.atkCapped4 && Math.abs(pow424.ATK - 20.0) < 0.5, '4-2-4 memotong ATK slice(0,3) sehingga slot #11 (score 40) terpotong -> 60/3=20');
+
+    const xiFitHigh = Array.from({ length: 11 }, (_, idx) => ({
+      pos: idx === 0 ? 'G' : 'MC',
+      s1: idx === 0 ? 'REF' : (idx <= 6 ? 'RES' : ''),
+      s2: idx === 0 ? '' : (idx <= 6 ? 'VEL' : ''),
+    }));
+    const sfxHp = T.styleFx('High Press', xiFitHigh);
+    assert.strictEqual(sfxHp.fit, 1.2, '6/10 pemain cocok >= 0.50 -> styleFit penuh 1.2');
+    assert.ok(sfxHp.energy < 1.12 && sfxHp.energy > 1.0, 'RES memotong beban stamina highPress (+0.12)');
+    assert.strictEqual(sfxHp.card, 1.1, 'highPress menaikkan card multiplier +10% (1.10)');
+
+    assert.strictEqual(T.adaptSlots(4), 1, 'CT < 5 memberi 1 slot adaptasi');
+    assert.strictEqual(T.adaptSlots(5), 2, 'CT >= 5 memberi 2 slot adaptasi');
+    assert.strictEqual(T.slotCompatFactor('LD', 'LE', 5, null), 1.00, 'LD di LE tetap 1.00 compat (hanya wrongFoot)');
+    assert.strictEqual(T.slotCompatFactor('LD', 'ZD', 2, { pos: 'LD', ap: 'ZD', apv: 100 }), 1.00, 'Adaptasi 100% memberi 1.00 compat di posisi target');
+    assert.strictEqual(T.slotCompatFactor('LD', 'ZD', 2, { pos: 'LD', ap: 'ZD', apv: 40 }), 0.85, 'Adaptasi >=34% memberi partial mul 0.85 OOP');
+    assert.strictEqual(T.slotCompatFactor('LD', 'ZD', 2, { pos: 'LD', ap: 'ZD', apv: 20 }), 0.70, 'Adaptasi <34% masih OOP penuh 0.70');
+    assert.ok(T.adaptWeeklyGain({ pos: 'LD', age: 20, s1: 'VEL', s2: 'CRU' }, 'LE', 5) > 0, 'adaptWeeklyGain harus positif untuk pasangan valid');
+
+    const evBothR = T.evalPlayerForSlot({ id: 'ba', pos: 'LD', foot: 'A', force: 25, s1: '', s2: '' }, 'LD', false, 3, 1, true);
+    const evBothL = T.evalPlayerForSlot({ id: 'ba', pos: 'LD', foot: 'A', force: 25, s1: '', s2: '' }, 'LE', false, 3, 5, true);
+    assert.strictEqual(evBothR.wrongFoot, false, 'Kaki A di LD tidak wrongFoot');
+    assert.strictEqual(evBothL.wrongFoot, false, 'Kaki A di LE tidak wrongFoot');
+
+    const E = global.LFEngine.economy;
+    const adsRes = E.adsYearly({ reputation: 70, stadiumSections: { geral: 6000, arquibancada: 13000, cadeiras: 900, camarotes: 100 }, lastGate: { s: [18000], c: [20000] } }, 1, 'BR');
+    assert.ok(adsRes.yearly > 0 && adsRes.parcel >= 100, 'adsYearly & adsParcel harus menghasilkan pendapatan positif');
+    assert.strictEqual(adsRes.parcel, E.adsParcel({ reputation: 70, stadiumSections: { geral: 6000, arquibancada: 13000, cadeiras: 900, camarotes: 100 }, lastGate: { s: [18000], c: [20000] } }, 1, 'BR'));
+  }
 }
 
 // Regresi v8.10.5 (Batch 1 Bytecode Parity): saleFeeRate vs 0% incoming/Arab, 1.25x counter, loanBuyPrice, stadium tier single-rate, shop clubHistory[0], kindScale=1.0, loanLimit repLvl=0, installment ceil/floor
