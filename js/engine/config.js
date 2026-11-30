@@ -311,6 +311,9 @@
     ATA: ['FIN', 'CAB', 'VEL'],
   };
 
+  // OTA 3.0.0: Ambang batas label UI game Great Fit (>=0.985) & Good Fit (>=0.960) di #23991 / #62454
+  const FORMATION_FIT_THRESHOLDS = { great: 0.985, good: 0.960 };
+
   // OTA 3.0.0: Stadium Ad Boards (ADS_* & SPONSOR_SHARE & REP_MULT)
   const ADS_SHARE = 0.05;
   const ADS_CAP_REF = 20000;
@@ -1240,6 +1243,7 @@
       LIVE_COACH_GUIDE,
       DECLINE_START_AGE_SCALE100,
       RELEASE_CLAUSE,
+      FORMATION_FIT_THRESHOLDS,
     };
   }
 

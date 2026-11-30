@@ -321,6 +321,7 @@ function buildBadgeTips() {
     STYLEFIT: 'Style Fit (OTA 3.0.0): gaya baru hanya memberi bonus sektor penuh (+50% s.d. 120%) jika minimal 40–50% pemain XI punya skill yang cocok!',
     ADS: 'Papan Iklan Stadion (Ads OTA 3.0.0): pendapatan bulanan dari sponsor papan stadion berdasarkan divisi, reputasi, kapasitas, & tingkat keterisian stadion.',
     FOOTA: 'Ambidextrous / Kedua Kaki (Both · OTA 3.0.0): bisa main di sisi kiri & kanan (LB/RB) tanpa penalti salah kaki -5%!',
+    FORMFIT: 'Great Fit (≥98.5% skor XI terbaik) & Good Fit (≥96.0%) adalah label kecocokan pemain terhadap slot formasi di UI game (#23991/#62454) — TIDAK memberi bonus ekstra di Match Engine. Pakai Monte Carlo Win% untuk hasil laga sesungguhnya!',
   };
 }
 const BADGE_TIPS = buildBadgeTips();
@@ -631,8 +632,6 @@ function closePlayerDrawer() {
   activeDrawer = null;
   compareSlots = [];
   if (typeof closeCompareModal === 'function') closeCompareModal();
-  if (typeof resetQuantUiState === 'function') resetQuantUiState();
-  if (typeof resetBundleUiState === 'function') resetBundleUiState();
   const bg = document.getElementById('player-drawer-bg');
   if (bg) bg.classList.remove('open');
 }
@@ -1167,6 +1166,8 @@ window.LFResetUIState = function () {
   if (typeof closeCompareModal === 'function') closeCompareModal();
   if (typeof resetQuantUiState === 'function') resetQuantUiState();
   if (typeof resetBundleUiState === 'function') resetBundleUiState();
+  if (typeof resetTab3McCache === 'function') resetTab3McCache();
+  if (typeof resetWarMcCache === 'function') resetWarMcCache();
   if (D && D.stadium && D.stadium.optLigaPrices) {
     simPrices = { ...D.stadium.optLigaPrices };
   }

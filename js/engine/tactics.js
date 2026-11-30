@@ -3524,8 +3524,60 @@
     };
   }
 
+  /**
+   * Bytecode #23991 & #62454: Label Kecocokan Formasi di UI Game (Great Fit >= 98.5%, Good Fit >= 96.0%, sisanya Low Fit).
+   */
+  function classifyFormationFit(score, maxScore) {
+    const sc = U.safeNum(score, 0);
+    const mx = U.safeNum(maxScore, 0);
+    if (mx <= 0 || sc <= 0) {
+      return { fitRatio: 0, fitPct: 0, fitTier: 'low', fitLabel: 'Low Fit' };
+    }
+    const ratio = sc / mx;
+    const th = C.FORMATION_FIT_THRESHOLDS || { great: 0.985, good: 0.960 };
+    let fitTier = 'low';
+    let fitLabel = 'Low Fit';
+    if (ratio >= th.great) {
+      fitTier = 'great';
+      fitLabel = 'Great Fit';
+    } else if (ratio >= th.good) {
+      fitTier = 'good';
+      fitLabel = 'Good Fit';
+    }
+    return {
+      fitRatio: U.roundTo(ratio, 4),
+      fitPct: U.roundTo(ratio * 100, 1),
+      fitTier,
+      fitLabel,
+    };
+  }
+
+  function attachFormationFitTiers(formRows) {
+    if (!Array.isArray(formRows) || !formRows.length) return formRows || [];
+    let maxScore = 0;
+    for (const r of formRows) {
+      if (!r || r.hasFormationBug) continue;
+      const sc = U.safeNum(r.totalScore !== undefined ? r.totalScore : r.tot, 0);
+      if (sc > maxScore) maxScore = sc;
+    }
+    if (maxScore <= 0) {
+      for (const r of formRows) {
+        const sc = U.safeNum(r && (r.totalScore !== undefined ? r.totalScore : r.tot), 0);
+        if (sc > maxScore) maxScore = sc;
+      }
+    }
+    for (const r of formRows) {
+      if (!r) continue;
+      const sc = U.safeNum(r.totalScore !== undefined ? r.totalScore : r.tot, 0);
+      Object.assign(r, classifyFormationFit(sc, maxScore));
+    }
+    return formRows;
+  }
+
   LF.tactics = {
     repToLevel,
+    classifyFormationFit,
+    attachFormationFitTiers,
     normalizeStyleKey,
     styleDisplayLabel,
     styleFx,

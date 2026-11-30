@@ -418,6 +418,30 @@
         oppFormation: oppForm,
         oppAvg: oppXi.avgScore,
         oppSectors: oppXi.sectors,
+        oppXi: {
+          formation: oppForm,
+          avgScore: oppXi.avgScore,
+          sectors: oppXi.sectors,
+          xi: (oppXi.xi || []).map(a => ({
+            slot: a.slot,
+            ruleId: a.ruleId,
+            sectorCode: a.sectorCode,
+            score: a.score,
+            wrongFoot: a.wrongFoot,
+            player: a.player ? {
+              id: a.player.id,
+              name: a.player.name,
+              pos: a.player.pos,
+              force: a.player.force,
+              age: a.player.age,
+              foot: a.player.foot,
+              s1: a.player.s1,
+              s2: a.player.s2,
+              star: a.player.star,
+              top: a.player.top,
+            } : null,
+          })),
+        },
         edge: recEdge,           // SSOT: Selaras dengan formasi rekomendasi terbaik War Room
         recEdge,
         activeEdge,              // Edge jika memakai formasi aktif save saat ini

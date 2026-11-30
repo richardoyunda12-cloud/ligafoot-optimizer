@@ -1442,6 +1442,9 @@
       if (a.hasFormationBug !== b.hasFormationBug) return a.hasFormationBug ? 1 : -1;
       return b.totalScore - a.totalScore;
     });
+    if (typeof T.attachFormationFitTiers === 'function') {
+      T.attachFormationFitTiers(formCompare);
+    }
 
     const { holes, holePositions } = T.detectSquadHoles(userRoster, rawActiveFormation);
     const holePosSet = new Set(holePositions);
@@ -2865,7 +2868,7 @@
     const data = {
       cfg: C.getClientConfig(),
       meta: {
-        version: 'v8.14.0 Web PWA (Engine v1.2.0 • OTA 3.0.0 Verified)',
+        version: 'v8.15.0 Web PWA (Engine v1.2.0 • OTA 3.0.0 Verified)',
         realScale: isRealScale,
         avgTop11Force: U.roundTo(avg11Senior, 2),
         generatedAt,

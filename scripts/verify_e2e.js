@@ -304,6 +304,11 @@ function runStage2Engine(savePath) {
     const adsRes = E.adsYearly({ reputation: 70, stadiumSections: { geral: 6000, arquibancada: 13000, cadeiras: 900, camarotes: 100 }, lastGate: { s: [18000], c: [20000] } }, 1, 'BR');
     assert.ok(adsRes.yearly > 0 && adsRes.parcel >= 100, 'adsYearly & adsParcel harus menghasilkan pendapatan positif');
     assert.strictEqual(adsRes.parcel, E.adsParcel({ reputation: 70, stadiumSections: { geral: 6000, arquibancada: 13000, cadeiras: 900, camarotes: 100 }, lastGate: { s: [18000], c: [20000] } }, 1, 'BR'));
+
+    // Regresi v8.15.0: Formation Fit Tiers (#23991/#62454) + Universal & War Room Monte Carlo
+    assert.strictEqual(T.classifyFormationFit(98.5, 100).fitTier, 'great', 'ratio >= 0.985 harus Great Fit');
+    assert.strictEqual(T.classifyFormationFit(96.0, 100).fitTier, 'good', 'ratio >= 0.960 harus Good Fit');
+    assert.strictEqual(T.classifyFormationFit(95.9, 100).fitTier, 'low', 'ratio < 0.960 harus Low Fit');
   }
 }
 
@@ -343,7 +348,27 @@ function runStage2Engine(savePath) {
       recRow.winPct,
       'Matchup recommended.winPct tidak sinkron dengan styleCompare'
     );
+    const Q = global.LFEngine.quant;
+    const uMc = Q.runUniversalFormationMonteCarlo(D.roster, {
+      iterationsPerForm: 60,
+      foreignCap: D.meta.foreignCap,
+      userCountry: D.meta.country,
+      repLevel: D.meta.repLevel,
+      activeFormationRaw: D.meta.activeFormationRaw,
+    });
+    assert.ok(uMc.rows.length >= 25 && uMc.bestOverall && uMc.bestOverall.fitTier, 'Universal Formation MC harus menguji >=25 formasi & fitTier');
+    const oppXi0 = D.upcoming[0].oppXi || { formation: D.upcoming[0].oppFormation, avgScore: D.upcoming[0].oppAvg, xi: [] };
+    const wMc = Q.runMatchupMonteCarlo(D.roster, oppXi0, {
+      iterations: 200,
+      isHome: Boolean(D.upcoming[0].isHome),
+      foreignCap: D.meta.foreignCap,
+      userCountry: D.meta.country,
+      repLevel: D.meta.repLevel,
+      recFormation: m0.recommended.formation,
+    });
+    assert.ok(wMc.best && Array.isArray(wMc.candidates) && wMc.candidates.length >= 1 && Array.isArray(wMc.best.topScores), 'War Room Matchup MC harus mengembalikan kandidat & topScores');
   }
+  assert.ok(Array.isArray(D.formCompare) && D.formCompare.every(f => f.fitTier && f.fitLabel), 'Semua D.formCompare harus punya fitTier & fitLabel');
 
   // 3. lastLineup & B-Team Parity
   if (save.lastLineup && Array.isArray(save.lastLineup.playerIds)) {

@@ -1,3 +1,133 @@
+let tab3McCache = {};
+let tab3McIter = 200;
+let tab3McRunId = 0;
+
+function resetTab3McCache() {
+  tab3McCache = {};
+  tab3McRunId++;
+}
+
+function fitBadgeHtml(fitTier, fitLabel, fitPct) {
+  if (!fitTier && !fitLabel) return '';
+  const cls = fitTier === 'great' ? 'b-good' : (fitTier === 'good' ? 'b-sky' : 'b-muted');
+  const tip = (typeof tipFor === 'function' ? tipFor('FORMFIT') : '') + (fitPct ? ` (${fitPct}% vs XI max)` : '');
+  return `<span class="badge ${cls}" style="margin-left:3px" title="${esc(tip)}">${esc(fitLabel || fitTier)}</span>`;
+}
+
+function slimRosterForMc() {
+  return (D.roster || []).map(p => ({
+    id: p.id, name: p.name, pos: p.pos, force: p.force, effForce: p.effForce,
+    age: p.age, foot: p.foot, nationality: p.nationality, s1: p.s1, s2: p.s2,
+    energy: p.energy, injured: Boolean(p.injured), suspended: Boolean(p.suspended),
+    star: Boolean(p.star), top: Boolean(p.top), starAwarded: Boolean(p.starAwarded),
+    mood: p.mood, moodTier: p.moodTier, minPct: p.minPct, fineSlump: p.fineSlump,
+    potCap: p.potCap, ap: p.ap || null, apv: p.apv || 0,
+    adaptedPos: p.adaptedPos || null, adaptingPos: p.adaptingPos || null, adaptStage: p.adaptStage || null,
+  }));
+}
+
+function renderTab3UniversalMcResult(res) {
+  const el = document.getElementById('t3-mc-body');
+  if (!el || !res || !Array.isArray(res.rows) || !res.rows.length) return;
+  const best = res.bestOverall || res.rows[0];
+  const great = res.bestGreatFit || best;
+  const rows = res.rows;
+  const topRows = rows.slice(0, 12);
+  const restRows = rows.slice(12);
+
+  const rowHtml = (r, idx) => {
+    const isB = idx === 0;
+    const lpStr = `${r.bestLineLabel}/${r.bestPassLabel}·${r.bestFocus === 'Wings' ? 'W' : 'C'}`;
+    return `<tr class="${isB ? 'hl-user' : ''}" style="cursor:pointer" onclick="selectFormationFromTable('${escJs(r.formation)}')">
+      <td>
+        <b>#${idx + 1} ${esc(fmtForm(r.formation))}</b>${fitBadgeHtml(r.fitTier, r.fitLabel, r.fitPct)}
+        <div class="c-muted mono" style="font-size:10px">Avg ${r.avgScore} · Chem ${r.chemistry}%${r.wrongFootCount ? ` · ⚠${r.wrongFootCount}FB` : ''}</div>
+      </td>
+      <td>
+        <b>${esc(r.bestStyle === 'Counter-Attack' ? 'Counter' : r.bestStyle)}</b> <span class="c-muted mono" style="font-size:10px">${lpStr}</span>
+        <div class="c-muted mono" style="font-size:10px">StyleFit ${Math.round((r.bestStyleFit || 1) * 100)}%</div>
+      </td>
+      <td class="mono c-green"><b>${r.winPct}%</b><div class="c-muted" style="font-size:10px">${r.drawPct}D/${r.lossPct}L</div></td>
+      <td class="mono"><b>${r.xPts}</b></td>
+      <td class="mono col-hide-mob">${r.vsWeakWin}%</td>
+      <td class="mono">${r.vsEqualWin}%</td>
+      <td class="mono col-hide-mob">${r.vsStrongWin}%</td>
+      <td class="mono col-hide-mob">${r.xGF}–${r.xGA}</td>
+    </tr>`;
+  };
+
+  const greatNote = (great && best && great.formation !== best.formation)
+    ? `<div style="margin-top:4px;font-size:11px">✨ <b>Best Great Fit (UI Game):</b> <span class="mono c-sky">${esc(fmtForm(great.formation))}</span> (${great.bestStyle}, Win <b>${great.winPct}%</b> · xPts ${great.xPts})</div>`
+    : `<div style="margin-top:4px;font-size:11px" class="c-green">✓ Formasi #1 Monte Carlo juga sekaligus berstatus <b>Great Fit (${best.fitPct}%)</b> di skuadmu!</div>`;
+
+  const hdr = `<thead><tr>
+    <th># · Formasi &amp; Fit</th><th>Setting Optimal</th><th>Win%</th><th>xPts</th>
+    <th class="col-hide-mob">Lemah</th><th>Sepadan</th><th class="col-hide-mob">Kuat</th><th class="col-hide-mob">xG</th>
+  </tr></thead>`;
+
+  el.innerHTML = `
+    <div style="background:var(--bg2);border:1px solid rgba(16,185,129,.45);border-radius:10px;padding:10px 12px;margin-bottom:8px">
+      <div class="flex-between" style="gap:8px;flex-wrap:wrap">
+        <div>
+          <span class="badge b-good">🏆 BEST UNIVERSAL SKUAD INI (${res.totalMatches.toLocaleString('id-ID')} Laga MC · ${res.elapsedMs}ms)</span>
+          <div style="margin-top:4px;font-size:15px;font-weight:900">
+            <span class="mono c-green">${esc(fmtForm(best.formation))}</span>
+            ${fitBadgeHtml(best.fitTier, best.fitLabel, best.fitPct)}
+            <span class="badge b-info mono">${esc(best.bestStyle)} (Fit ${Math.round((best.bestStyleFit || 1) * 100)}%)</span>
+            <span class="badge b-accent mono">${esc(best.bestLineLabel)} · ${esc(best.bestPassLabel)} · ${esc(best.bestFocus)}</span>
+          </div>
+          <div class="mono" style="margin-top:4px;font-size:12px">
+            Win <b class="c-green">${best.winPct}%</b> (Seri ${best.drawPct}% · Kalah ${best.lossPct}%) · xPts <b>${best.xPts}</b> · vs Lemah <b class="c-green">${best.vsWeakWin}%</b> · Sepadan <b class="c-sky">${best.vsEqualWin}%</b> · Kuat <b class="c-amber">${best.vsStrongWin}%</b>
+          </div>
+          ${greatNote}
+        </div>
+        <button type="button" class="btn btn-sm btn-green" onclick="selectFormationFromTable('${escJs(best.formation)}')">⚽ Pasang ke Pitch</button>
+      </div>
+    </div>
+    <div class="tbl-wrap"><table style="font-size:11px">${hdr}<tbody>${topRows.map(rowHtml).join('')}</tbody></table></div>
+    ${restRows.length ? `<details class="glossary-inline" style="margin-top:6px"><summary>Lihat peringkat #13–#${rows.length} (termasuk 4-2-4 &amp; formasi sisanya) ▼</summary><div class="tbl-wrap" style="margin-top:6px"><table style="font-size:11px">${hdr}<tbody>${restRows.map((r, i) => rowHtml(r, i + 12)).join('')}</tbody></table></div></details>` : ''}`;
+}
+
+function runTab3UniversalMC(iterOverride) {
+  if (iterOverride) tab3McIter = Number(iterOverride) || 200;
+  const n = tab3McIter;
+  ['200', '500'].forEach(k => {
+    const b = document.getElementById('t3-mc-n' + k);
+    if (b) b.className = Number(k) === n ? 'btn btn-sm btn-green' : 'btn btn-sm';
+  });
+  const el = document.getElementById('t3-mc-body');
+  if (!el || !D || !Array.isArray(D.roster) || !D.roster.length) return;
+  const cacheKey = `${xiMode}|${n}`;
+  if (tab3McCache[cacheKey]) {
+    renderTab3UniversalMcResult(tab3McCache[cacheKey]);
+    return;
+  }
+  const runner = window.LFQuantRunner;
+  if (!runner) {
+    el.innerHTML = '<div class="c-muted">Modul Quant Monte Carlo belum dimuat.</div>';
+    return;
+  }
+  const myId = ++tab3McRunId;
+  el.innerHTML = `<div class="c-muted mono" style="padding:8px 0">⏳ Menjalankan simulasi Monte Carlo Universal (${n}×/formasi di Web Worker)...</div>`;
+  const rawAct = (D.meta && D.meta.isCustomFormation && D.meta.activeFormationRaw) ? D.meta.activeFormationRaw : null;
+  runner.run('runUniversalFormationMonteCarlo', slimRosterForMc(), {
+    iterationsPerForm: n,
+    foreignCap: (D.meta && D.meta.foreignCap) || 7,
+    userCountry: (D.meta && D.meta.country) || '',
+    repLevel: (D.meta && D.meta.repLevel) !== undefined ? D.meta.repLevel : 3,
+    rotationMode: xiMode === 'rot',
+    activeFormationRaw: rawAct,
+    marking: 'Heavy',
+  }).then(res => {
+    tab3McCache[cacheKey] = res;
+    if (myId === tab3McRunId) renderTab3UniversalMcResult(res);
+  }).catch(err => {
+    if (myId === tab3McRunId && el) {
+      el.innerHTML = `<div class="c-amber">Gagal menjalankan Monte Carlo Universal: ${esc((err && err.message) || err)}</div>`;
+    }
+  });
+}
+
 // ==================== RENDER TAB 3: LAPANGAN, DUAL XI & RUANG GANTI (v8.2.2) ====================
 function initTab3() {
   const sel = document.getElementById('t3-form-select');
@@ -18,6 +148,7 @@ function initTab3() {
   renderTab3Pitch();
   renderFormCompareTable();
   renderMoodTable();
+  runTab3UniversalMC(200);
 
   const recEl = document.getElementById('t3-recent-tbl');
   if (recEl) {
@@ -55,6 +186,7 @@ function setXiMode(m) {
   if (bRot) bRot.className = m === 'rot' ? 'btn btn-green' : 'btn';
   renderTab3Pitch();
   renderFormCompareTable();
+  runTab3UniversalMC();
 }
 
 function onFormationChange() {
@@ -107,6 +239,9 @@ function computeLiveFormCompare(rotMode) {
     if (a.hasFormationBug !== b.hasFormationBug) return a.hasFormationBug ? 1 : -1;
     return b.totalScore - a.totalScore;
   });
+  if (window.LFEngine && LFEngine.tactics && typeof LFEngine.tactics.attachFormationFitTiers === 'function') {
+    LFEngine.tactics.attachFormationFitTiers(rows);
+  }
   return rows;
 }
 
@@ -132,7 +267,7 @@ function renderFormCompareTable() {
 
   const modeLbl = isRot ? 'Rotation XI' : 'Best XI';
   const hdrEl = document.getElementById('t3-form-title');
-  if (hdrEl) hdrEl.textContent = `📊 ${rows.length} Formasi (#3575/#21891 • Mode ${modeLbl})`;
+  if (hdrEl) hdrEl.textContent = `📊 ${rows.length} Formasi (Game Fit & Sektor • Mode ${modeLbl})`;
 
   tbl.innerHTML = `<thead><tr>
     <th>Formasi (Klik → Pitch)</th><th>Avg</th><th class="col-hide-mob">Chem</th><th>DEF</th><th>MID</th><th>ATK</th><th class="col-hide-mob">Asing</th><th class="col-hide-mob">FB-WF</th>
@@ -147,6 +282,7 @@ function renderFormCompareTable() {
       return `<tr class="${isCur ? 'hl-user' : ''}" style="cursor:pointer" onclick="selectFormationFromTable('${escJs(f.formation)}')">
         <td>
           <b>${idx === 0 ? '🏆 ' : ''}${esc(fmtForm(f.formation))}</b>
+          ${fitBadgeHtml(f.fitTier, f.fitLabel, f.fitPct)}
           ${isCust ? '<span class="badge b-accent" style="margin-left:3px">CUSTOM</span>' : ''}
           ${isClub ? '<span class="badge b-info" style="margin-left:3px">Klub</span>' : ''}
           ${f.falseNine ? '<span class="badge b-accent" style="margin-left:3px">F9</span>' : ''}

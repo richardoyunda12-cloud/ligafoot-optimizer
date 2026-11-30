@@ -67,14 +67,21 @@ def run_desktop_checks(browser, url, save_path, expected_ver):
     hdr_badge = page.text_content('#hdr-badge') or ''
     assert expected_ver in hdr_badge, f'Header badge tidak {expected_ver}: {hdr_badge}'
 
-    # 0. Tab 2 Desktop: Tabel Top 3 Formasi bebas horizontal scroll
+    # 0. Tab 2 Desktop: Tabel Top 3 Formasi bebas horizontal scroll + Monte Carlo War Room render
     page.evaluate("() => { goToView('t2'); }")
+    page.wait_for_selector('#wr-mc-body .tbl-wrap', timeout=8000)
     top3_hscroll = page.evaluate("""() => {
       const t = document.querySelector('#panel-t2 .wr-top3-tbl');
       const w = t && t.closest('.tbl-wrap');
       return w ? Math.max(0, w.scrollWidth - w.clientWidth) : 0;
     }""")
     assert top3_hscroll <= 2, f'Desktop wr-top3-tbl masih horizontal scroll {top3_hscroll}px'
+
+    # 0b. Tab 3A Desktop: Universal Monte Carlo + Great/Good Fit badges
+    page.evaluate("() => { goToView('t3', 't3-xi'); }")
+    page.wait_for_selector('#t3-mc-body .tbl-wrap', timeout=8000)
+    t3_form_txt = page.text_content('#t3-form-tbl') or ''
+    assert 'Great Fit' in t3_form_txt, 'Badge Great Fit tidak tampil di tabel 25 formasi Tab 3A'
 
     # 1. Tab 3C: Pelacak Progresi Wonderkid + SVG + Selector + Scope Tabs
     page.evaluate("() => { goToView('t3', 't3-train'); }")
