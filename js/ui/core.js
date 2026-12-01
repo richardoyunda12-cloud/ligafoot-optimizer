@@ -322,6 +322,7 @@ function buildBadgeTips() {
     ADS: 'Papan Iklan Stadion (Ads OTA 3.0.0): pendapatan bulanan dari sponsor papan stadion berdasarkan divisi, reputasi, kapasitas, & tingkat keterisian stadion.',
     FOOTA: 'Ambidextrous / Kedua Kaki (Both · OTA 3.0.0): bisa main di sisi kiri & kanan (LB/RB) tanpa penalti salah kaki -5%!',
     FORMFIT: 'Great Fit (≥98.5% skor XI terbaik) & Good Fit (≥96.0%) adalah label kecocokan pemain terhadap slot formasi di UI game (#23991/#62454) — TIDAK memberi bonus ekstra di Match Engine. Pakai Monte Carlo Win% untuk hasil laga sesungguhnya!',
+    STAFF: 'Coaching Staff (Comissão Técnica · OTA 3.0.1 #25396): 5 pos pribadi manajer (Fisik, Dokter, Pelatih Kiper, Scout, Marketing). Kosong = penalti -1.25 (lebih buruk dari 1★!), 3★ = netral 1.00×, 5★ = puncak bonus. Gaji tiap tgl 2, pesangon 3× gaji.',
   };
 }
 const BADGE_TIPS = buildBadgeTips();

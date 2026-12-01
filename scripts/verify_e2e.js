@@ -309,6 +309,28 @@ function runStage2Engine(savePath) {
     assert.strictEqual(T.classifyFormationFit(98.5, 100).fitTier, 'great', 'ratio >= 0.985 harus Great Fit');
     assert.strictEqual(T.classifyFormationFit(96.0, 100).fitTier, 'good', 'ratio >= 0.960 harus Good Fit');
     assert.strictEqual(T.classifyFormationFit(95.9, 100).fitTier, 'low', 'ratio < 0.960 harus Low Fit');
+
+    // Regresi v8.17.0: Coaching Staff / Comissão Técnica OTA 3.0.1 (#25393/#25396) + ID squadMax
+    const fxVac = E.computeStaffEffects({});
+    assert.strictEqual(fxVac.injuryMul, 1.1, 'Vacant medico harus 1.10 (+10% lama cedera)');
+    assert.strictEqual(fxVac.energyMul, 0.9375, 'Vacant fisico harus 0.9375 (-6.25% energi)');
+    assert.strictEqual(fxVac.gkGrowth, -0.0125, 'Vacant goleiros harus -0.0125 (-1.25%/mgg)');
+    assert.strictEqual(fxVac.scoutSampleMul, 0.6875, 'Vacant olheiro harus 0.6875 (-31.25% sampel)');
+    assert.strictEqual(fxVac.sponsorMul, 0.95, 'Vacant marketing harus 0.95 (-5% sponsor)');
+    const fx3 = E.computeStaffEffects({
+      fisico: { stars: 3 }, medico: { stars: 3 }, goleiros: { stars: 3 }, olheiro: { stars: 3 }, marketing: { stars: 3 },
+    });
+    assert.deepStrictEqual(fx3, { injuryMul: 1, energyMul: 1, gkGrowth: 0, scoutSampleMul: 1, sponsorMul: 1 }, 'All 3★ staff harus netral 1.00× / 0');
+    const fx5 = E.computeStaffEffects({
+      fisico: { stars: 5 }, medico: { stars: 5 }, goleiros: { stars: 5 }, olheiro: { stars: 5 }, marketing: { stars: 5 },
+    });
+    assert.deepStrictEqual(fx5, { injuryMul: 0.92, energyMul: 1.05, gkGrowth: 0.01, scoutSampleMul: 1.25, sponsorMul: 1.04 }, 'All 5★ staff harus memberi puncak bonus #25396');
+    const medSal3 = E.calcStaffMemberSalary('medico', 3, 'test-id', 12000000);
+    assert.ok(medSal3 % 100 === 0 && medSal3 >= 2700 && medSal3 <= 3300, `Gaji 3★ medico pada payrollRef 12M harus kelipatan 100 di [2700, 3300], dapat ${medSal3}`);
+    const synAudit = E.computeStaffAudit({ staff: { fisico: { id: 's1', name: 'Test Coach', stars: 5, birthYear: 1970, retireAge: 65 } } }, {}, 60000000, 2000000, [], 2034);
+    assert.strictEqual(synAudit.hasSaveStaff, true);
+    assert.strictEqual(synAudit.vacantRoles.length, 4, 'Synthetic staff 1 isi harus mendeteksi 4 pos kosong');
+    assert.ok(synAudit.totalMonthly > 0 && synAudit.effects.energyMul === 1.05 && synAudit.effects.injuryMul === 1.1);
   }
 }
 
@@ -333,6 +355,10 @@ function runStage2Engine(savePath) {
   assert.strictEqual(global.LFEngine.utils.isWindowOpenOn('ES', '2032-11-28'), false, 'ES window Nov harus tutup');
   if (D.shop && D.shop.hype_events) {
     assert(Array.isArray(D.shop.hype_events), 'shop.hype_events harus array');
+  }
+  assert.ok(D.staffAudit && Array.isArray(D.staffAudit.roles) && D.staffAudit.roles.length === 5, 'D.staffAudit harus memiliki 5 peran staf');
+  if (D.meta.country === 'ID') {
+    assert.strictEqual(D.meta.foreignSquadMax, 11, 'Liga Indonesia harus memiliki foreignSquadMax = 11 (OTA 3.0.1)');
   }
 
   // 2. Best XI & Rotation XI & War Room Matchup Parity

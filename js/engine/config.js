@@ -325,6 +325,39 @@
   const SPONSOR_SHARE = { 0: 0.9, 1: 0.2, 2: 0.26, 3: 0.32, 4: 0.32 };
   const REP_MULT = [0.9, 1.0, 1.1, 1.2, 1.25, 1.5];
 
+  // OTA 3.0.1: Coaching Staff / Comissão Técnica (#3959 env[146..159] & #25396 staffEffects)
+  const COMMISSION_ACTIVE = true;
+  const COMMISSION_ROLES = ['fisico', 'medico', 'goleiros', 'olheiro', 'marketing'];
+  const COMMISSION_ROLE_META = {
+    fisico:    { key: 'fisico',    label: 'Fitness Coach',   labelId: 'Pelatih Fisik',  area: 'Pemulihan energi antar laga' },
+    medico:    { key: 'medico',    label: 'Team Doctor',     labelId: 'Dokter Tim',     area: 'Durasi & pemulihan cedera' },
+    goleiros:  { key: 'goleiros',  label: 'GK Coach',        labelId: 'Pelatih Kiper',  area: 'Pertumbuhan mingguan kiper' },
+    olheiro:   { key: 'olheiro',   label: 'Scout',           labelId: 'Kepala Scout',   area: 'Jangkauan laporan bulanan scout' },
+    marketing: { key: 'marketing', label: 'Marketing Agent', labelId: 'Agen Marketing', area: 'Pengali pendapatan sponsor bulanan' },
+  };
+  const COMMISSION_SALARY_SHARE = {
+    fisico: 0.0028,
+    medico: 0.003,
+    goleiros: 0.0022,
+    olheiro: 0.0022,
+    marketing: 0.002,
+  };
+  const COMMISSION_STAR_PAY = [0, 0.5, 0.75, 1.0, 1.6, 2.5];
+  const COMMISSION_STAR_ODDS = [15, 30, 30, 18, 7];
+  const COMMISSION_FIRE_MONTHS = 3;
+  const COMMISSION_ROUND = 100;
+  const COMMISSION_MARKET_PER_COUNTRY = 100;
+  const COMMISSION_MARKET_AGE = [30, 66];
+  const COMMISSION_RETIRE_AGE = [63, 72];
+  const COMMISSION_VACANT_FACTOR = -1.25;
+  const COMMISSION_EFFECT_SCALE = {
+    injuryMul: -0.08,
+    energyMul: 0.05,
+    gkGrowth: 0.01,
+    scoutSampleMul: 0.25,
+    sponsorMul: 0.04,
+  };
+
   // Custom Formation Role Overrides (Bytecode #2999 / #19552–#19560 / #22023)
   const CUSTOM_MID_ROLES = ['VOL', 'MC', 'MA', 'PD', 'PE'];
   const CUSTOM_ATK_ROLES = ['ATA', 'SA', 'PD', 'PE'];
@@ -630,6 +663,7 @@
     SA:      { max: 10, field: 8  },
     TR:      { max: 14, field: 11 },
     NL:      { max: 12, field: 8  },
+    ID:      { max: 9,  field: 7, squadMax: 11 },
     DEFAULT: { max: 9,  field: 7  },
   };
 
@@ -1105,6 +1139,19 @@
       ADS_ROUND,
       SPONSOR_SHARE,
       REP_MULT,
+      COMMISSION_ACTIVE,
+      COMMISSION_ROLES,
+      COMMISSION_ROLE_META,
+      COMMISSION_SALARY_SHARE,
+      COMMISSION_STAR_PAY,
+      COMMISSION_STAR_ODDS,
+      COMMISSION_FIRE_MONTHS,
+      COMMISSION_ROUND,
+      COMMISSION_MARKET_PER_COUNTRY,
+      COMMISSION_MARKET_AGE,
+      COMMISSION_RETIRE_AGE,
+      COMMISSION_VACANT_FACTOR,
+      COMMISSION_EFFECT_SCALE,
       CUSTOM_MID_ROLES,
       CUSTOM_ATK_ROLES,
       CUSTOM_MID_OFF,

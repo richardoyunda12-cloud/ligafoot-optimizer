@@ -522,8 +522,16 @@ function renderTrainingAudit() {
     </div>`;
   })() : '';
 
+  const gkStaffBadge = (D.staffAudit && D.staffAudit.hasSaveStaff)
+    ? (() => {
+        const g = Number(tr.gkStaffBoost || 0);
+        const cls = g > 0 ? 'b-good' : (g < 0 ? 'b-crit' : 'b-info');
+        return ` | <span class="badge ${cls} mono">🧤 GK Coach: ${g >= 0 ? '+' : ''}${(g * 100).toFixed(2)}%/mgg</span>`;
+      })()
+    : '';
+
   el.innerHTML = `
-    <div class="mb-8">Mode: <b class="${tr.mode === 'auto' ? 'c-red' : 'c-green'}">${tr.mode.toUpperCase()}</b> | Kapasitas CT Lv ${D.meta.ctLevel}: <b class="c-sky">${totalSlots} slot</b></div>
+    <div class="mb-8">Mode: <b class="${tr.mode === 'auto' ? 'c-red' : 'c-green'}">${tr.mode.toUpperCase()}</b> | Kapasitas CT Lv ${D.meta.ctLevel}: <b class="c-sky">${totalSlots} slot</b>${gkStaffBadge}</div>
     ${autoWarn}
     <div class="grid g2">
       <div><h3>📌 Slot Aktif Saat Ini (${curIds.length}/${totalSlots})</h3>${curCards}</div>

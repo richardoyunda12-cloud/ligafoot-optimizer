@@ -83,7 +83,7 @@ function renderTab6() {
           <div class="mono">• Tiket Kandang: <b>${fmtM(b.tickets)}</b></div>
           <div class="mono">• Hak Siar TV: <b>${fmtM(b.tv)}</b></div>
           <div class="mono">• Sponsor Tetap: <b>${fmtM(b.fixedSponsor ?? b.sponsors)}</b></div>
-          ${b.varSponsor ? `<div class="mono">• Sponsor Bulanan: <b>${fmtM(b.varSponsor)}</b></div>` : ''}
+          ${b.varSponsor ? `<div class="mono">• Sponsor Bulanan: <b>${fmtM(b.varSponsor)}</b>${cf.staffSponsorMul && cf.staffSponsorMul !== 1 ? ` <span class="c-muted">(Staf ×${Number(cf.staffSponsorMul).toFixed(2)})</span>` : ''}</div>` : ''}
           <div class="mono">• Naming Rights (/12): <b>${fmtM(b.naming)}</b></div>
           <div class="mono" title="${esc(tipFor('ADS'))}">• Papan Iklan Stadion (Ads): <b class="c-sky">${fmtM(b.ads || 0)}</b>${cf.adsMeta && cf.adsMeta.occPct !== null ? ` <span class="c-muted">(${cf.adsMeta.occPct}% isi)</span>` : ''}</div>
           <div class="mono">• Iuran Member: <b>${fmtM(b.members)}</b></div>
@@ -96,6 +96,7 @@ function renderTab6() {
           <div class="mono">• Ops Stadion (&gt;20K): <b>${fmtM(b.stadiumOps)}</b></div>
           <div class="mono">• Maint. CT: <b>${fmtM(b.ctCost || 0)}</b></div>
           <div class="mono">• Pelatih Akademi: <b>${fmtM(b.youthCost || 0)}</b></div>
+          ${b.staffCost ? `<div class="mono">• Gaji Staf (5 Pos): <b>${fmtM(b.staffCost)}</b></div>` : ''}
           ${b.bankLoanParcel ? `<div class="mono">• Cicilan Bank: <b>${fmtM(b.bankLoanParcel)}</b></div>` : ''}
           ${b.transferDebtParcel ? `<div class="mono c-amber">• Cicilan Transfer: <b>${fmtM(b.transferDebtParcel)}</b></div>` : ''}
           <div class="c-muted" style="font-size:10.5px;margin-top:6px;padding-top:5px;border-top:1px solid var(--border)">
@@ -196,10 +197,76 @@ function renderTab6() {
 
   renderTicketSim();
   renderTicketPresetAudit();
+  renderStaffAuditPanel();
   renderCashflowCalendar12m();
   renderCashChartAndRoi();
   renderShopAnalytics();
   renderCrowdHistoryAndStmt();
+}
+
+function renderStaffAuditPanel() {
+  const panelEl = document.getElementById('t6-staff-panel');
+  const sumEl = document.getElementById('t6-staff-summary');
+  if (!panelEl) return;
+  const sa = D.staffAudit || null;
+  if (!sa || !Array.isArray(sa.roles) || !sa.roles.length) {
+    if (sumEl) sumEl.textContent = '-';
+    panelEl.innerHTML = '<div class="c-muted">Data audit staf belum tersedia.</div>';
+    return;
+  }
+
+  const fx = sa.effects || { energyMul: 1, injuryMul: 1, gkGrowth: 0, scoutSampleMul: 1, sponsorMul: 1 };
+  const mkt = sa.marketingRoi || { varSponsorBase: 0, curBonus: 0, bonus5Star: 0, salary5Star: 0, net5Star: 0 };
+
+  if (sumEl) {
+    sumEl.innerHTML = sa.hasSaveStaff
+      ? `<span class="badge ${sa.vacantRoles.length ? 'b-crit' : 'b-good'} mono">Total Gaji Staf: ${fmtM(sa.totalMonthly)}/bln · Pesangon ${fmtM(sa.totalFireCost)}</span>`
+      : `<span class="badge b-info mono" title="${esc(tipFor('STAFF'))}">Mode Perencanaan OTA 3.0.1 (Save Pre-3.0.1)</span>`;
+  }
+
+  const effectChips = [
+    { lbl: '⚡ Energi', val: `×${Number(fx.energyMul).toFixed(4)}`, cls: fx.energyMul > 1 ? 'b-good' : (fx.energyMul < 1 ? 'b-crit' : 'b-info') },
+    { lbl: '🏥 Cedera', val: `×${Number(fx.injuryMul).toFixed(2)}`, cls: fx.injuryMul < 1 ? 'b-good' : (fx.injuryMul > 1 ? 'b-crit' : 'b-info') },
+    { lbl: '🧤 GK Growth', val: `${fx.gkGrowth >= 0 ? '+' : ''}${(fx.gkGrowth * 100).toFixed(2)}%/mgg`, cls: fx.gkGrowth > 0 ? 'b-good' : (fx.gkGrowth < 0 ? 'b-crit' : 'b-info') },
+    { lbl: '🔎 Scout', val: `×${Number(fx.scoutSampleMul).toFixed(4)}`, cls: fx.scoutSampleMul > 1 ? 'b-good' : (fx.scoutSampleMul < 1 ? 'b-crit' : 'b-info') },
+    { lbl: '🤝 Sponsor', val: `×${Number(fx.sponsorMul).toFixed(2)}`, cls: fx.sponsorMul > 1 ? 'b-good' : (fx.sponsorMul < 1 ? 'b-crit' : 'b-info') },
+  ].map(c => `<span class="badge ${c.cls} mono">${c.lbl} <b>${c.val}</b></span>`).join('');
+
+  const rowsHtml = sa.roles.map(r => {
+    const starTxt = r.hired ? `${'★'.repeat(r.stars)}${'☆'.repeat(5 - r.stars)} (${r.stars}★)` : (sa.hasSaveStaff ? 'KOSONG' : 'Belum Aktif');
+    const tagCls = r.priorityTag === 'KRITIS' ? 'b-crit' : (r.priorityTag === 'PENSIUN' || r.priorityTag === 'UPGRADE' ? 'b-warn' : (r.priorityTag === 'PRIORITAS' || r.priorityTag === 'OK' ? 'b-good' : 'b-info'));
+    const whoHtml = r.hired
+      ? `<b>${esc(r.name)}</b> <span class="c-muted mono">${esc(starTxt)}${r.age ? ` · ${r.age}th` : ''}</span>`
+      : `<b class="${sa.hasSaveStaff ? 'c-red' : 'c-muted'}">${esc(starTxt)}</b>`;
+    return `<tr>
+      <td><b>${esc(r.labelId)}</b><div class="c-muted" style="font-size:10px">${esc(r.area)}</div></td>
+      <td>${whoHtml}</td>
+      <td class="mono">${esc(r.effectText)}</td>
+      <td class="mono">${r.hired ? fmtM(r.monthlySalary) : (sa.hasSaveStaff ? '<span class="c-red">0 (Penalti)</span>' : fmtM(r.estSal3) + ' (3★)')}</td>
+      <td class="mono col-hide-mob">${fmtM(r.estSal3)} / <b>${fmtM(r.estSal5)}</b></td>
+      <td><span class="badge ${tagCls}">${esc(r.priorityTag)}</span> <span class="c-muted" style="font-size:10.5px">${esc(r.advice)}</span></td>
+    </tr>`;
+  }).join('');
+
+  const mktNote = mkt.varSponsorBase > 0
+    ? `Agen Marketing 5★ (+4% dari sponsor bulanan ${fmtM(mkt.varSponsorBase)}) memberi <b>+${fmtM(mkt.bonus5Star)}/bln</b> vs est. gaji 5★ <b>${fmtM(mkt.salary5Star)}/bln</b> → Net ROI <b class="${mkt.net5Star >= 0 ? 'c-green' : 'c-amber'}">${mkt.net5Star >= 0 ? '+' : ''}${fmtM(mkt.net5Star)}/bln</b>.`
+    : `Agen Marketing 5★ memberi +4% pada kontrak sponsor bulanan non-DP (est. gaji 5★ ${fmtM(mkt.salary5Star)}/bln).`;
+
+  panelEl.innerHTML = `
+    <div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px">${effectChips}</div>
+    <div class="tbl-wrap">
+      <table style="font-size:11px">
+        <thead><tr>
+          <th>Peran Staf</th><th>Pejabat &amp; Bintang</th><th>Efek Aktif</th><th>Gaji/bln</th><th class="col-hide-mob">Est. 3★ / 5★</th><th>Status &amp; Rekomendasi</th>
+        </tr></thead>
+        <tbody>${rowsHtml}</tbody>
+      </table>
+    </div>
+    <div class="c-muted" style="font-size:11px;margin-top:8px;line-height:1.45">
+      • <b>Aturan Kosong vs 3★ (#25396):</b> Jabatan kosong memakai faktor <b>-1.25</b> (lebih buruk dari 1★!). Mengisi semua 5 pos minimal <b>3★</b> menghilangkan seluruh penalti.<br/>
+      • <b>ROI Agen Marketing 5★:</b> ${mktNote}<br/>
+      • <b>Kontrak &amp; Pindah Klub:</b> Gaji dipotong tiap tanggal 2 (bersama payroll), pesangon pecat/ganti <b>3× gaji bulanan</b>, dan staf ikut terbawa saat pindah klub (pensiun usia 63–72 thn).
+    </div>`;
 }
 
 // ==================== AUDIT TICKET PRESETS & KALENDER CASHFLOW 12 BLN (TIER 2 #6) ====================

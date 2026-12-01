@@ -922,7 +922,7 @@
     namingObj, sponsorsObj, ticketMul, shopAudit, memberAudit,
     holes, upcomingMatches, trainAudit, preContracts, userDiv,
     autoGuard = null, bestXi = null, optLigaPrices = null, activeFormation = '4-3-3',
-    bTeamInfo = null, presetAudit = null, raiseAsksAudit = null
+    bTeamInfo = null, presetAudit = null, raiseAsksAudit = null, staffAudit = null
   ) {
     const alerts = [];
     const add = (sev, cat, title, action) => alerts.push({ sev, cat, title, action });
@@ -1149,6 +1149,26 @@
         `${topCuts}. Terima naik gaji me-reset salaryCuts ke 0 (#39924) — potong -10% (0 risiko mood) atau cadangkan #12+ dulu sebelum renew -12%.`);
     }
 
+    if (staffAudit && staffAudit.hasSaveStaff) {
+      if (Array.isArray(staffAudit.vacantRoles) && staffAudit.vacantRoles.length > 0) {
+        add('HIGH', 'Staf Kosong',
+          `${staffAudit.vacantRoles.length} posisi Staf kosong (${staffAudit.vacantRoles.join(', ')}) kena penalti -1.25 (#25396 — lebih buruk dari 1★)!`,
+          'Buka Tab 5A (Arus Kas & Staf) lalu kontrak minimal 3★ di game agar seluruh penalti -1.25 hilang.');
+      }
+      if (Array.isArray(staffAudit.retiringRoles) && staffAudit.retiringRoles.length > 0) {
+        add('MEDIUM', 'Staf Pensiun',
+          `${staffAudit.retiringRoles.length} staf pensiun akhir musim: ${staffAudit.retiringRoles.join(', ')}.`,
+          'Siapkan pengganti di Market Komisi pada awal tahun baru agar area tidak kosong (-1.25).');
+      }
+      const mktRole = (staffAudit.roles || []).find(r => r.role === 'marketing');
+      const mRoi = staffAudit.marketingRoi;
+      if (mRoi && mRoi.net5Star > 0 && (!mktRole || mktRole.stars < 5)) {
+        add('LOW', 'Staf ROI',
+          `Upgrade Agen Marketing ke 5★ surplus bersih +${Math.round(mRoi.net5Star / 1000)}K/bln!`,
+          `Bonus sponsor +4% (+${Math.round(mRoi.bonus5Star / 1000)}K/bln) jauh melebihi estimasi gaji 5★ (${Math.round(mRoi.salary5Star / 1000)}K/bln). Cek Tab 5A.`);
+      }
+    }
+
     return alerts;
   }
 
@@ -1337,6 +1357,7 @@
     const foreignLims = U.getForeignLimit(userCountry);
     const foreignCap = C.FOREIGN_FIELD_LIMITS[userCountry] || foreignLims.field || 7;
     const foreignMax = foreignLims.max || 9;
+    const foreignSquadMax = foreignLims.squadMax || null;
 
     prog(25, `Membedah skuad ${userName} & menghitung Best XI (16 formasi)...`);
     const { roster: userRoster, youth: userYouth } = R.extractTeamRoster(
@@ -2398,10 +2419,21 @@
       roster: bRosterExport,
     };
 
+    const rawVarSponsorMonthly = (spContracts || []).reduce((s, c) => (
+      (c && typeof c === 'object' && !c.upfront)
+        ? s + U.safeNum(c.monthly ?? c.value ?? c.amount, 0) + U.safeNum(c.bonus, 0) * 0.5
+        : s
+    ), 0);
+    const curYear = parseInt(String(currentDate || '').slice(0, 4), 10) || U.safeInt(save.world && save.world.year, 2026);
+    const staffAudit = (typeof E.computeStaffAudit === 'function')
+      ? E.computeStaffAudit(save, uTeam, payrollRef, rawVarSponsorMonthly, userRoster, curYear)
+      : { hasSaveStaff: false, totalMonthly: 0, totalFireCost: 0, vacantRoles: [], retiringRoles: [], effects: { injuryMul: 1, energyMul: 1, gkGrowth: 0, scoutSampleMul: 1, sponsorMul: 1 }, marketingRoi: { varSponsorBase: 0, curBonus: 0, bonus5Star: 0, salary5Star: 0, net5Star: 0 }, youngGkCount: 0, roles: [] };
+    trainAudit.gkStaffBoost = staffAudit.hasSaveStaff ? (staffAudit.effects ? staffAudit.effects.gkGrowth : 0) : 0;
+
     const cashflowPayload = E.buildCashflowPayload(
       cashflowMeta, uTeam, curSim, spContracts, shopAudit, memberAudit,
       seniorPayroll, stadiumOps, userDiv,
-      { country: userCountry, repLvl: repLevel, youthPayroll, seniorPayroll, seniorRawSalaries: seniorRawPayroll, loanOutPay }
+      { country: userCountry, repLvl: repLevel, youthPayroll, seniorPayroll, seniorRawSalaries: seniorRawPayroll, loanOutPay, staffAudit }
     );
     const rawPresets = Array.isArray(save.ticketPresets) ? save.ticketPresets : [];
     const activePresetId = uTeam.ticketPresetId || save.ticketPresetId || null;
@@ -2442,7 +2474,7 @@
       userRoster, youthRanked, moodsMap, unhappyCnt, lockerHit,
       uTeam.naming, uTeam.sponsors, ticketMul, shopAudit, memberAudit,
       holes, upcomingMatches, trainAudit, preContracts, userDiv,
-      autoGuard, bestXi, optLiga.prices, activeFormation, bTeamInfo, presetAudit, raiseAsksAudit
+      autoGuard, bestXi, optLiga.prices, activeFormation, bTeamInfo, presetAudit, raiseAsksAudit, staffAudit
     );
 
     const rawLastLineup = (save.lastLineup && typeof save.lastLineup === 'object') ? save.lastLineup : null;
@@ -2868,7 +2900,7 @@
     const data = {
       cfg: C.getClientConfig(),
       meta: {
-        version: 'v8.16.0 Web PWA (Engine v1.2.0 • OTA 3.0.0 Verified)',
+        version: 'v8.17.0 Web PWA (Engine v1.2.0 • OTA 3.0.1 Verified)',
         realScale: isRealScale,
         avgTop11Force: U.roundTo(avg11Senior, 2),
         generatedAt,
@@ -2910,6 +2942,7 @@
         isCustomFormation: rawActiveFormation.includes('~'),
         foreignCap,
         foreignMax,
+        foreignSquadMax,
         foreignCountSquad,
         teamGames,
         unhappyCount: unhappyCnt,
@@ -2941,6 +2974,7 @@
       idols: idolsList,
       trainAudit,
       adaptAudit,
+      staffAudit,
       bestXi: slimXi(bestXi),
       rotXi: slimXi(rotXi),
       formCompare,

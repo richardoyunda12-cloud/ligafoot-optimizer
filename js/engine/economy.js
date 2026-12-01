@@ -986,6 +986,189 @@
     };
   }
 
+  // ==================== COACHING STAFF / COMISSÃO TÉCNICA (OTA 3.0.1 #25388-#25415) ====================
+  function fnv1a32(str) {
+    const s = String(str || '');
+    let h = 2166136261;
+    for (let i = 0; i < s.length; i++) {
+      h ^= s.charCodeAt(i);
+      h = Math.imul(h, 16777619);
+    }
+    return h >>> 0;
+  }
+
+  // Bytecode #25393 memberSalary
+  function calcStaffMemberSalary(role, stars, memberId, payrollRefVal) {
+    const ref = U.safeNum(payrollRefVal, 0);
+    const shareTbl = C.COMMISSION_SALARY_SHARE || { fisico: 0.0028, medico: 0.003, goleiros: 0.0022, olheiro: 0.0022, marketing: 0.002 };
+    const share = shareTbl[role];
+    if (ref <= 0 || !share) return 0;
+    const base = (ref * share) / 12.0;
+    const sIdx = U.clamp(U.safeInt(stars, 3), 1, 5);
+    const payTbl = C.COMMISSION_STAR_PAY || [0, 0.5, 0.75, 1.0, 1.6, 2.5];
+    const starPay = payTbl[sIdx] || 0;
+    const jitter = memberId ? (0.9 + ((fnv1a32('pay|' + String(memberId)) % 21) / 100.0)) : 1.0;
+    const rndUnit = C.COMMISSION_ROUND || 100;
+    return Math.max(rndUnit, Math.round((base * jitter * starPay) / rndUnit) * rndUnit);
+  }
+
+  // Bytecode #25396 staffEffects: factor = (stars - 3) / 2, vacant = -1.25
+  function computeStaffEffects(staffMap) {
+    const sm = (staffMap && typeof staffMap === 'object' && !Array.isArray(staffMap)) ? staffMap : {};
+    const vacantF = C.COMMISSION_VACANT_FACTOR !== undefined ? C.COMMISSION_VACANT_FACTOR : -1.25;
+    const fOf = (role) => {
+      const m = sm[role];
+      if (!m || typeof m !== 'object') return vacantF;
+      return (U.clamp(U.safeInt(m.stars, 3), 1, 5) - 3) / 2.0;
+    };
+    return {
+      injuryMul: U.roundTo(1.0 - 0.08 * fOf('medico'), 4),
+      energyMul: U.roundTo(1.0 + 0.05 * fOf('fisico'), 4),
+      gkGrowth: U.roundTo(0.01 * fOf('goleiros'), 4),
+      scoutSampleMul: U.roundTo(1.0 + 0.25 * fOf('olheiro'), 4),
+      sponsorMul: U.roundTo(1.0 + 0.04 * fOf('marketing'), 4),
+    };
+  }
+
+  function formatStaffRoleEffect(role, stars, hasSaveStaff) {
+    const f = (!hasSaveStaff) ? 0 : (stars > 0 ? (stars - 3) / 2.0 : (C.COMMISSION_VACANT_FACTOR ?? -1.25));
+    const tag = (!hasSaveStaff) ? ' (Pre-3.0.1)' : (stars <= 0 ? ' (Kosong -1.25!)' : '');
+    if (role === 'fisico') {
+      const pct = U.roundTo(5 * f, 2);
+      return `${pct >= 0 ? '+' : ''}${pct}% pulih energi${tag}`;
+    }
+    if (role === 'medico') {
+      const pct = U.roundTo(-8 * f, 2);
+      return `${pct >= 0 ? '+' : ''}${pct}% durasi cedera${tag}`;
+    }
+    if (role === 'goleiros') {
+      const pct = U.roundTo(1 * f, 2);
+      return `${pct >= 0 ? '+' : ''}${pct}%/mgg growth GK${tag}`;
+    }
+    if (role === 'olheiro') {
+      const pct = U.roundTo(25 * f, 2);
+      return `${pct >= 0 ? '+' : ''}${pct}% sampel scout${tag}`;
+    }
+    if (role === 'marketing') {
+      const pct = U.roundTo(4 * f, 2);
+      return `${pct >= 0 ? '+' : ''}${pct}% sponsor bln${tag}`;
+    }
+    return '-';
+  }
+
+  function computeStaffAudit(save, uTeam, payrollRefVal, varSponsorMonthly, roster, currentYear) {
+    const rolesOrder = C.COMMISSION_ROLES || ['fisico', 'medico', 'goleiros', 'olheiro', 'marketing'];
+    const roleMeta = C.COMMISSION_ROLE_META || {};
+    const fireMonths = C.COMMISSION_FIRE_MONTHS || 3;
+    const rawStaff = (save && save.staff && typeof save.staff === 'object' && !Array.isArray(save.staff)) ? save.staff : null;
+    const hasSaveStaff = Boolean(rawStaff && Object.keys(rawStaff).length > 0);
+    const curYr = U.safeInt(currentYear, 2026);
+    const youngGkCount = Array.isArray(roster)
+      ? roster.filter(p => p && p.pos === 'G' && (p.age || 99) <= 24 && (U.safeNum(p.potCap, 0) - U.safeNum(p.force, 0)) > 0).length
+      : 0;
+
+    const effects = hasSaveStaff
+      ? computeStaffEffects(rawStaff)
+      : { injuryMul: 1.0, energyMul: 1.0, gkGrowth: 0.0, scoutSampleMul: 1.0, sponsorMul: 1.0 };
+
+    let totalMonthly = 0;
+    let totalFireCost = 0;
+    const vacantRoles = [];
+    const retiringRoles = [];
+    const roles = [];
+
+    for (const rKey of rolesOrder) {
+      const meta = roleMeta[rKey] || { key: rKey, label: rKey, labelId: rKey, area: '' };
+      const member = hasSaveStaff && rawStaff[rKey] && typeof rawStaff[rKey] === 'object' ? rawStaff[rKey] : null;
+      const stars = member ? U.clamp(U.safeInt(member.stars, 3), 1, 5) : 0;
+      const birthYear = member ? U.safeInt(member.birthYear, 0) : 0;
+      const retireAge = member ? U.safeInt(member.retireAge, 68) : 0;
+      const age = (member && birthYear > 1900) ? Math.max(25, curYr - birthYear) : null;
+      const retiringSoon = Boolean(member && birthYear > 1900 && retireAge > 0 && ((curYr + 1) - birthYear) >= retireAge);
+      const monthlySalary = member ? calcStaffMemberSalary(rKey, stars, member.id, payrollRefVal) : 0;
+      const fireCost = monthlySalary * fireMonths;
+      const estSal3 = calcStaffMemberSalary(rKey, 3, null, payrollRefVal);
+      const estSal4 = calcStaffMemberSalary(rKey, 4, null, payrollRefVal);
+      const estSal5 = calcStaffMemberSalary(rKey, 5, null, payrollRefVal);
+
+      if (hasSaveStaff) {
+        totalMonthly += monthlySalary;
+        totalFireCost += fireCost;
+        if (!member) vacantRoles.push(meta.labelId || rKey);
+        if (retiringSoon) retiringRoles.push(`${member.name} (${meta.labelId || rKey}, ${age}th)`);
+      }
+
+      let priorityTag = 'OK';
+      let advice = 'Sudah optimal (≥4★).';
+      if (!hasSaveStaff) {
+        priorityTag = rKey === 'marketing' || rKey === 'fisico' || rKey === 'medico' ? 'PRIORITAS' : 'SIAP';
+        advice = rKey === 'goleiros' && youngGkCount === 0
+          ? 'Save 3.0.0 belum punya staf. Nanti di 3.0.1 wajib isi min 3★ agar GK tidak kena -1.25%/mgg!'
+          : `Save 3.0.0: di 3.0.1 pos ini jika kosong kena penalti -1.25. Minimal isi 3★ (~${Math.round(estSal3 / 1000)}K/bln).`;
+      } else if (!member) {
+        priorityTag = 'KRITIS';
+        advice = `KOSONG kena penalti -1.25 (lebih buruk dari 1★!). Segera kontrak min 3★ (~${Math.round(estSal3 / 1000)}K/bln).`;
+      } else if (retiringSoon) {
+        priorityTag = 'PENSIUN';
+        advice = `Pensiun akhir musim (${age}/${retireAge}th) — siapkan pengganti di awal tahun baru.`;
+      } else if (stars <= 2) {
+        priorityTag = 'UPGRADE';
+        advice = `Bintang ${stars}★ masih memberi penalti negatif! Ganti minimal ke 3★–4★.`;
+      } else if (stars === 3) {
+        priorityTag = 'NETRAL';
+        advice = `Netral 3★ (0% efek). Upgrade ke 4★–5★ jika kas/sponsor surplus.`;
+      }
+
+      roles.push({
+        role: rKey,
+        label: meta.label,
+        labelId: meta.labelId,
+        area: meta.area,
+        hired: Boolean(member),
+        id: member ? String(member.id || '') : null,
+        name: member ? String(member.name || '-') : null,
+        country: member ? String(member.country || '') : '',
+        stars,
+        age,
+        retireAge: retireAge || null,
+        retiringSoon,
+        monthlySalary,
+        fireCost,
+        estSal3,
+        estSal4,
+        estSal5,
+        effectText: formatStaffRoleEffect(rKey, stars, hasSaveStaff),
+        priorityTag,
+        advice,
+      });
+    }
+
+    const varSp = Math.max(0, U.safeNum(varSponsorMonthly, 0));
+    const mktRole = roles.find(r => r.role === 'marketing');
+    const estMarketingSal5 = mktRole ? mktRole.estSal5 : calcStaffMemberSalary('marketing', 5, null, payrollRefVal);
+    const marketing5StarBonus = Math.round(varSp * 0.04);
+    const marketing5StarNet = marketing5StarBonus - estMarketingSal5;
+    const marketingCurBonus = hasSaveStaff ? Math.round(varSp * (effects.sponsorMul - 1.0)) : 0;
+
+    return {
+      hasSaveStaff,
+      totalMonthly: Math.round(totalMonthly),
+      totalFireCost: Math.round(totalFireCost),
+      vacantRoles,
+      retiringRoles,
+      effects,
+      marketingRoi: {
+        varSponsorBase: Math.round(varSp),
+        curBonus: marketingCurBonus,
+        bonus5Star: marketing5StarBonus,
+        salary5Star: estMarketingSal5,
+        net5Star: marketing5StarNet,
+      },
+      youngGkCount,
+      roles,
+    };
+  }
+
   /**
    * Proyeksi Arus Kas Bulanan Rutin (#21866 monthlyOutlook).
    */
@@ -1026,7 +1209,10 @@
       }
       estVarSponsor += U.safeNum(c.monthly ?? c.value ?? c.amount, 0) + U.safeNum(c.bonus, 0) * 0.5;
     }
-    estVarSponsor = Math.round(estVarSponsor);
+    const staffAudit = ex.staffAudit || null;
+    const staffActive = Boolean(staffAudit && staffAudit.hasSaveStaff);
+    const staffSponsorMul = staffActive ? U.safeNum(staffAudit.effects && staffAudit.effects.sponsorMul, 1.0) : 1.0;
+    estVarSponsor = Math.round(estVarSponsor * staffSponsorMul);
     estUpfrontSponsorTotal = Math.round(estUpfrontSponsorTotal);
     estUpfrontSponsorMonthly = Math.round(estUpfrontSponsorMonthly);
 
@@ -1062,6 +1248,7 @@
 
     const ycLv = U.clamp(U.safeInt(uTeam && uTeam.youthCoach, 0), 0, 3);
     const youthCost = youthCoachMonthly(country, userDiv, ycLv);
+    const staffCost = staffActive ? Math.round(U.safeNum(staffAudit.totalMonthly, 0)) : 0;
 
     const bankLoanParcel = computeMonthlyLoanDue(uTeam);
     const transferDebtItems = [];
@@ -1088,7 +1275,7 @@
     }
 
     const estMonthlyRev = Math.round(estTickets + estSponsors + estNaming + estAds + estShop + estMember);
-    const estMonthlyExp = Math.round(combinedPayroll + stadiumOps + ctCost + youthCost + bankLoanParcel + transferDebtParcel);
+    const estMonthlyExp = Math.round(combinedPayroll + stadiumOps + ctCost + youthCost + staffCost + bankLoanParcel + transferDebtParcel);
     const estProjectedNet = estMonthlyRev - estMonthlyExp;
     const estEffectiveNet = estProjectedNet + estUpfrontSponsorMonthly;
 
@@ -1132,6 +1319,8 @@
       totalPayrollAll: Math.round(combinedPayroll),
       ctCost,
       youthCost,
+      staffCost,
+      staffSponsorMul,
       bankLoanParcel,
       transferDebtParcel,
       transferDebtTotal,
@@ -1169,6 +1358,7 @@
         stadiumOps: Math.round(stadiumOps),
         ctCost,
         youthCost,
+        staffCost,
         bankLoanParcel,
         transferDebtParcel,
       },
@@ -1452,6 +1642,9 @@
     adsParcel,
     ctUpkeepMonthly,
     youthCoachMonthly,
+    calcStaffMemberSalary,
+    computeStaffEffects,
+    computeStaffAudit,
     computeMonthlyLoanDue,
     computeInstallmentPlan,
     computeTransferDebtRoom,
