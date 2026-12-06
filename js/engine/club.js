@@ -1798,7 +1798,7 @@
     );
 
     prog(75, 'Memindai Global Auto-Scout Moneyball (1.185+ klub AI)...');
-    const { scoutPool, youthScoutTargets, rivalYouthTargets, loanMarket, aiUnhappyTotal, aiBosmanTotal } = S.buildGlobalScoutPool(
+    const { scoutPool, youthScoutTargets, rivalYouthTargets, loanMarket, aiUnhappyTotal, aiBosmanTotal, preContractStatus } = S.buildGlobalScoutPool(
       save, staticPlayers, clubsMeta, userId, userCountry, holePositions, avgTop11Force
     );
     const quantInputs = buildQuantInputs(save, userId, leagueId, compactTeams, staticPlayers, clubsMeta, userCountry, foreignCap);
@@ -2900,7 +2900,7 @@
     const data = {
       cfg: C.getClientConfig(),
       meta: {
-        version: 'v8.18.0 Web PWA (Engine v1.2.0 • OTA 3.0.2 Verified)',
+        version: 'v8.18.1 Web PWA (Engine v1.2.0 • OTA 3.0.2 Verified)',
         realScale: isRealScale,
         avgTop11Force: U.roundTo(avg11Senior, 2),
         generatedAt,
@@ -2950,6 +2950,7 @@
         xiHold: Boolean(uTeam.xiHold),
         aiUnhappyTotal,
         aiBosmanTotal,
+        preContractStatus,
         maxAiBudgetOpen,
         windowSkippedClubs,
         scoutPoolCount: scoutPool.length,

@@ -494,22 +494,38 @@
     let aiUnhappyTotal = 0;
     let aiBosmanTotal = 0;
 
-    // #25603: Hitung sisa hari ke akhir musim dari jadwal liga / seasonEnd / seasonStartDate (+345 hari)
+    // #22775 preContractEndDate + #22776 preContractInfo:
+    // Akhir musim memakai YYYY-12-31 (atau YYYY-06-30 / (YYYY+1)-06-30 bila kalender world.extra.rc.year === 'split').
     const curDateStr = String(save.currentDate || '2026-01-01').slice(0, 10);
-    let seasonEndIso = String((save.world && save.world.seasonEnd) || save.seasonEnd || '').slice(0, 10);
-    if (!seasonEndIso && Array.isArray(save.leagueSchedule) && save.leagueSchedule.length) {
-      let maxD = '';
-      for (const m of save.leagueSchedule) {
-        const md = String((m && (m.date || m.d)) || '').slice(0, 10);
-        if (md > maxD) maxD = md;
-      }
-      if (maxD) seasonEndIso = maxD;
+    const curYear = parseInt(curDateStr.slice(0, 4), 10) || 2026;
+    const preDaysLimit = C.PRECONTRACT_DAYS || 180;
+    const worldRc = (save.world && save.world.extra && save.world.extra.rc) || null;
+    const leagueStr = String(save.league || uTeam.league || '').toLowerCase();
+    const isNonSplitDom = /^(br|bra|brazil|id|indo|indonesia|jp|jpn|kr|kor|cn|chn|us|usa|ar|arg|cl|chl|co|col|uy|uru|se|swe|no|nor|fi|fin|is|isl|by|blr|kz|kaz)/.test(leagueStr);
+    const isSplitMode = Boolean(worldRc && worldRc.year === 'split' && !isNonSplitDom);
+    let preContractEndIso = `${curYear}-12-31`;
+    if (isSplitMode) {
+      const worldYear = save.world ? save.world.year : undefined;
+      preContractEndIso = (curDateStr <= `${curYear}-06-30` && worldRc.splitMade === worldYear)
+        ? `${curYear}-06-30`
+        : `${curYear + 1}-06-30`;
     }
-    if (!seasonEndIso && save.seasonStartDate) {
-      const baseMs = Date.parse(String(save.seasonStartDate).slice(0, 10) + 'T12:00:00Z');
-      if (Number.isFinite(baseMs)) seasonEndIso = new Date(baseMs + 345 * 86400000).toISOString().slice(0, 10);
-    }
-    const daysToSeasonEnd = seasonEndIso ? U.daysBetweenIso(curDateStr, seasonEndIso) : 999;
+    const daysLeftPre = Math.round(U.daysBetweenIso(curDateStr, preContractEndIso));
+    const isPreContractOpen = daysLeftPre <= preDaysLimit;
+    const signedPreIds = new Set(
+      (Array.isArray(save.preContracts) ? save.preContracts : [])
+        .map(pc => String((pc && pc.playerId) || ''))
+        .filter(Boolean)
+    );
+    const preContractMax = (save.onlineHumans || save.onlineLeagueId) ? (C.PRECONTRACT_MAX || 3) : (C.PRECONTRACT_MAX_OFFLINE || 5);
+    const preContractStatus = {
+      open: isPreContractOpen,
+      daysLeft: daysLeftPre,
+      endDate: preContractEndIso,
+      used: signedPreIds.size,
+      max: preContractMax,
+      splitCalendar: isSplitMode,
+    };
 
     const divFloorTbl = C.RIVAL_JUNIOR_DIV_FLOOR || [50000, 300000, 200000, 120000, 80000, 50000];
     const starFloorTbl = C.RIVAL_JUNIOR_STAR_FLOOR || { 8: 600000, 9: 1500000, 10: 3000000 };
@@ -657,9 +673,19 @@
         ? sellerMeta.rankMap
         : (() => {
             const m = new Map();
-            [...cRoster].sort((a, b) => (b.force - a.force) || String(a.id).localeCompare(String(b.id))).forEach((p, idx) => m.set(p.id, idx + 1));
+            [...cRoster].sort((a, b) => (b.force - a.force) || (String(a.id) < String(b.id) ? -1 : 1)).forEach((p, idx) => m.set(p.id, idx + 1));
             return m;
           })();
+      // #22773 isKeyPlayerOf: urutkan non-youth non-loan berdasar Force desc (tie-break id), kunci Top-3 semua usia & Top-5 usia <=23
+      const youngCfg = C.PRECONTRACT_YOUNG_KEY || { maxAge: 23, top: 5 };
+      const seniorForPreRank = cRoster
+        .filter(x => x && !x.isYouth && !x.loanedFrom)
+        .sort((a, b) => (Number(b.force || 0) - Number(a.force || 0)) || (String(a.id) < String(b.id) ? -1 : 1));
+      const keyTopSet = new Set();
+      seniorForPreRank.slice(0, (C.SELLER_STANCE && C.SELLER_STANCE.keyTop) || 3).forEach(x => keyTopSet.add(String(x.id)));
+      seniorForPreRank.slice(0, youngCfg.top || 5).forEach(x => {
+        if (U.safeInt(x.age, 99) <= (youngCfg.maxAge || 23)) keyTopSet.add(String(x.id));
+      });
       const { moods: cMoods } = T.computeSquadMoodsV9(cRoster, true);
 
       for (const p of cRoster) {
@@ -687,28 +713,34 @@
         const isReachable = (pol.status === 'OK') || persuadable;
         const stance = pol.stance || (typeof T.sellerStance === 'function' ? T.sellerStance(p, sellerClubCtx, buyerClubCtx) : null);
 
-        // #25603 preContractInfo: endOfSeason window <= 180 hari (atau hash%3===0 saat mendekati akhir musim) & keyLock (top/star/keyTop)
+        // #22776 preContractInfo + #22773 isKeyPlayerOf + #42775 hash + #22115 preContractTerms:
+        // 1) Window Pra-Kontrak baru buka saat daysLeftPre <= 180 hari sebelum akhir musim;
+        // 2) Kontrak habis musim ini = ((polyHash(id) + season) % 3 === 0) || contractDays <= max(daysLeftPre, 180);
+        // 3) Key Lock mengunci Top-3 semua usia, Top-5 usia <= 23 (PRECONTRACT_YOUNG_KEY), isWorldTop (top), & isCraque (star/starAwarded);
+        // 4) Pre-Contract tidak mendukung Persuade -> pol.status HARUS 'OK' (termasuk CEIL_2X).
         const pidStr = String(p.id || '');
-        let idSum = 0;
-        for (let si = 0; si < pidStr.length; si++) idSum += pidStr.charCodeAt(si);
+        let idHash = 7;
+        for (let si = 0; si < pidStr.length; si++) {
+          idHash = (Math.imul(idHash, 31) + pidStr.charCodeAt(si)) >>> 0;
+        }
         const endsThisSeason = Boolean(
           p.contractDays > 0 && (
-            p.contractDays <= Math.max(daysToSeasonEnd, C.PRECONTRACT_DAYS)
-            || ((idSum + U.safeInt(save.season, 1)) % 3 === 0 && p.contractDays <= 365)
+            ((idHash + U.safeInt(save.season, 1)) % 3 === 0)
+            || p.contractDays <= Math.max(daysLeftPre, preDaysLimit)
           )
         );
-        const inBosmanWindow = Boolean(
+        const alreadyPreSigned = signedPreIds.has(pidStr);
+        const canPreCandidate = Boolean(
           p.contractDays > 0
-          && (daysToSeasonEnd <= C.PRECONTRACT_DAYS || p.contractDays <= C.PRECONTRACT_DAYS)
-          && endsThisSeason
           && !p.loanedFrom
+          && !p.isYouth
+          && !alreadyPreSigned
+          && endsThisSeason
         );
-        const isKeyLocked = Boolean(
-          inBosmanWindow
-          && !isUnh
-          && (p.top || p.star || p.starAwarded || pRankInClub <= 3)
-        );
-        const isBosman = Boolean(inBosmanWindow && !isKeyLocked && isReachable);
+        const isKeyPlayer = Boolean(p.top || p.star || p.starAwarded || keyTopSet.has(pidStr));
+        const isKeyLocked = Boolean(canPreCandidate && isKeyPlayer);
+        const isBosman = Boolean(isPreContractOpen && canPreCandidate && !isKeyLocked && pol.status === 'OK');
+        const isExp6Only = Boolean(p.contractDays > 0 && p.contractDays <= preDaysLimit && !isBosman && !isKeyLocked);
         if (isBosman) aiBosmanTotal++;
 
         // Youth Scout U-21 (#25091): pemain U-21 dengan margin >= 10
@@ -745,6 +777,7 @@
         if (isUnh) flags.push('UNH');
         if (isBosman) flags.push('BOSMAN');
         if (isKeyLocked) flags.push('KEY_LOCK');
+        else if (isExp6Only) flags.push('EXP6');
         if (p.forSale) flags.push('SALE');
         if (p.loanable) flags.push('LOAN');
         if (p.loanedFrom && String(p.loanedFrom) === String(userId)) {
@@ -885,6 +918,7 @@
       },
       aiUnhappyTotal,
       aiBosmanTotal,
+      preContractStatus,
     };
   }
 

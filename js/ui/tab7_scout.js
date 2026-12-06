@@ -85,7 +85,7 @@ function isRecommendedSell(p) {
 function isBosmanTarget(r) {
   if (!r) return false;
   const fl = String(r[18] || '');
-  return fl.includes('BOSMAN');
+  return fl.includes('BOSMAN') && !fl.includes('KEY_LOCK') && !fl.includes('REFUSE') && !fl.includes('PERSUADE');
 }
 
 function isBlockedTransfer(r) {
@@ -409,7 +409,7 @@ function enrichScoutRow(r, cm) {
 
 function renderCompactScoutBadges(flagsStr, fillsHole) {
   const all = flagsStr ? flagsStr.split(',').filter(Boolean) : [];
-  const primaryOrder = ['FREE', 'BOSMAN', 'UNH', 'PERSUADE', 'YSCOUT', 'REFUSE_DIST', 'REFUSE_LVL', 'KEY_LOCK', 'CEIL_2X', 'SCARCE', 'TRAP', 'SGEM', 'GEM', 'GOD', 'INJ', 'INJ_DISC'];
+  const primaryOrder = ['FREE', 'BOSMAN', 'EXP6', 'UNH', 'PERSUADE', 'YSCOUT', 'REFUSE_DIST', 'REFUSE_LVL', 'KEY_LOCK', 'CEIL_2X', 'SCARCE', 'TRAP', 'SGEM', 'GEM', 'GOD', 'INJ', 'INJ_DISC'];
   const primary = [];
   if (fillsHole) primary.push({ k: 'LUBANG', cls: 'b-warn', tip: 'Mengisi lubang posisi di skuad senior' });
   primaryOrder.forEach(k => {
@@ -418,8 +418,8 @@ function renderCompactScoutBadges(flagsStr, fillsHole) {
       if (['SCARCE', 'TRAP', 'INJ', 'REFUSE_DIST', 'REFUSE_LVL', 'KEY_LOCK', 'REFUSE'].includes(k)) cls = 'b-crit';
       else if (['PERSUADE', 'CEIL_2X'].includes(k)) cls = 'b-warn';
       else if (k === 'SGEM') cls = 'b-accent';
-      else if (['YSCOUT', 'INJ_DISC'].includes(k)) cls = 'b-info';
-      const lbl = k === 'SGEM' ? '⭐ SUPER GEM' : k;
+      else if (['YSCOUT', 'INJ_DISC', 'EXP6'].includes(k)) cls = 'b-info';
+      const lbl = k === 'SGEM' ? '⭐ SUPER GEM' : (k === 'EXP6' ? '⏳≤180d' : k);
       primary.push({ k, lbl, cls, tip: tipFor(k) });
     }
   });
@@ -1216,7 +1216,7 @@ function renderScoutPresetChips() {
     ['POT60', '🚀 Muda Pot ≥60'],
     ['MONEYBALL', '💎 +Win%'],
     ['HOLES', '🎯 Lubang'],
-    ['BOSMAN', '🆓 Bosman ≤180d'],
+    ['BOSMAN', '🆓 Bosman (Siap Sign)'],
     ['UNH', '🔥 Unhappy -15%'],
     ['FLIP', '💸 Flip ≤21th'],
     ['SGEM', '⭐ Super Gem'],
@@ -1382,6 +1382,15 @@ function renderScout() {
     }
   }
 
+  const emptyBosMsg = (() => {
+    if (scoutPreset !== 'BOSMAN') return 'Tidak ada target sesuai filter (coba lepas centang "Masuk Daya Beli" atau pilih pemain dijual dulu).';
+    const ps = D.meta && D.meta.preContractStatus;
+    if (ps && !ps.open) {
+      return `⏳ Window Pra-Kontrak (Bosman) BELUM BUKA: sisa ${ps.daysLeft} hari menuju akhir musim (${ps.endDate}). Aturan game baru membuka Pra-Kontrak saat ≤180 hari sebelum akhir musim.`;
+    }
+    return 'Tidak ada target Bosman yang lolos filter (ingat: Top-3 klub, Top-5 usia ≤23th, Bintang, atau yang menolak pindah/PERSUADE terkunci tidak bisa Pra-Kontrak).';
+  })();
+
   document.getElementById('t7-scout-tbl').innerHTML = `<thead><tr>
     <th>Pemain &amp; Aksi Cepat</th><th>Pos / Usia</th><th>F → Cap &amp; Skill</th>
     <th>Est. Beli &amp; Fit</th><th class="col-hide-mob">Saran Swap</th><th class="col-hide-mob">Flip &amp; ROI</th><th class="col-desk-only">Aksi</th>
@@ -1449,7 +1458,7 @@ function renderScout() {
       </td>
       <td class="col-desk-only"><div style="display:flex;gap:4px;align-items:center">${buyBtnsHtml}</div></td>
     </tr>`;
-  }).join('') : '<tr><td colspan="7" class="c-muted">Tidak ada target sesuai filter (coba lepas centang "Masuk Daya Beli" atau pilih pemain dijual dulu).</td></tr>') + `</tbody>`;
+  }).join('') : `<tr><td colspan="7" class="c-muted">${esc(emptyBosMsg)}</td></tr>`) + `</tbody>`;
 
   // Pagination bertahap (+30 lagi)
   const moreEl = document.getElementById('t7-scout-more');

@@ -289,7 +289,8 @@ function buildBadgeTips() {
   const pctOff = (f) => Math.round((1 - (f || 1)) * 100);
 
   return {
-    BOSMAN: `Kontrak tersisa ≤${preDays} hari menuju akhir musim — bisa direkrut GRATIS (biaya transfer 0) via Pra-Kontrak saat kontraknya habis!`,
+    BOSMAN: `Siap Pra-Kontrak GRATIS (0€) di game (#22776): window akhir musim sedang buka (≤${preDays} hari), bukan Key Player (Top-3 klub / Top-5 usia ≤23 / Bintang), dan tidak menolak pindah.`,
+    EXP6: `Sisa kontrak ≤${preDays} hari, tetapi Pra-Kontrak belum bisa ditandatangani (window akhir musim >${preDays} hari / menolak pindah).`,
     UNH: 'Pemain tidak bahagia (Unhappy) di klub AI — diskon harga beli -15% dan tuntutan gaji dipotong -50%!',
     FREE: 'Free Agent (tanpa klub) — gratis biaya transfer. Catatan: terkunci tidak bisa Sell Now selama 1 tahun.',
     SALE: 'Pemain masuk daftar jual (For Sale) oleh klub AI — harga normal 1.0x MV tanpa markup klub penjual.',
@@ -313,7 +314,7 @@ function buildBadgeTips() {
     REFUSELVL: `Menolak Turun Kasta (#24939/#24938): selisih level ≥${sp.minGap} untuk Top-${sp.top}/star atau Force melewati batas plafon +${bp.forceOver}.`,
     PERSUADE: `Bisa Dibujuk (#24940/#24941 buyPersuadable): mau dibujuk (+${bp.levelGap} levelGap & +${bp.forceOver} forceOver di atas plafon) bila gaji >=${bp.wageFloor}x & harga cocok (peluang ${Math.round((bp.base || 0.25) * 100)}%–${Math.round((bp.max || 0.85) * 100)}%).`,
     CEIL2X: 'Di Atas Plafon Force (#24938): biaya transfer tetap normal 1.0x, tetapi pemain menuntut Gaji 2.0x (Double Salary)!',
-    KEYLOCK: `Dikunci Klub AI (#25603/#24951): pemain Top/Star/Top-${(C.SELLER_STANCE && C.SELLER_STANCE.refuseTop) || 3} yang tidak unhappy otomatis diperpanjang sebelum Bosman, atau minta tebus Release Clause.`,
+    KEYLOCK: `Dikunci Klub AI (#22773 isKeyPlayerOf): pemain Bintang (Top/Star) + Top-${(C.SELLER_STANCE && C.SELLER_STANCE.keyTop) || 3} Force klub + Top-${(C.PRECONTRACT_YOUNG_KEY && C.PRECONTRACT_YOUNG_KEY.top) || 5} usia ≤${(C.PRECONTRACT_YOUNG_KEY && C.PRECONTRACT_YOUNG_KEY.maxAge) || 23}th terkunci dari Bosman (harus dibeli/tebus Release Clause).`,
     YSCOUT: 'Prospek U-21 (#25091): pemain senior U-21 dengan margin potensi tinggi (rawan ditawar AI ~2.0x MV). Untuk bajak akademi junior rival, cek panel Olheiro da Base di Tab Akademi.',
     INJDISC: `Diskon Cedera (#23498 INJURED_SALE): harga pasar sedang terpotong -${pctOff(inj.minorFactor)}% (≤${inj.minorMaxDays}d), -${pctOff(inj.moderateFactor)}% (≤${inj.moderateMaxDays}d), -${pctOff(inj.majorFactor)}% (≤${inj.majorMaxDays}d), atau -${pctOff(inj.severeFactor)}% (>${inj.majorMaxDays}d) karena cedera.`,
     BUG343: 'Bug Engine v1.2.0 (#34992): slot ke-11 pada formasi 3-4-3 memakai rule 18 yang jatuh ke sektor X (ATK hilang -33%)!',
@@ -1078,7 +1079,7 @@ function toggleShortlist(pid) {
       savedAt: D.meta ? D.meta.currentDate : '',
       savedPrice: r ? r[14] : 0,
       savedForce: r ? r[5] : 0,
-      wasBosman: r ? (String(r[18] || '').includes('BOSMAN') || Number(r[15]) <= 180) : false,
+      wasBosman: r ? String(r[18] || '').includes('BOSMAN') : false,
       wasUnh: r ? String(r[18] || '').includes('UNH') : false,
     };
     showToast('⭐ Disimpan ke Shortlist: ' + shortlistMap[pid].name);

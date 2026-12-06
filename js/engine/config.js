@@ -726,6 +726,10 @@
   const RENEW_GOLDEN_MAX = 120;
   const RENEW_DISCOUNT_3YR = 0.12;
   const PRECONTRACT_DAYS = 180;
+  // Bytecode #1649 env[247..249] & #22773 isKeyPlayerOf: kuota pra-kontrak + kunci top-5 pemain usia <=23
+  const PRECONTRACT_MAX = 3;
+  const PRECONTRACT_MAX_OFFLINE = 5;
+  const PRECONTRACT_YOUNG_KEY = { maxAge: 23, top: 5 };
 
   // #21831 lockerRoomHit & #3726 MOOD_CFG: unhappyPenaltyMin = 4 (4+ unhappy), step = 0.01 (1%), cap = 0.04 (4%)
   const LOCKER_UNHAPPY_MIN = 4;
@@ -1241,6 +1245,9 @@
       RENEW_GOLDEN_MAX,
       RENEW_DISCOUNT_3YR,
       PRECONTRACT_DAYS,
+      PRECONTRACT_MAX,
+      PRECONTRACT_MAX_OFFLINE,
+      PRECONTRACT_YOUNG_KEY,
       LOCKER_UNHAPPY_MIN,
       LOCKER_HIT_PER_PLAYER,
       LOCKER_HIT_CAP,

@@ -337,6 +337,8 @@ function runStage2Engine(savePath) {
     assert.deepStrictEqual(C.STAR_SCOUT, { chance: 0.25, top: 3, minAge: 20, maxAge: 31, minRep: 4 }, 'STAR_SCOUT OTA 3.0.2 harus cocok env[297]');
     assert.strictEqual(T.slotCompatFactor('ZD', 'ZD', 2, { pos: 'ZD', ap: 'LD', apv: 100, mp: 'LD', swappedMain: true }), 1.00, 'swapMain posisi utama baru harus 1.00');
     assert.strictEqual(T.slotCompatFactor('ZD', 'LD', 2, { pos: 'ZD', ap: 'LD', apv: 100, mp: 'LD', swappedMain: true }), 1.00, 'swapMain bekas posisi utama (ap=LD, apv=100) harus tetap 1.00');
+    assert.deepStrictEqual(C.PRECONTRACT_YOUNG_KEY, { maxAge: 23, top: 5 }, 'PRECONTRACT_YOUNG_KEY harus { maxAge: 23, top: 5 } (#22773)');
+    assert.strictEqual(C.PRECONTRACT_MAX_OFFLINE, 5, 'PRECONTRACT_MAX_OFFLINE harus 5');
   }
 }
 
@@ -363,6 +365,14 @@ function runStage2Engine(savePath) {
     assert(Array.isArray(D.shop.hype_events), 'shop.hype_events harus array');
   }
   assert.ok(D.staffAudit && Array.isArray(D.staffAudit.roles) && D.staffAudit.roles.length === 5, 'D.staffAudit harus memiliki 5 peran staf');
+  assert.ok(D.meta.preContractStatus && typeof D.meta.preContractStatus.open === 'boolean', 'D.meta.preContractStatus harus ada');
+  const bosRows = (D.scoutPool || []).filter(r => String(r[18] || '').includes('BOSMAN'));
+  assert.strictEqual(bosRows.filter(r => ['PERSUADE', 'REFUSE', 'KEY_LOCK'].some(k => String(r[18] || '').includes(k))).length, 0, 'Target BOSMAN tidak boleh bercampur PERSUADE/REFUSE/KEY_LOCK');
+  // Simulasi awal musim (daysLeft > 180): window Bosman HARUS tutup (aiBosmanTotal === 0)
+  const svEarlyBos = Object.assign({}, save, { currentDate: String(D.meta.currentDate || '2034-07-14').slice(0, 4) + '-02-01' });
+  const resEarlyBos = global.LFEngine.club.analyzeSave(svEarlyBos, db, {}).data;
+  assert.strictEqual(resEarlyBos.meta.preContractStatus.open, false, 'Awal musim (Feb, >180 hari) preContractStatus.open harus false');
+  assert.strictEqual(resEarlyBos.meta.aiBosmanTotal, 0, 'Awal musim (>180 hari sebelum akhir musim) aiBosmanTotal harus 0');
   if (D.meta.country === 'ID') {
     assert.strictEqual(D.meta.foreignSquadMax, 11, 'Liga Indonesia harus memiliki foreignSquadMax = 11 (OTA 3.0.1)');
   }
