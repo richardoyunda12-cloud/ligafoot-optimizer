@@ -936,7 +936,7 @@ function openPlayerDrawer(kind, id) {
           return `<div class="drawer-kv"><span>Est. Capai PotCap</span><span class="mono c-green">🏋️ ${trTxt} <span class="c-muted">· Tanpa Slot ${nrTxt}</span></span></div>`;
         })()}
         <div class="drawer-kv"><span>Skill &amp; Stacking</span><span class="badge ${r[11] ? 'b-crit' : 'b-good'}">${fmtSkills(r[8], r[9])} (+${r[10]}%)</span></div>
-        <div class="drawer-kv"><span>Sisa Kontrak</span><b class="mono ${r[15] <= 180 ? 'c-green' : ''}">${r[15]} hari ${r[15] <= 180 ? '(BOSMAN 0€!)' : ''}</b></div>
+        <div class="drawer-kv"><span>Sisa Kontrak</span><b class="mono ${flags.includes('BOSMAN') ? 'c-green' : ''}">${r[15]} hari ${flags.includes('BOSMAN') ? '(BOSMAN 0€!)' : (r[15] <= 180 ? '(≤180h · Cek Kunci/Window)' : '')}</b></div>
       </div>
       <div class="drawer-sec">
         <h3>💸 Estimasi Harga &amp; Flip ROI</h3>

@@ -730,6 +730,16 @@
   const PRECONTRACT_MAX = 3;
   const PRECONTRACT_MAX_OFFLINE = 5;
   const PRECONTRACT_YOUNG_KEY = { maxAge: 23, top: 5 };
+  // Bytecode #1572 COUNTRY_INFO + #1706 REAL_LEAGUES (.split === true): 103 negara kalender Juli-Juni
+  const SPLIT_CALENDAR_COUNTRIES = [
+    'AD', 'AE', 'AL', 'AM', 'AO', 'AT', 'AU', 'AZ', 'BA', 'BD', 'BE', 'BG', 'BH', 'BN', 'BZ',
+    'CD', 'CG', 'CH', 'CI', 'CM', 'CR', 'CY', 'CZ', 'DE', 'DK', 'DO', 'DZ', 'EG', 'EN', 'ES',
+    'ET', 'FR', 'GH', 'GI', 'GN', 'GR', 'GT', 'HK', 'HN', 'HR', 'HU', 'ID', 'IL', 'IN', 'IQ',
+    'IR', 'IT', 'JM', 'JO', 'JP', 'KH', 'KW', 'LA', 'LB', 'LI', 'LU', 'LY', 'MA', 'MD', 'ME',
+    'MK', 'ML', 'MM', 'MT', 'MV', 'MX', 'MY', 'NG', 'NI', 'NIR', 'NL', 'OM', 'PA', 'PF', 'PH',
+    'PL', 'PT', 'QA', 'RO', 'RS', 'RU', 'SA', 'SC', 'SD', 'SG', 'SI', 'SK', 'SM', 'SN', 'SV',
+    'SY', 'TH', 'TN', 'TR', 'TT', 'TW', 'TZ', 'UA', 'UG', 'VN', 'WL', 'XK', 'ZA',
+  ];
 
   // #21831 lockerRoomHit & #3726 MOOD_CFG: unhappyPenaltyMin = 4 (4+ unhappy), step = 0.01 (1%), cap = 0.04 (4%)
   const LOCKER_UNHAPPY_MIN = 4;
@@ -1248,6 +1258,7 @@
       PRECONTRACT_MAX,
       PRECONTRACT_MAX_OFFLINE,
       PRECONTRACT_YOUNG_KEY,
+      SPLIT_CALENDAR_COUNTRIES,
       LOCKER_UNHAPPY_MIN,
       LOCKER_HIT_PER_PLAYER,
       LOCKER_HIT_CAP,

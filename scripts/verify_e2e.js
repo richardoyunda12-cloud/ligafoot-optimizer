@@ -368,11 +368,14 @@ function runStage2Engine(savePath) {
   assert.ok(D.meta.preContractStatus && typeof D.meta.preContractStatus.open === 'boolean', 'D.meta.preContractStatus harus ada');
   const bosRows = (D.scoutPool || []).filter(r => String(r[18] || '').includes('BOSMAN'));
   assert.strictEqual(bosRows.filter(r => ['PERSUADE', 'REFUSE', 'KEY_LOCK'].some(k => String(r[18] || '').includes(k))).length, 0, 'Target BOSMAN tidak boleh bercampur PERSUADE/REFUSE/KEY_LOCK');
-  // Simulasi awal musim (daysLeft > 180): window Bosman HARUS tutup (aiBosmanTotal === 0)
-  const svEarlyBos = Object.assign({}, save, { currentDate: String(D.meta.currentDate || '2034-07-14').slice(0, 4) + '-02-01' });
+  // Simulasi jendela tutup serentak (>180 hari sebelum akhir musim baik split maupun non-split):
+  // Saat splitCalendar aktif, YYYY-07-01 berjarak 183d (non-split) & 364d (split) -> semua tutup (aiBosmanTotal === 0).
+  const closedTestDate = String(D.meta.currentDate || '2034-07-14').slice(0, 4)
+    + (D.meta.preContractStatus.splitCalendar ? '-07-01' : '-02-01');
+  const svEarlyBos = Object.assign({}, save, { currentDate: closedTestDate });
   const resEarlyBos = global.LFEngine.club.analyzeSave(svEarlyBos, db, {}).data;
-  assert.strictEqual(resEarlyBos.meta.preContractStatus.open, false, 'Awal musim (Feb, >180 hari) preContractStatus.open harus false');
-  assert.strictEqual(resEarlyBos.meta.aiBosmanTotal, 0, 'Awal musim (>180 hari sebelum akhir musim) aiBosmanTotal harus 0');
+  assert.strictEqual(resEarlyBos.meta.preContractStatus.open, false, `Tanggal ${closedTestDate} (>180 hari) preContractStatus.open harus false`);
+  assert.strictEqual(resEarlyBos.meta.aiBosmanTotal, 0, `Tanggal ${closedTestDate} (>180 hari) aiBosmanTotal harus 0`);
   if (D.meta.country === 'ID') {
     assert.strictEqual(D.meta.foreignSquadMax, 11, 'Liga Indonesia harus memiliki foreignSquadMax = 11 (OTA 3.0.1)');
   }
@@ -607,6 +610,95 @@ function runStage2Engine(savePath) {
   assert(U.computeMarketValue({ force: 60, age: 20, potCap: 75, pos: 'ATA', star: true }, { level: 21, country: 'ES' }) > 10000000);
   assert(D.bTeamInfo.creationCost >= 2600000, 'bTeamCost minimum 2.6M tanpa cap 2M');
   assert(Array.isArray(D.rivalYouthTargets), 'D.rivalYouthTargets harus ada');
+
+  // Regresi v8.18.2: #22775 preContractEndDate + #19578 rcOf + #19581 isSplitFolder + #22776 preContractInfo + gameOptions.ratingScale=100
+  {
+    assert(Array.isArray(C.SPLIT_CALENDAR_COUNTRIES) && C.SPLIT_CALENDAR_COUNTRIES.includes('UA') && C.SPLIT_CALENDAR_COUNTRIES.includes('EN') && !C.SPLIT_CALENDAR_COUNTRIES.includes('NO'),
+      'SPLIT_CALENDAR_COUNTRIES harus memuat UA & EN (split) serta mengecualikan NO (non-split)');
+    const synthPreSave = {
+      userTeamId: 'u1',
+      league: 'inglaterra3',
+      currentDate: '2026-12-31',
+      season: 1,
+      forceScale: 2,
+      gameOptions: { ratingScale: 100, fieldCurve: 2 },
+      world: { year: 2026, season: 1, extra: { rc: { v: 1, splitY0: 2026, splitSeason: 1, splitMade: 2026, stFix: 1 } } },
+      compactTeams: {
+        u1: {
+          budget: 5000000, reputation: 20, ctLevel: 4, formation: '4-3-3',
+          playerIds: ['u_g', 'u_1', 'u_2', 'u_3'],
+          extraRows: [
+            { id: 'u_g', name: 'GK', position: 'G', age: 25, nationality: 'EN', foot: 'D', force: 65, contractDays: 500 },
+            { id: 'u_1', name: 'U1', position: 'MC', age: 25, nationality: 'EN', foot: 'D', force: 67, contractDays: 500 },
+            { id: 'u_2', name: 'U2', position: 'ATA', age: 25, nationality: 'EN', foot: 'D', force: 68, contractDays: 500 },
+            { id: 'u_3', name: 'U3', position: 'ZD', age: 25, nationality: 'EN', foot: 'D', force: 66, contractDays: 500 },
+          ],
+        },
+        s_ua: {
+          reputation: 40, budget: 2000000, league: 'ucrania/1',
+          playerIds: ['ua_t1', 'ua_t2', 'ua_t3', 'ua_t4', 'ua_t5', 'ua_t6', 'p_1796453012096_z0px3x'],
+          extraRows: [
+            { id: 'ua_t1', name: 'T1', position: 'MC', age: 26, nationality: 'UA', foot: 'D', force: 80, contractDays: 500 },
+            { id: 'ua_t2', name: 'T2', position: 'ZD', age: 27, nationality: 'UA', foot: 'D', force: 79, contractDays: 500 },
+            { id: 'ua_t3', name: 'T3', position: 'ATA', age: 25, nationality: 'UA', foot: 'D', force: 78, contractDays: 500 },
+            { id: 'ua_t4', name: 'T4', position: 'LE', age: 26, nationality: 'UA', foot: 'E', force: 76, contractDays: 500 },
+            { id: 'ua_t5', name: 'T5', position: 'G', age: 28, nationality: 'UA', foot: 'D', force: 75, contractDays: 500 },
+            { id: 'ua_t6', name: 'T6', position: 'LD', age: 27, nationality: 'UA', foot: 'D', force: 74, contractDays: 500 },
+            { id: 'p_1796453012096_z0px3x', name: 'Yevhen Kovalenko', position: 'LD', age: 19, nationality: 'UA', foot: 'D', force: 68, potCap: 92, potential: 66, contractDays: 300 },
+          ],
+        },
+        s_no: {
+          reputation: 30, budget: 2000000, league: 'noruega/1',
+          playerIds: ['no_t1', 'no_t2', 'no_t3', 'no_t4'],
+          extraRows: [
+            { id: 'no_t1', name: 'NT1', position: 'MC', age: 26, nationality: 'NO', foot: 'D', force: 78, contractDays: 500 },
+            { id: 'no_t2', name: 'NT2', position: 'ZD', age: 27, nationality: 'NO', foot: 'D', force: 77, contractDays: 500 },
+            { id: 'no_t3', name: 'NT3', position: 'ATA', age: 25, nationality: 'NO', foot: 'D', force: 76, contractDays: 500 },
+            { id: 'no_t4', name: 'NonSplitOpen', position: 'MC', age: 24, nationality: 'NO', foot: 'D', force: 65, contractDays: 120 },
+          ],
+        },
+      },
+    };
+    const synthDb = {
+      clubs: {
+        u1: ['Test EN3', 'TEN', 'EN', 15, 20],
+        s_ua: ['Test UA1', 'TUA', 'UA', 13, 40],
+        s_no: ['Test NO1', 'TNO', 'NO', 13, 30],
+      },
+      players: {},
+    };
+    const rDec31 = global.LFEngine.club.analyzeSave(synthPreSave, synthDb, {}).data;
+    assert.strictEqual(rDec31.meta.realScale, true, 'gameOptions.ratingScale===100 harus menandai meta.realScale=true');
+    assert.strictEqual(rDec31.meta.preContractStatus.splitCalendar, true, 'EN+rc harus splitCalendar=true');
+    assert.strictEqual(rDec31.meta.preContractStatus.endDate, '2027-06-30', '2026-12-31 split harus berujung 2027-06-30');
+    assert.strictEqual(rDec31.meta.preContractStatus.daysLeft, 181, '2026-12-31 ke 2027-06-30 harus 181 hari');
+    assert.strictEqual(rDec31.meta.preContractStatus.open, false, '181 > 180 hari -> window split BELUM buka');
+    const kovRowDec = rDec31.scoutPool.find(r => r[19] === 'p_1796453012096_z0px3x');
+    assert(kovRowDec && !String(kovRowDec[18] || '').split(',').includes('BOSMAN'),
+      `Kovalenko (UA split, daysLeft=181) TIDAK boleh ditandai BOSMAN pada 2026-12-31, dapat: ${kovRowDec && kovRowDec[18]}`);
+    const noRowDec = rDec31.scoutPool.find(r => r[19] === 'no_t4');
+    assert(noRowDec && String(noRowDec[18] || '').split(',').includes('BOSMAN'),
+      `Klub non-split NO (2026-12-31, daysLeft=0) harus tetap BOSMAN, dapat: ${noRowDec && noRowDec[18]}`);
+
+    const synthJan01 = { ...synthPreSave, currentDate: '2027-01-01' };
+    const rJan01 = global.LFEngine.club.analyzeSave(synthJan01, synthDb, {}).data;
+    assert.strictEqual(rJan01.meta.preContractStatus.daysLeft, 180, '2027-01-01 ke 2027-06-30 harus 180 hari');
+    assert.strictEqual(rJan01.meta.preContractStatus.open, true, '180 <= 180 hari -> window split SUDAH buka');
+    const kovRowJan = rJan01.scoutPool.find(r => r[19] === 'p_1796453012096_z0px3x');
+    assert(kovRowJan && String(kovRowJan[18] || '').split(',').includes('BOSMAN'),
+      `Kovalenko (UA split, daysLeft=180) harus BOSMAN pada 2027-01-01, dapat: ${kovRowJan && kovRowJan[18]}`);
+
+    const altSlot1 = path.resolve(REPO_ROOT, '..', 'slot1.ligafoot');
+    if (fs.existsSync(altSlot1)) {
+      const svAlt = JSON.parse(fs.readFileSync(altSlot1, 'utf8'));
+      const rAlt = global.LFEngine.club.analyzeSave(svAlt, db, {}).data;
+      assert.strictEqual(rAlt.meta.realScale, true, 'slot1.ligafoot realScale harus true');
+      assert.strictEqual(rAlt.meta.preContractStatus.open, false, 'slot1.ligafoot split EN window belum buka (daysLeft=181)');
+      const rKov = rAlt.scoutPool.find(r => r[19] === 'p_1796453012096_z0px3x');
+      assert(rKov && !String(rKov[18] || '').split(',').includes('BOSMAN'),
+        `slot1.ligafoot: Yevhen Kovalenko tidak boleh BOSMAN (dapat ${rKov && rKov[18]})`);
+    }
+  }
 
   // 11. Golden Regression Checks (False Nine, sellerStance, lastInPosition, Economy)
   const stRes = T.sellerStance(

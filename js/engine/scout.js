@@ -494,24 +494,35 @@
     let aiUnhappyTotal = 0;
     let aiBosmanTotal = 0;
 
-    // #22775 preContractEndDate + #22776 preContractInfo:
-    // Akhir musim memakai YYYY-12-31 (atau YYYY-06-30 / (YYYY+1)-06-30 bila kalender world.extra.rc.year === 'split').
+    // #22775 preContractEndDate + #22776 preContractInfo + #19578 rcOf + #19581 isSplitFolder:
+    // Akhir musim dievaluasi PER KLUB PENJUAL: YYYY-12-31 untuk kalender tahunan, atau
+    // YYYY-06-30 / (YYYY+1)-06-30 bila save.world.extra.rc aktif DAN negara klub termasuk SPLIT_CALENDAR_COUNTRIES.
     const curDateStr = String(save.currentDate || '2026-01-01').slice(0, 10);
     const curYear = parseInt(curDateStr.slice(0, 4), 10) || 2026;
     const preDaysLimit = C.PRECONTRACT_DAYS || 180;
     const worldRc = (save.world && save.world.extra && save.world.extra.rc) || null;
-    const leagueStr = String(save.league || uTeam.league || '').toLowerCase();
-    const isNonSplitDom = /^(br|bra|brazil|id|indo|indonesia|jp|jpn|kr|kor|cn|chn|us|usa|ar|arg|cl|chl|co|col|uy|uru|se|swe|no|nor|fi|fin|is|isl|by|blr|kz|kaz)/.test(leagueStr);
-    const isSplitMode = Boolean(worldRc && worldRc.year === 'split' && !isNonSplitDom);
-    let preContractEndIso = `${curYear}-12-31`;
-    if (isSplitMode) {
-      const worldYear = save.world ? save.world.year : undefined;
-      preContractEndIso = (curDateStr <= `${curYear}-06-30` && worldRc.splitMade === worldYear)
-        ? `${curYear}-06-30`
-        : `${curYear + 1}-06-30`;
+    const worldYear = save.world ? save.world.year : undefined;
+    const SPLIT_COUNTRY_SET = new Set(Array.isArray(C.SPLIT_CALENDAR_COUNTRIES) ? C.SPLIT_CALENDAR_COUNTRIES : []);
+    const preWindowCache = new Map();
+    function getPreContractWindow(countryCode) {
+      const cc = String(countryCode || '').trim().toUpperCase();
+      const isSplit = Boolean(worldRc && SPLIT_COUNTRY_SET.has(cc));
+      const key = isSplit ? 'split' : 'year';
+      if (preWindowCache.has(key)) return preWindowCache.get(key);
+      let endDate = `${curYear}-12-31`;
+      if (isSplit) {
+        const june30 = `${curYear}-06-30`;
+        endDate = (curDateStr <= june30 && worldRc.splitMade === worldYear)
+          ? june30
+          : `${curYear + 1}-06-30`;
+      }
+      const daysLeft = Math.round(U.daysBetweenIso(curDateStr, endDate));
+      const out = { isSplit, endDate, daysLeft, open: daysLeft <= preDaysLimit };
+      preWindowCache.set(key, out);
+      return out;
     }
-    const daysLeftPre = Math.round(U.daysBetweenIso(curDateStr, preContractEndIso));
-    const isPreContractOpen = daysLeftPre <= preDaysLimit;
+    const userPreWin = getPreContractWindow(userCountry);
+    const nonSplitPreWin = getPreContractWindow('');
     const signedPreIds = new Set(
       (Array.isArray(save.preContracts) ? save.preContracts : [])
         .map(pc => String((pc && pc.playerId) || ''))
@@ -519,12 +530,14 @@
     );
     const preContractMax = (save.onlineHumans || save.onlineLeagueId) ? (C.PRECONTRACT_MAX || 3) : (C.PRECONTRACT_MAX_OFFLINE || 5);
     const preContractStatus = {
-      open: isPreContractOpen,
-      daysLeft: daysLeftPre,
-      endDate: preContractEndIso,
+      open: userPreWin.open,
+      daysLeft: userPreWin.daysLeft,
+      endDate: userPreWin.endDate,
       used: signedPreIds.size,
       max: preContractMax,
-      splitCalendar: isSplitMode,
+      splitCalendar: userPreWin.isSplit,
+      openAnyNonSplit: nonSplitPreWin.open,
+      nonSplitEndDate: nonSplitPreWin.endDate,
     };
 
     const divFloorTbl = C.RIVAL_JUNIOR_DIV_FLOOR || [50000, 300000, 200000, 120000, 80000, 50000];
@@ -676,6 +689,7 @@
             [...cRoster].sort((a, b) => (b.force - a.force) || (String(a.id) < String(b.id) ? -1 : 1)).forEach((p, idx) => m.set(p.id, idx + 1));
             return m;
           })();
+      const sellerPreWin = getPreContractWindow(ccountry);
       // #22773 isKeyPlayerOf: urutkan non-youth non-loan berdasar Force desc (tie-break id), kunci Top-3 semua usia & Top-5 usia <=23
       const youngCfg = C.PRECONTRACT_YOUNG_KEY || { maxAge: 23, top: 5 };
       const seniorForPreRank = cRoster
@@ -726,7 +740,7 @@
         const endsThisSeason = Boolean(
           p.contractDays > 0 && (
             ((idHash + U.safeInt(save.season, 1)) % 3 === 0)
-            || p.contractDays <= Math.max(daysLeftPre, preDaysLimit)
+            || p.contractDays <= Math.max(sellerPreWin.daysLeft, preDaysLimit)
           )
         );
         const alreadyPreSigned = signedPreIds.has(pidStr);
@@ -739,7 +753,7 @@
         );
         const isKeyPlayer = Boolean(p.top || p.star || p.starAwarded || keyTopSet.has(pidStr));
         const isKeyLocked = Boolean(canPreCandidate && isKeyPlayer);
-        const isBosman = Boolean(isPreContractOpen && canPreCandidate && !isKeyLocked && pol.status === 'OK');
+        const isBosman = Boolean(sellerPreWin.open && canPreCandidate && !isKeyLocked && pol.status === 'OK');
         const isExp6Only = Boolean(p.contractDays > 0 && p.contractDays <= preDaysLimit && !isBosman && !isKeyLocked);
         if (isBosman) aiBosmanTotal++;
 

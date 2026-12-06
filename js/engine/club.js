@@ -1323,6 +1323,7 @@
       save.realScale
       || save.forceScale === 100
       || save.forceScale === '100'
+      || (save.gameOptions && Number(save.gameOptions.ratingScale) === 100)
       || (save.options && save.options.realScale)
       || (save.config && save.config.realScale)
     );
@@ -2900,7 +2901,7 @@
     const data = {
       cfg: C.getClientConfig(),
       meta: {
-        version: 'v8.18.1 Web PWA (Engine v1.2.0 • OTA 3.0.2 Verified)',
+        version: 'v8.18.2 Web PWA (Engine v1.2.0 • OTA 3.0.2 Verified)',
         realScale: isRealScale,
         avgTop11Force: U.roundTo(avg11Senior, 2),
         generatedAt,

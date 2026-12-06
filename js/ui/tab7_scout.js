@@ -1385,8 +1385,11 @@ function renderScout() {
   const emptyBosMsg = (() => {
     if (scoutPreset !== 'BOSMAN') return 'Tidak ada target sesuai filter (coba lepas centang "Masuk Daya Beli" atau pilih pemain dijual dulu).';
     const ps = D.meta && D.meta.preContractStatus;
-    if (ps && !ps.open) {
+    if (ps && !ps.open && !ps.openAnyNonSplit) {
       return `⏳ Window Pra-Kontrak (Bosman) BELUM BUKA: sisa ${ps.daysLeft} hari menuju akhir musim (${ps.endDate}). Aturan game baru membuka Pra-Kontrak saat ≤180 hari sebelum akhir musim.`;
+    }
+    if (ps && !ps.open && ps.openAnyNonSplit) {
+      return `⏳ Window Pra-Kontrak liga kalender Eropa (akhir ${ps.endDate}, sisa ${ps.daysLeft} hari) BELUM BUKA (>180h), hanya liga non-split (akhir ${ps.nonSplitEndDate}) yang terbuka — tidak ada target Bosman non-split yang lolos filter Anda.`;
     }
     return 'Tidak ada target Bosman yang lolos filter (ingat: Top-3 klub, Top-5 usia ≤23th, Bintang, atau yang menolak pindah/PERSUADE terkunci tidak bisa Pra-Kontrak).';
   })();
