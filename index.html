@@ -7,7 +7,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes" />
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
 <meta name="apple-mobile-web-app-title" content="LigaFoot Opt" />
-<title>LigaFoot Optimizer v8.18.3 — Web App &amp; PWA</title>
+<title>LigaFoot Optimizer v8.18.4 — Web App &amp; PWA</title>
 <link rel="manifest" href="manifest.json" />
 <link rel="icon" type="image/png" href="icon-192.png" />
 <link rel="apple-touch-icon" href="icon-192.png" />
@@ -22,7 +22,7 @@
       <div class="brand">
         <div class="brand-ico">⚽</div>
         <div>
-          <h1>LigaFoot Optimizer <span class="c-green">v8.18.3 PWA</span></h1>
+          <h1>LigaFoot Optimizer <span class="c-green">v8.18.4 PWA</span></h1>
           <div class="sub">100% Lokal di HP/Browser • Engine v1.2.0 (Bytecode v9) • Tanpa Upload</div>
         </div>
       </div>
@@ -172,7 +172,7 @@
         <div class="brand">
           <div class="brand-ico">⚽</div>
           <div>
-            <h1 id="hdr-title">LigaFoot Optimizer v8.18.3</h1>
+            <h1 id="hdr-title">LigaFoot Optimizer v8.18.4</h1>
             <div class="sub" id="hdr-sub">Memuat data...</div>
           </div>
         </div>
@@ -185,7 +185,7 @@
             <div class="top-more-pop">
               <button type="button" class="btn btn-sm" style="width:100%;text-align:left" onclick="openGlossary();document.getElementById('top-more-menu').removeAttribute('open')">📖 Kamus Istilah</button>
               <button type="button" class="btn btn-sm" id="btn-density" style="width:100%;text-align:left" onclick="toggleDensity()">↕️ Mode: Lega</button>
-              <div class="top-more-ver"><span class="badge b-good" id="hdr-badge">v8.18.3 PWA</span></div>
+              <div class="top-more-ver"><span class="badge b-good" id="hdr-badge">v8.18.4 PWA</span></div>
             </div>
           </details>
         </div>
@@ -578,7 +578,8 @@
         <details class="glossary-inline">
           <summary>📖 Catatan Arti Istilah Scout (BOSMAN, UNH, SCARCE, TRAP, GEM, GOD)</summary>
           <div class="glossary-grid">
-            <div><span class="badge b-good">BOSMAN</span> Kontrak ≤180d — bisa rekrut <b>GRATIS (0€)</b> via Pra-Kontrak saat kontrak habis.</div>
+            <div><span class="badge b-good">BOSMAN</span> Window liga ≤180h sudah buka — bisa Pra-Kontrak <b>GRATIS (0€)</b> saat musim selesai.</div>
+            <div><span class="badge b-info">⏳≤180d</span> Sisa kontrak ≤180h, tapi belum bisa Pra-Kontrak (window liga belum ≤180h / terkunci).</div>
             <div><span class="badge b-good">UNH</span> Pemain tidak bahagia di klub AI — <b>diskon harga -15%</b> &amp; <b>gaji -50%</b>.</div>
             <div><span class="badge b-good">FREE</span> Free Agent (tanpa klub) — biaya transfer <b>0€</b> (kunci Sell Now 1 thn).</div>
             <div><span class="badge b-crit">SCARCE</span> Klub AI tipis stok (≤2 pemain) — harga mahal <b>+15%</b>, hindari!</div>
@@ -587,6 +588,7 @@
           </div>
         </details>
 
+        <div id="t7-scout-banner"></div>
         <div class="tbl-wrap tbl-sticky" style="max-height:480px;overflow-y:auto"><table id="t7-scout-tbl"></table></div>
         <div id="t7-scout-more" class="scout-more-wrap"></div>
       </div>

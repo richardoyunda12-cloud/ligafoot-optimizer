@@ -828,7 +828,9 @@ function renderScoutBlueprint() {
       .sort((a, b) => b.smartScore - a.smartScore);
     const locCnt = bargainAll.filter(x => !x.isForeign).length;
     const forCnt = bargainAll.filter(x => x.isForeign).length;
+    const bosNote = renderBosmanWindowNotice(D.meta && D.meta.preContractStatus, false);
     moneyballHtml = `
+      ${bosNote}
       <div id="t7-bargain-origin-bar" style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-bottom:10px">
         <button type="button" class="btn btn-sm ${bargainOriginFilter === 'ALL' ? 'btn-green' : ''}" onclick="setBargainOrigin('ALL')">Semua (${bargainAll.length})</button>
         <button type="button" class="btn btn-sm ${bargainOriginFilter === 'LOCAL' ? 'btn-green' : ''}" onclick="setBargainOrigin('LOCAL')">🏠 Lokal Bebas Kuota (${locCnt})</button>
@@ -1206,6 +1208,34 @@ function toggleScoutReachQuick() {
   resetScoutLimitAndRender();
 }
 
+function renderBosmanWindowNotice(ps, inExplorer = false, mode = 'BOSMAN') {
+  const jumpBtn = inExplorer
+    ? `<button type="button" class="btn btn-sm btn-green" onclick="applyScoutPreset('EXP6')">⏳ Intip Calon ≤180h</button>`
+    : `<button type="button" class="btn btn-sm btn-green" onclick="goToView('t4','t4-exp');applyScoutPreset('EXP6')">⏳ Intip Calon ≤180h</button>`;
+  if (mode === 'EXP6') {
+    const nextNote = (ps && !ps.open && ps.daysLeft > 180)
+      ? ` Window liga Juni (<b>${esc(ps.endDate)}</b>) masih sisa <b>${ps.daysLeft} hari</b> (>180h) — kandidat non-terkunci akan otomatis berubah menjadi <b>BOSMAN 0€</b> begitu masuk ≤180 hari.`
+      : '';
+    return `<div class="alert-item" style="margin-bottom:8px;border-color:rgba(56,189,248,.45)">
+      <span class="badge b-info">⏳ ≤180h (EXP6)</span>
+      <div style="flex:1;font-size:11.5px">Daftar pemain dengan kontrak sisa ≤180 hari yang belum bisa Pra-Kontrak saat ini (window liga Juni belum buka, atau terkunci Key/Refuse).${nextNote}</div>
+    </div>`;
+  }
+  if (!ps || ps.open) return '';
+  if (ps.openAnyNonSplit) {
+    return `<div class="alert-item" style="margin-bottom:8px;border-color:rgba(245,158,11,.45)">
+      <span class="badge b-warn">INFO BOSMAN</span>
+      <div style="flex:1;font-size:11.5px">Window Pra-Kontrak liga kalender <b>Eropa/Juni (${esc(ps.endDate)})</b> masih sisa <b>${ps.daysLeft} hari</b> (&gt;180h) sehingga belum bisa Bosman. Yang tampil saat ini hanya liga non-split (akhir <b>${esc(ps.nonSplitEndDate)}</b>).</div>
+      ${jumpBtn}
+    </div>`;
+  }
+  return `<div class="alert-item" style="margin-bottom:8px;border-color:rgba(245,158,11,.45)">
+    <span class="badge b-warn">WINDOW TUTUP</span>
+    <div style="flex:1;font-size:11.5px">Window Pra-Kontrak (Bosman) baru buka saat ≤180 hari sebelum akhir musim (sisa <b>${ps.daysLeft} hari</b> menuju <b>${esc(ps.endDate)}</b>).</div>
+    ${jumpBtn}
+  </div>`;
+}
+
 function renderScoutPresetChips() {
   const el = document.getElementById('t4-preset-chips');
   if (!el) return;
@@ -1217,6 +1247,7 @@ function renderScoutPresetChips() {
     ['MONEYBALL', '💎 +Win%'],
     ['HOLES', '🎯 Lubang'],
     ['BOSMAN', '🆓 Bosman (Siap Sign)'],
+    ['EXP6', '⏳ ≤180h (Calon Juni)'],
     ['UNH', '🔥 Unhappy -15%'],
     ['FLIP', '💸 Flip ≤21th'],
     ['SGEM', '⭐ Super Gem'],
@@ -1319,6 +1350,7 @@ function getFilteredScout() {
     if (scoutPreset === 'HOLES' && !holesSet.has(r[1])) continue;
     if (scoutPreset === 'FLIP' && (r[2] > 21 || r[17] < 30)) continue;
     if (scoutPreset === 'BOSMAN' && !isBosmanTarget(r)) continue;
+    if (scoutPreset === 'EXP6' && !flags.includes('EXP6')) continue;
     if (scoutPreset === 'UNH' && !flags.includes('UNH')) continue;
     if (scoutPreset === 'SGEM' && !flags.includes('SGEM')) continue;
     if (scoutPreset === 'GEM' && !flags.includes('GEM')) continue;
@@ -1370,6 +1402,13 @@ function renderScout() {
 
   const items = getFilteredScout();
   document.getElementById('t7-cnt').textContent = items.length + ' target';
+  const bannerEl = document.getElementById('t7-scout-banner');
+  if (bannerEl) {
+    const ps = D.meta && D.meta.preContractStatus;
+    bannerEl.innerHTML = (scoutPreset === 'BOSMAN' || scoutPreset === 'EXP6')
+      ? renderBosmanWindowNotice(ps, true, scoutPreset)
+      : '';
+  }
   const show = items.slice(0, scoutPageLimit);
 
   const ctx = getBenchmarkMatchContext();

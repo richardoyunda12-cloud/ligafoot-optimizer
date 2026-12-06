@@ -796,6 +796,24 @@ function runStage2Engine(savePath) {
     assert(D.loanMarket && Array.isArray(D.loanMarket.loanedOut) && Array.isArray(D.loanMarket.loanIn), 'D.loanMarket harus memiliki array loanedOut & loanIn');
   }
 
+  // Regresi v8.18.4: Split-calendar Bosman window cutoff (2026-12-31 = 181d > 180d tertutup, 2027-01-01 = 180d terbuka)
+  {
+    const rcSave = {
+      ...save,
+      currentDate: '2026-12-31',
+      world: { ...(save.world || {}), year: 2026, extra: { ...((save.world && save.world.extra) || {}), rc: { v: 1, splitY0: 2026, splitSeason: 1, splitMade: 2026 } } },
+    };
+    const rDec31 = global.LFEngine.club.analyzeSave(rcSave, db, {}).data;
+    if (rDec31.meta.preContractStatus && rDec31.meta.preContractStatus.splitCalendar) {
+      assert.strictEqual(rDec31.meta.preContractStatus.daysLeft, 181, '2026-12-31 menuju 2027-06-30 harus 181 hari');
+      assert.strictEqual(rDec31.meta.preContractStatus.open, false, 'Window split pada 2026-12-31 (181h > 180h) harus tutup');
+      assert.strictEqual(rDec31.meta.preContractStatus.openAnyNonSplit, true, 'Window non-split pada 2026-12-31 (0h <= 180h) harus buka');
+      const rJan1 = global.LFEngine.club.analyzeSave({ ...rcSave, currentDate: '2027-01-01' }, db, {}).data;
+      assert.strictEqual(rJan1.meta.preContractStatus.daysLeft, 180, '2027-01-01 menuju 2027-06-30 harus tepat 180 hari');
+      assert.strictEqual(rJan1.meta.preContractStatus.open, true, 'Window split pada 2027-01-01 (180h <= 180h) harus buka');
+    }
+  }
+
   console.log(
     `  PASS: Parse ${D.meta.parseSec}s | Skuad ${D.roster.length} | BestXI ${D.bestXi.avgScore} | ` +
     `MatchLog ${D.matchTelemetry.all.games} | Wonderkids ${D.progression.wonderkids.length} | 3-Save Rate +${tracked3.obsWeeklyRate}/pkn (${tracked3.paceStatus}).`
