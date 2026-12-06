@@ -788,6 +788,9 @@
   const BUYER_MIN_FORCE_BY_REP = [1, 10, 20, 40, 50, 55];
   const PURCHASE_OFFER_MAX_ASK_MUL = 1.10;
   const AUCTION_MAX_MUL = 1.20;
+  // Bytecode #1649 env[257] & env[297] (OTA 3.0.2): Premi beli bintang AI (#22036/#22037) & Scout elit ke top-3 user (#22185)
+  const USER_STAR_PREMIUM = { mul: 1.25, top: 5 };
+  const STAR_SCOUT = { chance: 0.25, top: 3, minAge: 20, maxAge: 31, minRep: 4 };
 
   // Bytecode #3541: Salary Cut & Termination Tiers
   // SALARY_FLOOR (#3723) + #24159 salaryCutLocked + #24160 salaryFloorFactor + #24162 salaryCutMinimum
@@ -1256,6 +1259,8 @@
       BUYER_MIN_FORCE_BY_REP,
       PURCHASE_OFFER_MAX_ASK_MUL,
       AUCTION_MAX_MUL,
+      USER_STAR_PREMIUM,
+      STAR_SCOUT,
       SALARY_CUT,
       TERMINATION_FEE_TIERS,
       INJURED_SALE,

@@ -80,13 +80,16 @@
     const rx = (dyn.rx !== undefined && dyn.rx !== null) ? U.safeInt(dyn.rx, 7) : 7;
     const rhythm = U.roundTo(T.rhythmOf(dyn), 2);
 
-    // OTA 3.0.0: Position Adaptation (ap & apv 0..100, >=34 partial 0.85x, >=100 penuh)
+    // OTA 3.0.0–3.0.2: Position Adaptation (ap & apv 0..100, >=34 partial 0.85x, >=100 penuh, mp = bekas posisi utama setelah swapMain #20874)
     const rawAp = dyn.ap ? String(dyn.ap).trim().toUpperCase() : '';
     const ap = (rawAp && C.EXACT_CAT && (rawAp in C.EXACT_CAT)) ? rawAp : (rawAp || null);
     const apv = ap ? U.clamp(U.safeNum(dyn.apv, 0), 0, C.ADAPT_DONE || 100) : 0;
     const adaptedPos = (ap && apv >= (C.ADAPT_DONE || 100)) ? ap : null;
     const adaptingPos = (ap && apv < (C.ADAPT_DONE || 100)) ? ap : null;
     const adaptStage = !ap ? null : (apv >= (C.ADAPT_DONE || 100) ? 'done' : (apv >= (C.ADAPT_MID_AT || 34) ? 'mid' : 'start'));
+    const rawMp = dyn.mp ? String(dyn.mp).trim().toUpperCase() : '';
+    const mp = (rawMp && C.EXACT_CAT && (rawMp in C.EXACT_CAT)) ? rawMp : (rawMp || null);
+    const swappedMain = Boolean(mp);
 
     const seasonGoals = U.safeInt(dyn.seasonGoals !== undefined ? dyn.seasonGoals : dyn.goals, 0);
     const seasonAssists = U.safeInt(dyn.seasonAssists !== undefined ? dyn.seasonAssists : dyn.assists, 0);
@@ -265,6 +268,8 @@
       adaptedPos,
       adaptingPos,
       adaptStage,
+      mp,
+      swappedMain,
       seasonGoals,
       seasonAssists,
       goals: seasonGoals,

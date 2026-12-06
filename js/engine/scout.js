@@ -514,7 +514,7 @@
     const divFloorTbl = C.RIVAL_JUNIOR_DIV_FLOOR || [50000, 300000, 200000, 120000, 80000, 50000];
     const starFloorTbl = C.RIVAL_JUNIOR_STAR_FLOOR || { 8: 600000, 9: 1500000, 10: 3000000 };
 
-    function scoreTarget(p, isFree = false, isUnhappy = false, isScarce = false, clubCashCrisis = false, pol = null, persuadable = false, isReachableBosman = false, sellerClubCtx = null, stance = null) {
+    function scoreTarget(p, isFree = false, isUnhappy = false, isScarce = false, clubCashCrisis = false, pol = null, persuadable = false, isReachableBosman = false, sellerClubCtx = null, stance = null, pRankInClub = 99) {
       const gap = Math.max(0, p.potCap - p.force);
       let flip = 0.0;
       if (p.cat === 4) flip += 18.0;
@@ -543,6 +543,11 @@
       let estBuy = isFree ? 0 : p.marketValue;
       if (!isFree) {
         let mul = (stance && stance.mult) ? stance.mult : ((pol && pol.mult) ? pol.mult : 1.0);
+        // OTA 3.0.2 #22036/#22037 aiMinimumPrice: AI menaikkan minimum price x1.25 untuk bintang/top-5 saat user menawar
+        const usp = C.USER_STAR_PREMIUM || { mul: 1.25, top: 5 };
+        if (p.top || p.star || p.starAwarded || pRankInClub <= (usp.top || 5)) {
+          mul *= (usp.mul || 1.25);
+        }
         if (isUnhappy) mul *= 0.85;
         if (p.injured && p.injurySaleMul < 1.0) mul *= p.injurySaleMul;
         if (persuadable) mul = Math.max(mul, 1.50);
@@ -735,7 +740,7 @@
 
         const localFlag = Boolean(userCountry && p.nationality === userCountry);
 
-        const sc = scoreTarget(p, false, isUnh, isScarce, cashCrisis, pol, persuadable, isBosman, sellerClubCtx, stance);
+        const sc = scoreTarget(p, false, isUnh, isScarce, cashCrisis, pol, persuadable, isBosman, sellerClubCtx, stance, pRankInClub);
         const flags = [];
         if (isUnh) flags.push('UNH');
         if (isBosman) flags.push('BOSMAN');

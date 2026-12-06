@@ -331,6 +331,12 @@ function runStage2Engine(savePath) {
     assert.strictEqual(synAudit.hasSaveStaff, true);
     assert.strictEqual(synAudit.vacantRoles.length, 4, 'Synthetic staff 1 isi harus mendeteksi 4 pos kosong');
     assert.ok(synAudit.totalMonthly > 0 && synAudit.effects.energyMul === 1.05 && synAudit.effects.injuryMul === 1.1);
+
+    // Regresi v8.18.0: OTA 3.0.2 USER_STAR_PREMIUM (#22036), STAR_SCOUT (#22185), swapMain dual-pos (#20874)
+    assert.deepStrictEqual(C.USER_STAR_PREMIUM, { mul: 1.25, top: 5 }, 'USER_STAR_PREMIUM OTA 3.0.2 harus { mul: 1.25, top: 5 }');
+    assert.deepStrictEqual(C.STAR_SCOUT, { chance: 0.25, top: 3, minAge: 20, maxAge: 31, minRep: 4 }, 'STAR_SCOUT OTA 3.0.2 harus cocok env[297]');
+    assert.strictEqual(T.slotCompatFactor('ZD', 'ZD', 2, { pos: 'ZD', ap: 'LD', apv: 100, mp: 'LD', swappedMain: true }), 1.00, 'swapMain posisi utama baru harus 1.00');
+    assert.strictEqual(T.slotCompatFactor('ZD', 'LD', 2, { pos: 'ZD', ap: 'LD', apv: 100, mp: 'LD', swappedMain: true }), 1.00, 'swapMain bekas posisi utama (ap=LD, apv=100) harus tetap 1.00');
   }
 }
 

@@ -21,7 +21,7 @@ function slimRosterForMc() {
     energy: p.energy, injured: Boolean(p.injured), suspended: Boolean(p.suspended),
     star: Boolean(p.star), top: Boolean(p.top), starAwarded: Boolean(p.starAwarded),
     mood: p.mood, moodTier: p.moodTier, minPct: p.minPct, fineSlump: p.fineSlump,
-    potCap: p.potCap, ap: p.ap || null, apv: p.apv || 0,
+    potCap: p.potCap, ap: p.ap || null, apv: p.apv || 0, mp: p.mp || null, swappedMain: Boolean(p.swappedMain),
     adaptedPos: p.adaptedPos || null, adaptingPos: p.adaptingPos || null, adaptStage: p.adaptStage || null,
   }));
 }
@@ -62,6 +62,12 @@ function renderTab3UniversalMcResult(res) {
     ? `<div style="margin-top:4px;font-size:11px">✨ <b>Best Great Fit (UI Game):</b> <span class="mono c-sky">${esc(fmtForm(great.formation))}</span> (${great.bestStyle}, Win <b>${great.winPct}%</b> · xPts ${great.xPts})</div>`
     : `<div style="margin-top:4px;font-size:11px" class="c-green">✓ Formasi #1 Monte Carlo juga sekaligus berstatus <b>Great Fit (${best.fitPct}%)</b> di skuadmu!</div>`;
 
+  const row352 = rows.find(r => r.formation === '3-5-2');
+  const row433 = rows.find(r => r.formation === '4-3-3');
+  const sectorNote = (row352 && row433)
+    ? `<div style="margin-top:4px;font-size:11px;color:var(--txt2)">🧭 <b>Advisory 3-5-2 vs 4-3-3 (OTA 3.0.2):</b> <b>3-5-2</b> (DEF 60% / MID 100% / ATT 67% = 2.27×) → Win <b>${row352.winPct}%</b> dgn <b>${esc(row352.bestStyle)}</b>/${esc(row352.bestLineLabel)}/${esc(row352.bestPassLabel)}; rawan sayap (<i>openBack</i>) jika MID tipis atau bukan setelan optimal. <b>4-3-3</b> (80%/60%/100% = 2.40×) → Win <b>${row433.winPct}%</b>.</div>`
+    : '';
+
   const mkRows = Array.isArray(res.markingCompare) ? res.markingCompare : [];
   const stRows = Array.isArray(res.styleRankTop) ? res.styleRankTop : [];
   const extraCompareHtml = (mkRows.length || stRows.length) ? `
@@ -95,6 +101,7 @@ function renderTab3UniversalMcResult(res) {
             Win <b class="c-green">${best.winPct}%</b> (Seri ${best.drawPct}% · Kalah ${best.lossPct}%) · xPts <b>${best.xPts}</b> · 🟥 <b>${best.redPct ?? '-'}%</b> · Lemah <b class="c-green">${best.vsWeakWin}%</b> · Sepadan <b class="c-sky">${best.vsEqualWin}%</b> · Kuat <b class="c-amber">${best.vsStrongWin}%</b>
           </div>
           ${greatNote}
+          ${sectorNote}
         </div>
         <button type="button" class="btn btn-sm btn-green" onclick="selectFormationFromTable('${escJs(best.formation)}')">⚽ Pasang ke Pitch</button>
       </div>

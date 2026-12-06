@@ -414,7 +414,7 @@ function renderRosterTable() {
       </td>
       <td>
         <div><b>${fmtPos(p.pos)}</b> <span class="${p.foot === 'A' ? 'c-green' : 'c-muted'}" style="font-size:10px;${p.foot === 'A' ? 'font-weight:800' : ''}" ${p.foot === 'A' ? `title="${esc(tipFor('FOOTA'))}"` : ''}>${fmtFoot(p.foot)}</span></div>
-        ${p.adaptedPos ? `<span class="badge b-good" style="font-size:9px" title="${esc(tipFor('ADAPT'))}">+${fmtPos(p.adaptedPos)}</span>` : (p.adaptingPos ? `<span class="badge b-sky" style="font-size:9px" title="${esc(tipFor('ADAPT'))}">→${fmtPos(p.adaptingPos)} ${Math.round(p.apv || 0)}%</span>` : '')}
+        ${p.adaptedPos ? `<span class="badge b-good" style="font-size:9px" title="${esc(tipFor('ADAPT'))}">${p.swappedMain ? '⇄' : '+'}${fmtPos(p.adaptedPos)}</span>` : (p.adaptingPos ? `<span class="badge b-sky" style="font-size:9px" title="${esc(tipFor('ADAPT'))}">→${fmtPos(p.adaptingPos)} ${Math.round(p.apv || 0)}%</span>` : '')}
       </td>
       <td class="mono"><b>${p.force}</b></td>
       <td class="mono"><b class="c-green">${p.potCap}</b><div class="c-muted" style="font-size:10px">UI ${p.potential}${gap > 0 ? ` · +${gap}` : ' · max'}</div></td>

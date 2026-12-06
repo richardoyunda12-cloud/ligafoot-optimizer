@@ -155,7 +155,7 @@ function triggerWarRoomMatchMC(fx, optsState = {}) {
 
   const slimRoster = (typeof slimRosterForMc === 'function')
     ? slimRosterForMc()
-    : (D.roster || []).map(p => ({ id: p.id, name: p.name, pos: p.pos, force: p.force, effForce: p.effForce, age: p.age, foot: p.foot, nationality: p.nationality, s1: p.s1, s2: p.s2, energy: p.energy, injured: p.injured, suspended: p.suspended, star: p.star, top: p.top, starAwarded: p.starAwarded, mood: p.mood, moodTier: p.moodTier, minPct: p.minPct, potCap: p.potCap, yellowRisk: p.yellowRisk, fineSlump: p.fineSlump, ap: p.ap, apv: p.apv, adaptedPos: p.adaptedPos, adaptingPos: p.adaptingPos, adaptStage: p.adaptStage }));
+    : (D.roster || []).map(p => ({ id: p.id, name: p.name, pos: p.pos, force: p.force, effForce: p.effForce, age: p.age, foot: p.foot, nationality: p.nationality, s1: p.s1, s2: p.s2, energy: p.energy, injured: Boolean(p.injured), suspended: Boolean(p.suspended), star: Boolean(p.star), top: Boolean(p.top), starAwarded: Boolean(p.starAwarded), mood: p.mood, moodTier: p.moodTier, minPct: p.minPct, potCap: p.potCap, yellowRisk: p.yellowRisk, fineSlump: p.fineSlump, ap: p.ap, apv: p.apv, mp: p.mp || null, swappedMain: Boolean(p.swappedMain), adaptedPos: p.adaptedPos, adaptingPos: p.adaptingPos, adaptStage: p.adaptStage }));
   const oppXi = getWarOppXiForMc(fx);
   const myId = ++warMcRunId;
   runner.run('runMatchupMonteCarlo', slimRoster, oppXi, {
