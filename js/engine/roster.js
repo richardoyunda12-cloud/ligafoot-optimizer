@@ -449,22 +449,30 @@
       [40, 48], [45, 53], [51, 60], [58, 68], [66, 78],
     ];
     const youth = [];
+    const isRealScale = Boolean(C && C._activeRealScale);
     for (const yRow of (Array.isArray(tobj.youthPlayers) ? tobj.youthPlayers : [])) {
       if (!yRow || typeof yRow !== 'object') continue;
       const yRec = buildPlayerRecord({ ...yRow, isYouth: true }, staticPlayers, isUserTeam, teamId, teamName, teamCountry, userDiv);
       yRec.development = U.safeInt(yRow.development, 50);
       yRec.isYouth = true;
-      // Bytecode #22569 youthPeakEstimate (range 1..100 skala v9, sudah dinormalisasi)
+      // Bytecode #21283 youthPeakEstimate + #19234 youthCareerCap (konversi toScale100 bila ratingScale === 100)
       const rawStar = U.safeInt(yRow.shownPotential !== undefined && yRow.shownPotential !== null ? yRow.shownPotential : yRec.hash, 1);
       const potStar = U.clamp(yRec.star ? Math.max(8, rawStar) : rawStar, 1, 10);
       const rng = YOUTH_PEAK_RANGES[potStar - 1] || [25, 30];
       const starBump = yRec.star ? 4 : 0;
       const basePeak = Math.round(((rng[0] + rng[1]) / 2) / 5) * 5;
-      const estPeak = Math.min(86, Math.round((basePeak + starBump) / 5) * 5);
-      yRec.estPotRange = [Math.min(86, rng[0] + starBump), Math.min(86, rng[1] + starBump)];
+      const rawPeak = basePeak + starBump;
+      const estPeak = isRealScale
+        ? Math.min(100, Math.round(U.toScale100(rawPeak) / 5) * 5)
+        : Math.min(86, Math.round(rawPeak / 5) * 5);
+      yRec.shownPotential = rawStar;
+      yRec.estPotRange = isRealScale
+        ? [Math.min(96, U.saveForce(rng[0] + starBump, true)), Math.min(96, U.saveForce(rng[1] + starBump, true))]
+        : [Math.min(86, rng[0] + starBump), Math.min(86, rng[1] + starBump)];
       yRec.estPotCap = Math.max(yRec.force, estPeak);
       if (yRow.potential === undefined || yRow.potential === null) {
-        yRec.potential = Math.max(yRec.force, Math.round((rng[0] + rng[1]) / 2));
+        const midLeg = Math.round((rng[0] + rng[1]) / 2);
+        yRec.potential = Math.max(yRec.force, isRealScale ? Math.min(96, U.saveForce(midLeg, true)) : midLeg);
       }
       if (yRow.potCap === undefined || yRow.potCap === null) {
         yRec.potCap = yRec.estPotCap;
@@ -478,7 +486,7 @@
   }
 
   /**
-   * Simulasi ETA mencapai PotCap berdasarkan #22061 weeklyGrowthRate & trainGrowthBonus.
+   * Simulasi ETA mencapai PotCap berdasarkan #22061 weeklyGrowthRate & #21349 weeklyEvolve.
    */
   function estimatePeakEta(age, force, potCap, growthFrac = 0, clubLevel = 12, ctLevel = 1, declineAge = 32, opts = {}) {
     const a0 = U.safeInt(age, 20);
@@ -489,6 +497,8 @@
     const o = (opts && typeof opts === 'object') ? opts : {};
     const lv = U.clamp(U.safeInt(clubLevel, 12), 1, 25);
     const ct = U.clamp(U.safeInt(ctLevel, 1), 1, 10);
+    const isRealScale = o.realScale !== undefined ? Boolean(o.realScale) : Boolean(C && C._activeRealScale);
+    const fieldCurve = o.fieldCurve;
 
     function runSim(played, trained) {
       let curAge = a0;
@@ -496,6 +506,41 @@
       let gf = U.clamp(U.safeNum(growthFrac, 0), -0.99, 0.99);
       let weeks = 0;
       const maxWeeks = Math.max(1, (declineAge - curAge) * 52);
+
+      if (isRealScale && typeof U.legacyForce === 'function' && typeof U.toScale100 === 'function') {
+        let curLeg = Math.max(1, Math.round(U.legacyForce(f0, true, fieldCurve)));
+        const capLeg = Math.max(curLeg, Math.round(U.legacyForce(cap, true, fieldCurve)));
+        while (curLeg < capLeg && curF < cap && weeks < maxWeeks) {
+          const rate = U.estimateWeeklyGrowthRate(
+            {
+              age: curAge,
+              force: curF,
+              top: Boolean(o.top),
+              star: Boolean(o.star),
+              development: o.development || 0,
+              hash: o.hash || 0,
+            },
+            { clubLevel: lv, ctLevel: ct, played, inTrain: trained, unhappy: Boolean(o.unhappy), country: o.country || '', realScale: true, fieldCurve }
+          );
+          gf += rate;
+          while (gf >= 1.0 && curLeg < capLeg) {
+            gf -= 1.0;
+            curLeg++;
+            curF = Math.min(100, Math.floor(U.toScale100(curLeg, fieldCurve) + 1e-9));
+          }
+          weeks++;
+          if (weeks % 52 === 0) curAge++;
+        }
+        const reached = curF >= cap || curLeg >= capLeg;
+        return {
+          reached,
+          endForce: reached ? cap : Math.min(cap, Math.max(f0, curF)),
+          peakAge: U.roundTo(a0 + weeks / 52, 1),
+          years: U.roundTo(weeks / 52, 1),
+          weeks,
+        };
+      }
+
       while (curF < cap && weeks < maxWeeks) {
         const rate = U.estimateWeeklyGrowthRate(
           {
@@ -506,7 +551,7 @@
             development: o.development || 0,
             hash: o.hash || 0,
           },
-          { clubLevel: lv, ctLevel: ct, played, inTrain: trained, unhappy: Boolean(o.unhappy), country: o.country || '' }
+          { clubLevel: lv, ctLevel: ct, played, inTrain: trained, unhappy: Boolean(o.unhappy), country: o.country || '', realScale: false }
         );
         gf += rate;
         while (gf >= 1.0 && curF < cap) {
@@ -534,8 +579,8 @@
   const PROMO_OFFSET_BY_HASH = [-34, -32, -30, -28, -26, -24, -22, -20, -18, -16];
 
   /**
-   * Bytecode #24141 startersAverage, #24142 youthTargetForce & #24143 promotionForce:
-   * Menghitung rentang Force saat promosi (sekarang atau di Dev override, mis. 100%).
+   * Bytecode #21284 startersAverage, #21285 youthTargetForce & #21286 promotionForce:
+   * Menghitung rentang Force saat promosi (sekarang atau di Dev override, mis. 100%) dalam skala save aktif.
    */
   function estimatePromotionForce(y, clubCtx = {}, avg11 = 0, devOverride = null) {
     const h = U.clamp(Math.round(U.safeNum(y && y.hash, 1)) || 1, 1, 10);
@@ -544,24 +589,32 @@
       0,
       100
     );
-    const div = U.safeInt(clubCtx.division, 1);
+    const ctx = (clubCtx && typeof clubCtx === 'object') ? clubCtx : {};
+    const div = U.safeInt(ctx.division, 1);
     let divBase;
     if (div > 0) {
       divBase = div === 1 ? 22 : (div === 2 ? 17 : (div === 3 ? 14 : 7));
     } else {
-      const repTier = U.clamp(Math.round(U.safeNum(clubCtx.reputation, 50) / 20), 0, 5);
+      const repTier = U.clamp(Math.round(U.safeNum(ctx.reputation, 50) / 20), 0, 5);
       divBase = repTier === 5 ? 20 : (repTier === 4 ? 15 : (repTier === 3 ? 12 : (repTier === 2 ? 7 : 5)));
     }
-    if (U.countryGroup(clubCtx.country) === 0) divBase += 5;
+    if (U.countryGroup(ctx.country) === 0) divBase += 5;
 
     const aMin = h + Math.round((divBase + 0) * dev / 100);
     const aMax = h + Math.round((divBase + 4) * dev / 100) + (h >= 9 ? 9 : 0);
-    const targetForce = avg11 > 0
-      ? Math.round((avg11 + PROMO_OFFSET_BY_HASH[h - 1]) * (0.5 + 0.5 * dev / 100))
+    const avg11Legacy = (ctx.avg11Legacy !== undefined && ctx.avg11Legacy !== null)
+      ? Number(ctx.avg11Legacy)
+      : (avg11 > 0 ? U.legacyForce(avg11) : 0);
+    const targetLegacy = avg11Legacy > 0
+      ? Math.round((avg11Legacy + PROMO_OFFSET_BY_HASH[h - 1]) * (0.5 + 0.5 * dev / 100))
       : 0;
-    const cap = (Boolean(y && y.star) || h >= 10) ? 72 : 68;
-    const lo = Math.min(cap, Math.max(1, Math.max(aMin, targetForce)));
-    const hi = Math.min(cap, Math.max(1, Math.max(aMax, targetForce)));
+    const capLegacy = (Boolean(y && y.star) || h >= 10) ? 72 : 68;
+    const loLegacy = Math.min(capLegacy, Math.max(1, Math.max(aMin, targetLegacy)));
+    const hiLegacy = Math.min(capLegacy, Math.max(1, Math.max(aMax, targetLegacy)));
+    const lo = U.saveForce(loLegacy);
+    const hi = U.saveForce(hiLegacy);
+    const targetForce = targetLegacy > 0 ? U.saveForce(Math.min(capLegacy, Math.max(1, targetLegacy))) : 0;
+    const cap = U.saveForce(capLegacy);
     return { lo, hi, targetForce, exact: lo === hi, cap };
   }
 

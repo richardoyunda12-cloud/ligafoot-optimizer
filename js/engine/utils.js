@@ -76,6 +76,61 @@
     return C.SELL_WARN_AGE_BY_CAT[cat] !== undefined ? C.SELL_WARN_AGE_BY_CAT[cat] : 31;
   }
 
+  function _scale100Curve(curveVer) {
+    const cv = curveVer !== undefined && curveVer !== null ? Number(curveVer) : Number(C._activeFieldCurve || 1);
+    return (cv === 2 ? C.SCALE100_CURVE_V2 : C.SCALE100_CURVE_V1) || [[0, 30], [100, 100]];
+  }
+
+  function toScale100(legacyVal, curveVer) {
+    const pts = _scale100Curve(curveVer);
+    const v = clamp(safeNum(legacyVal, 0), 0, 100);
+    if (v <= pts[0][0]) return pts[0][1];
+    for (let i = 1; i < pts.length; i++) {
+      const [x0, y0] = pts[i - 1];
+      const [x1, y1] = pts[i];
+      if (v <= x1) {
+        return x1 === x0 ? y1 : y0 + ((v - x0) / (x1 - x0)) * (y1 - y0);
+      }
+    }
+    return pts[pts.length - 1][1];
+  }
+
+  function fromScale100(dispVal, curveVer) {
+    const pts = _scale100Curve(curveVer);
+    const v = clamp(safeNum(dispVal, 0), pts[0][1], 100);
+    if (v <= pts[0][1]) return pts[0][0];
+    for (let i = 1; i < pts.length; i++) {
+      const [x0, y0] = pts[i - 1];
+      const [x1, y1] = pts[i];
+      if (v <= y1) {
+        return y1 === y0 ? x1 : x0 + ((v - y0) / (y1 - y0)) * (x1 - x0);
+      }
+    }
+    return pts[pts.length - 1][0];
+  }
+
+  function legacyForce(val, realScale, curveVer) {
+    const rs = realScale !== undefined ? Boolean(realScale) : Boolean(C && C._activeRealScale);
+    const v = safeNum(val, 0);
+    return rs ? fromScale100(v, curveVer) : v;
+  }
+
+  function saveForce(legacyVal, realScale, curveVer) {
+    const rs = realScale !== undefined ? Boolean(realScale) : Boolean(C && C._activeRealScale);
+    const v = safeNum(legacyVal, 0);
+    return rs ? clamp(Math.round(toScale100(v, curveVer)), 1, 100) : Math.round(v);
+  }
+
+  // #21349 weeklyEvolve over-cap room (+2 poin legacy, dibatasi maks 97 pada ratingScale === 100)
+  function getOverCapLimit(potCap, realScale, curveVer) {
+    const cap = safeInt(potCap, 0);
+    if (cap <= 0) return 0;
+    const rs = realScale !== undefined ? Boolean(realScale) : Boolean(C && C._activeRealScale);
+    if (!rs) return cap + 2;
+    const legCap = Math.round(legacyForce(cap, true, curveVer));
+    return Math.max(cap, Math.min(97, saveForce(legCap + 2, true, curveVer)));
+  }
+
   // OTA 2.1.0 (#3611 & #24952 releaseClauseOf): Brasil 1.5x, Eropa 3.0x, Lainnya 2.0x
   const EXTRA_EU_CODES = new Set(['WL', 'NIR', 'IE', 'HU', 'BG', 'SK', 'SI', 'FI', 'IS', 'CY', 'IL', 'BA', 'ME', 'MK', 'AL', 'EE', 'LV', 'LT', 'BY', 'MD', 'GE', 'AM', 'AZ', 'LU', 'MT', 'FO', 'LI', 'AD', 'SM', 'GI', 'XK']);
   const COUNTRY_GROUP_MAP = new Map();
@@ -427,7 +482,8 @@
     const pl = (p && typeof p === 'object') ? p : {};
     const o = (opts && typeof opts === 'object') ? opts : {};
     const age = safeInt(pl.age, 25);
-    const f = Math.max(1, Math.round(safeNum(pl.force, 25)));
+    const rs = o.realScale !== undefined ? Boolean(o.realScale) : Boolean(C && C._activeRealScale);
+    const f = Math.max(1, Math.round(legacyForce(pl.force !== undefined ? pl.force : 25, rs, o.fieldCurve)));
     const lv = safeInt(o.clubLevel, 15);
     const ct = clamp(safeInt(o.ctLevel, 1), 1, 10);
     const played = o.played !== undefined
@@ -576,8 +632,43 @@
       ? pl.potCap
       : (pl.estPotCap !== undefined && pl.estPotCap !== null ? pl.estPotCap : curForce);
     const cap = Math.max(curForce, safeInt(rawCap, curForce));
-    const weeklyRate = estimateWeeklyGrowthRate(pl, opts);
-    const rateIfTrained = estimateWeeklyGrowthRate(pl, { ...(opts || {}), inTrain: true });
+    const o = (opts && typeof opts === 'object') ? opts : {};
+    const rs = o.realScale !== undefined ? Boolean(o.realScale) : Boolean(C && C._activeRealScale);
+    const cv = o.fieldCurve;
+    const weeklyRate = estimateWeeklyGrowthRate(pl, o);
+    const rateIfTrained = estimateWeeklyGrowthRate(pl, { ...o, inTrain: true });
+
+    if (rs) {
+      const curLeg = Math.max(1, Math.round(legacyForce(curForce, true, cv)));
+      const capLeg = Math.max(curLeg, Math.round(legacyForce(cap, true, cv)));
+      const curEffLeg = curLeg + curGf;
+      let nextStepLeg = 1;
+      while (curLeg + nextStepLeg < capLeg && saveForce(curLeg + nextStepLeg, true, cv) <= curForce) {
+        nextStepLeg++;
+      }
+      const gapToNext = Math.max(0.01, (curLeg + nextStepLeg) - curEffLeg);
+      const weeksToNext = curForce >= cap ? 0 : Math.max(1, Math.ceil(gapToNext / weeklyRate));
+      const remToCap = Math.max(0, capLeg - curEffLeg);
+      const weeksToCap = (curForce >= cap || remToCap <= 0) ? 0 : Math.max(1, Math.ceil(remToCap / weeklyRate));
+      const etaMonthsToCap = weeksToCap <= 0 ? 0 : roundTo(weeksToCap / 4.33, 1);
+
+      const projectedCurve = [0, 3, 6, 12].map((m, idx) => ({
+        label: idx === 0 ? 'Kini' : `+${m} Bln`,
+        months: m,
+        eff: idx === 0
+          ? curEff
+          : roundTo(Math.min(cap, Math.max(curEff, toScale100(Math.min(capLeg, curEffLeg + weeklyRate * (m * 4.33)), cv))), 2),
+      }));
+
+      return {
+        weeklyRate,
+        rateIfTrained,
+        weeksToNext,
+        weeksToCap,
+        etaMonthsToCap,
+        projectedCurve,
+      };
+    }
 
     const gapToNext = Math.max(0.01, (curForce + 1) - curEff);
     const weeksToNext = curForce >= cap ? 0 : Math.max(1, Math.ceil(gapToNext / weeklyRate));
@@ -922,6 +1013,11 @@
     skillEn,
     getDeclineAge,
     getSellWarnAge,
+    toScale100,
+    fromScale100,
+    legacyForce,
+    saveForce,
+    getOverCapLimit,
     releaseClauseMul,
     releaseClauseOf,
     reputationLevel,

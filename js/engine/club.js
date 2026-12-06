@@ -377,6 +377,8 @@
         inTrain,
         played: src === 'youth' ? true : ((pl.seasonMinutes || 0) > 0 || (pl.gamesPlayed || 0) > 0),
         unhappy: pl.mood === 'unhappy' || Boolean(pl.roleSore) || Boolean(pl.raiseSore),
+        realScale: Boolean(C && C._activeRealScale),
+        fieldCurve: C._activeFieldCurve,
       });
 
       const obsPoints = [];
@@ -1328,6 +1330,9 @@
       || (save.config && save.config.realScale)
     );
     C._activeRealScale = isRealScale;
+    C._activeFieldCurve = isRealScale
+      ? U.safeInt(save.gameOptions && save.gameOptions.fieldCurve, 1)
+      : 0;
     const userName = save.userTeamName || uMeta.name || uTeam.name || userId;
     const userCountry = String(uMeta.country || uTeam.country || '').toUpperCase();
     const currentDate = String(save.currentDate || '2026-01-01').slice(0, 10);
@@ -1483,16 +1488,16 @@
       .filter(p => !p.injured && p.age < p.declineAge && (p.potCap - p.force) > 0)
       .sort((a, b) => ((b.potCap - b.force) - (a.potCap - a.force)) || (a.age - b.age) || (b.growthFrac - a.growthFrac));
     const pass1Ids = new Set(pass1Train.map(p => p.id));
-    // #22099 Pass 2: jika slot masih kosong, izinkan pemain usia <= 30 dengan ruang over-cap (+2)
+    // #22099 Pass 2: jika slot masih kosong, izinkan pemain usia <= 30 dengan ruang over-cap (#21349)
     const pass2Train = userRoster
-      .filter(p => !pass1Ids.has(p.id) && !p.injured && p.age <= 30 && p.potCap > 0 && p.force < (p.potCap + 2))
-      .sort((a, b) => (a.age - b.age) || ((b.potCap + 2 - b.force) - (a.potCap + 2 - a.force)) || (b.growthFrac - a.growthFrac));
+      .filter(p => !pass1Ids.has(p.id) && !p.injured && p.age <= 30 && p.potCap > 0 && p.force < U.getOverCapLimit(p.potCap))
+      .sort((a, b) => (a.age - b.age) || ((U.getOverCapLimit(b.potCap) - b.force) - (U.getOverCapLimit(a.potCap) - a.force)) || (b.growthFrac - a.growthFrac));
     const idealTrain = [...pass1Train, ...pass2Train].slice(0, idealCount);
 
     const wastedTrain = [];
     for (const tid of rawTrainIds.slice(0, trainSlots)) {
       const tp = pById[tid];
-      if (tp && (tp.force >= tp.potCap + 2 || (tp.force >= tp.potCap && tp.age > 30) || tp.age >= tp.declineAge)) {
+      if (tp && (tp.force >= U.getOverCapLimit(tp.potCap) || (tp.force >= tp.potCap && tp.age > 30) || tp.age >= tp.declineAge)) {
         wastedTrain.push(tp.name);
       }
     }
@@ -1519,9 +1524,12 @@
 
     const autoGuard = auditAutoSettings(save, uTeam, userRoster, trainAudit);
 
-    // Akademi Ranking (#22569 youthPeakEstimate & #24143 promotionForce)
+    // Akademi Ranking (#21283 youthPeakEstimate & #21286 promotionForce)
     const avg11Senior = top11Slice.length >= 11 ? avgTop11Force : 0;
-    const promoClubCtx = { division: userDiv, reputation, country: userCountry };
+    const avg11Legacy = top11Slice.length >= 11
+      ? (top11Slice.reduce((s, p) => s + U.legacyForce(p.force), 0) / top11Slice.length)
+      : 0;
+    const promoClubCtx = { division: userDiv, reputation, country: userCountry, avg11Legacy };
 
     const youthRanked = userYouth.map(y => {
       const fillsHole = holePosSet.has(y.pos);
@@ -2901,7 +2909,7 @@
     const data = {
       cfg: C.getClientConfig(),
       meta: {
-        version: 'v8.18.2 Web PWA (Engine v1.2.0 • OTA 3.0.2 Verified)',
+        version: 'v8.18.3 Web PWA (Engine v1.2.0 • OTA 3.0.2 Verified)',
         realScale: isRealScale,
         avgTop11Force: U.roundTo(avg11Senior, 2),
         generatedAt,

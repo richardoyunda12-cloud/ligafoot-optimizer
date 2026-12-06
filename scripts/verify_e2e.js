@@ -697,6 +697,14 @@ function runStage2Engine(savePath) {
       const rKov = rAlt.scoutPool.find(r => r[19] === 'p_1796453012096_z0px3x');
       assert(rKov && !String(rKov[18] || '').split(',').includes('BOSMAN'),
         `slot1.ligafoot: Yevhen Kovalenko tidak boleh BOSMAN (dapat ${rKov && rKov[18]})`);
+      const mg = rAlt.youth.find(y => y.name === 'Marcus Garrett');
+      const ags = rAlt.youth.find(y => y.name === 'Angus Sharp');
+      assert(mg && mg.estPotCap === 85, `slot1.ligafoot: Marcus Garrett Scale-100 estPotCap harus 85, dapat ${mg && mg.estPotCap}`);
+      assert(ags && ags.estPotCap === 95, `slot1.ligafoot: Angus Sharp Scale-100 estPotCap harus 95, dapat ${ags && ags.estPotCap}`);
+      assert(mg.promoForceMin >= 50 && mg.promoForceMax <= 96, `slot1.ligafoot: Marcus Garrett promoForce Scale-100 harus terkonversi (~52-61), dapat ${mg.promoForceMin}-${mg.promoForceMax}`);
+      assert.strictEqual(global.LFEngine.utils.getOverCapLimit(90, true, 2), 91, 'Scale-100 V2 overCap(90) -> 91');
+      assert.strictEqual(global.LFEngine.utils.getOverCapLimit(96, true, 2), 97, 'Scale-100 V2 overCap(96) -> 97 cap');
+      assert.strictEqual(global.LFEngine.utils.getOverCapLimit(72, true, 2), 75, 'Scale-100 V2 overCap(72) -> 75');
     }
   }
 

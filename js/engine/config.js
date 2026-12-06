@@ -379,6 +379,19 @@
   // OTA 2.1.0 (#22062): saat mode Real Scale 0-100 aktif -> G=35, outfield=33
   const DECLINE_START_AGE_SCALE100 = { G: 35, default: 33 };
 
+  // Hermes v1.2.0 (#1628 / #17968 toScale100 / #17969 fromScale100): kurva konversi Force Legacy <-> Skala 0-100
+  const SCALE100_CURVE_V1 = [
+    [0, 30], [1, 35], [5, 45], [10, 52], [24, 63], [32, 70],
+    [36, 76], [40, 80], [44, 84], [49, 88], [53, 90], [57.5, 92],
+    [62.5, 94], [68, 96], [75, 98], [85, 99], [100, 100],
+  ];
+  const SCALE100_CURVE_V2 = [
+    [0, 1], [4, 8], [8, 15], [12, 24], [17, 35], [20, 42],
+    [24, 52], [28, 61], [32, 70], [36, 76], [40, 80], [44, 84],
+    [49, 88], [53, 90], [57.5, 92], [62.5, 94], [68, 96], [75, 98],
+    [85, 99], [100, 100],
+  ];
+
   // OTA 2.1.0 (#3611 & #24952 releaseClauseOf): Klausul rilis per wilayah (ganti buyoutMul flat 2x)
   const RELEASE_CLAUSE = { europe: 3.0, brazil: 1.5, other: 2.0 };
 
@@ -1312,6 +1325,8 @@
       MATCH_PASS_MUL,
       LIVE_COACH_GUIDE,
       DECLINE_START_AGE_SCALE100,
+      SCALE100_CURVE_V1,
+      SCALE100_CURVE_V2,
       RELEASE_CLAUSE,
       FORMATION_FIT_THRESHOLDS,
     };
