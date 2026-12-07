@@ -132,8 +132,8 @@ function runStage2Engine(savePath) {
   const D = res1.data;
   const uid = D.meta.userId;
 
-  // 1. Metadata & Core Sync
-  assert(D.meta.parseSec < 2.5, `Parse terlalu lambat: ${D.meta.parseSec}s (>= 2.5s)`);
+  // 1. Metadata & Core Sync (save 4.6k+ klub / 117k+ pemain; batas 7.0s mencegah flake beban CPU Windows)
+  assert(D.meta.parseSec < 7.0, `Parse terlalu lambat: ${D.meta.parseSec}s (>= 7.0s)`);
   assert(D.meta.version.includes(expectedVer), `meta.version (${D.meta.version}) tidak cocok dengan ${expectedVer}`);
   const rawDate = String(save.currentDate || (save.world && save.world.date) || '').slice(0, 10);
   if (rawDate) assert.strictEqual(D.meta.currentDate, rawDate, 'currentDate mismatch');
@@ -680,7 +680,11 @@ function runStage2Engine(savePath) {
     assert(noRowDec && String(noRowDec[18] || '').split(',').includes('BOSMAN'),
       `Klub non-split NO (2026-12-31, daysLeft=0) harus tetap BOSMAN, dapat: ${noRowDec && noRowDec[18]}`);
 
-    const synthJan01 = { ...synthPreSave, currentDate: '2027-01-01' };
+    const synthJan01 = {
+      ...synthPreSave,
+      currentDate: '2027-01-01',
+      world: { ...synthPreSave.world, year: 2027 },
+    };
     const rJan01 = global.LFEngine.club.analyzeSave(synthJan01, synthDb, {}).data;
     assert.strictEqual(rJan01.meta.preContractStatus.daysLeft, 180, '2027-01-01 ke 2027-06-30 harus 180 hari');
     assert.strictEqual(rJan01.meta.preContractStatus.open, true, '180 <= 180 hari -> window split SUDAH buka');
@@ -796,22 +800,109 @@ function runStage2Engine(savePath) {
     assert(D.loanMarket && Array.isArray(D.loanMarket.loanedOut) && Array.isArray(D.loanMarket.loanIn), 'D.loanMarket harus memiliki array loanedOut & loanIn');
   }
 
-  // Regresi v8.18.4: Split-calendar Bosman window cutoff (2026-12-31 = 181d > 180d tertutup, 2027-01-01 = 180d terbuka)
+  // Regresi v8.19.0: Split-calendar Bosman window (#22997 world.year vs splitMade), !raiseSore lock, contractDays >= 0,
+  // #1820 slot order + SLOT_COMPATIBILITY Best XI, & static_db Agustin Rossi accent-folding
   {
-    const rcSave = {
+    const C = global.LFEngine.config;
+    const T = global.LFEngine.tactics;
+    const S = global.LFEngine.scout;
+
+    // (a) Split-calendar Bosman window (#22997): Jan–Jun dengan splitMade !== world.year buka menuju YYYY-06-30
+    const rcSaveDec = {
       ...save,
       currentDate: '2026-12-31',
       world: { ...(save.world || {}), year: 2026, extra: { ...((save.world && save.world.extra) || {}), rc: { v: 1, splitY0: 2026, splitSeason: 1, splitMade: 2026 } } },
     };
-    const rDec31 = global.LFEngine.club.analyzeSave(rcSave, db, {}).data;
+    const rDec31 = global.LFEngine.club.analyzeSave(rcSaveDec, db, {}).data;
     if (rDec31.meta.preContractStatus && rDec31.meta.preContractStatus.splitCalendar) {
       assert.strictEqual(rDec31.meta.preContractStatus.daysLeft, 181, '2026-12-31 menuju 2027-06-30 harus 181 hari');
       assert.strictEqual(rDec31.meta.preContractStatus.open, false, 'Window split pada 2026-12-31 (181h > 180h) harus tutup');
       assert.strictEqual(rDec31.meta.preContractStatus.openAnyNonSplit, true, 'Window non-split pada 2026-12-31 (0h <= 180h) harus buka');
-      const rJan1 = global.LFEngine.club.analyzeSave({ ...rcSave, currentDate: '2027-01-01' }, db, {}).data;
-      assert.strictEqual(rJan1.meta.preContractStatus.daysLeft, 180, '2027-01-01 menuju 2027-06-30 harus tepat 180 hari');
-      assert.strictEqual(rJan1.meta.preContractStatus.open, true, 'Window split pada 2027-01-01 (180h <= 180h) harus buka');
+
+      const rcSaveJan = {
+        ...save,
+        currentDate: '2027-01-01',
+        world: { ...(save.world || {}), year: 2027, extra: { ...((save.world && save.world.extra) || {}), rc: { v: 1, splitY0: 2026, splitSeason: 1, splitMade: 2026 } } },
+      };
+      const rJan1 = global.LFEngine.club.analyzeSave(rcSaveJan, db, {}).data;
+      assert.strictEqual(rJan1.meta.preContractStatus.daysLeft, 180, '2027-01-01 (world.year=2027, splitMade=2026) menuju 2027-06-30 harus tepat 180 hari');
+      assert.strictEqual(rJan1.meta.preContractStatus.open, true, 'Window split pada 2027-01-01 (180h <= 180h) harus buka sebelum rolloverSplit');
+
+      const rcSaveAfterRoll = {
+        ...save,
+        currentDate: '2027-06-15',
+        world: { ...(save.world || {}), year: 2027, extra: { ...((save.world && save.world.extra) || {}), rc: { v: 1, splitY0: 2026, splitSeason: 2, splitMade: 2027 } } },
+      };
+      const rJun15Roll = global.LFEngine.club.analyzeSave(rcSaveAfterRoll, db, {}).data;
+      assert.strictEqual(rJun15Roll.meta.preContractStatus.endDate, '2028-06-30', 'Sesudah splitMade===world.year (2027), target melompat ke 2028-06-30');
+      assert.strictEqual(rJun15Roll.meta.preContractStatus.open, false, 'Sesudah splitMade===world.year, window jeda Juni tahun berjalan sudah tutup');
     }
+
+    // (b) Key-Lock (!raiseSore #22995) & contractDays === 0 (#18002)
+    const uc = D.meta.country || 'EN';
+    const bosMiniSave = {
+      ...save,
+      season: 3,
+      currentDate: '2027-02-01',
+      world: { ...(save.world || {}), year: 2027, extra: { ...((save.world && save.world.extra) || {}), rc: { v: 1, splitMade: 2026 } } },
+      compactTeams: {
+        [uid]: save.compactTeams[uid],
+        ai_bos_test: {
+          name: 'Test FC',
+          country: uc,
+          league: D.meta.leagueId || `league:${uc}:1`,
+          level: D.meta.teamLevel || 15,
+          reputation: D.meta.reputation || 60,
+          playerIds: ['bos_top1', 'bos_top2', 'bos_top3', 'bos_key_sore', 'bos_zero_day'],
+          playerDynamic: {
+            bos_top1: { id: 'bos_top1', name: 'Top One', pos: 'MC', age: 27, force: 82, potCap: 82, contractDays: 400, contractYears: 2, salary: 12000, marketValue: 2000000 },
+            bos_top2: { id: 'bos_top2', name: 'Top Two', pos: 'MC', age: 27, force: 80, potCap: 80, contractDays: 400, contractYears: 2, salary: 12000, marketValue: 1800000 },
+            bos_top3: { id: 'bos_top3', name: 'Top Three', pos: 'MC', age: 27, force: 78, potCap: 78, contractDays: 400, contractYears: 2, salary: 12000, marketValue: 1500000 },
+            bos_key_sore: { id: 'bos_key_sore', name: 'Key Sore', pos: 'MC', age: 25, force: 84, potCap: 84, star: true, raiseSore: true, contractDays: 120, contractYears: 1, salary: 10000, marketValue: 1000000 },
+            bos_zero_day: { id: 'bos_zero_day', name: 'Zero Day', pos: 'MC', age: 25, force: 60, potCap: 65, contractDays: 0, contractYears: 0, salary: 5000, marketValue: 400000 },
+          },
+        },
+      },
+    };
+    const bosRes = S.buildGlobalScoutPool(bosMiniSave, db.players, db.clubs, uid, uc, [], D.meta.avgTop11Force || 70);
+    const soreRow = bosRes.scoutPool.find(r => r[19] === 'bos_key_sore');
+    const zeroRow = bosRes.scoutPool.find(r => r[19] === 'bos_zero_day');
+    assert(soreRow && soreRow[18].split(',').includes('BOSMAN'), 'Pemain bintang/top dengan raiseSore=true harus lepas dari KEY_LOCK dan lolos BOSMAN');
+    assert(zeroRow && zeroRow[18].split(',').includes('BOSMAN'), 'contractDays === 0 (>= 0) harus lolos kandidat Bosman');
+
+    // (c) #1820 Formasi slot order (4-back LE,ZE,ZD,LD & 3-4-1-2 PD/PE) + SLOT_COMPATIBILITY Best XI
+    assert.deepStrictEqual(C.FORMATIONS['4-3-3 Total'].slice(0, 5), ['G', 'LE', 'ZE', 'ZD', 'LD'], '4-back harus urut kiri-ke-kanan LE,ZE,ZD,LD');
+    assert.strictEqual(C.FORMATIONS['3-4-1-2'][4], 'PD', '3-4-1-2 slot #4 harus PD');
+    assert.strictEqual(C.FORMATIONS['3-4-1-2'][7], 'PE', '3-4-1-2 slot #7 harus PE');
+    assert.strictEqual(C.FORMATIONS['3-5-2 Conte'][4], 'PD', '3-5-2 Conte slot #4 harus PD');
+    assert.strictEqual(C.FORMATIONS['3-5-2 Conte'][7], 'PE', '3-5-2 Conte slot #7 harus PE');
+    assert(C.SLOT_COMPATIBILITY && !C.SLOT_COMPATIBILITY.PD.includes('ATA'), 'SLOT_COMPATIBILITY.PD tidak boleh memasukkan ATA');
+
+    const wingRoster = [
+      { id: 'gk', name: 'GK', pos: 'G', force: 75, foot: 'D', energy: 100 },
+      { id: 'le', name: 'LE', pos: 'LE', force: 75, foot: 'E', energy: 100 },
+      { id: 'ze', name: 'ZE', pos: 'ZE', force: 75, foot: 'E', energy: 100 },
+      { id: 'zd', name: 'ZD', pos: 'ZD', force: 75, foot: 'D', energy: 100 },
+      { id: 'ld', name: 'LD', pos: 'LD', force: 75, foot: 'D', energy: 100 },
+      { id: 'm1', name: 'M1', pos: 'MC', force: 75, foot: 'D', energy: 100 },
+      { id: 'm2', name: 'M2', pos: 'VOL', force: 75, foot: 'D', energy: 100 },
+      { id: 'm3', name: 'M3', pos: 'MA', force: 75, foot: 'E', energy: 100 },
+      { id: 'pd', name: 'WingerR', pos: 'PD', force: 76, foot: 'D', energy: 100 },
+      { id: 'pe', name: 'WingerL', pos: 'PE', force: 76, foot: 'E', energy: 100 },
+      { id: 'st1', name: 'MainST', pos: 'ATA', force: 84, foot: 'D', energy: 100 },
+      { id: 'st2', name: 'SubST', pos: 'ATA', force: 82, foot: 'D', energy: 100 },
+    ];
+    const xiWing = T.solveBestXi(wingRoster, '4-3-3 Total', 99, '');
+    const slotPd = xiWing.xi.find(s => s.slot === 'PD');
+    const slotPe = xiWing.xi.find(s => s.slot === 'PE');
+    assert.strictEqual(slotPd.player.id, 'pd', 'SLOT_COMPATIBILITY harus mencegah ATA #2 mencuri slot PD dari winger natural');
+    assert.strictEqual(slotPe.player.id, 'pe', 'SLOT_COMPATIBILITY harus mencegah ATA #2 mencuri slot PE dari winger natural');
+
+    // (d) Static DB v19 OTA 3.0.2 & accent-folded name lookup (Agustín Rossi)
+    const rossi = db.players['pl-flarj-0'];
+    assert(rossi && String(rossi[0]).includes('Rossi'), 'Static DB harus memuat Agustín Rossi (pl-flarj-0) dari OTA .lfdb');
+    const folded = String(rossi[0]).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+    assert(folded.includes('agustin rossi'), `Pencarian accent-folded harus mencocokkan 'agustin rossi', dapat '${folded}'`);
   }
 
   console.log(

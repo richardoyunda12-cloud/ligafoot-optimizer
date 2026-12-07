@@ -379,7 +379,7 @@
 
     const baseXi = T.solveBestXi(roster, fk, fCap, hc);
     const starterIds = new Set((baseXi.xi || []).map(s => s.player && s.player.id).filter(Boolean));
-    const curForeign = roster.filter(p => Boolean(hc && p.nationality && String(p.nationality).toUpperCase() !== hc)).length;
+    const curForeign = roster.filter(p => Boolean(hc && p.nationality && !U.sameCountry(p.nationality, hc))).length;
     const gkCount = roster.filter(p => p.pos === 'G').length;
 
     // Stage 1: Kandidat Jual (tidak terkunci & tidak cedera — selalu sertakan kandidat asing jika kuota penuh)
@@ -388,7 +388,7 @@
       .map(p => {
         const inXi = starterIds.has(p.id);
         const gap = Math.max(0, U.safeInt(p.potCap, p.force) - U.safeInt(p.force, 0));
-        const isF = Boolean(hc && p.nationality && String(p.nationality).toUpperCase() !== hc);
+        const isF = Boolean(hc && p.nationality && !U.sameCountry(p.nationality, hc));
         const saleVal = Math.max(0, U.safeNum(p.estRealSale, U.safeNum(p.marketValue, 0)));
         let sellScore = (inXi ? -15 : 25) + (p.isDeclining ? 20 : 0) + (p.isTrap ? 18 : 0) + (isF && curForeign >= fCap ? 22 : 0) + (gap <= 2 ? 8 : 0) + (saleVal / 5e6);
         return { p, saleVal, isF, sellScore };
@@ -407,7 +407,7 @@
       if (!r || !r[19]) continue;
       const fl = String(r[18] || '');
       if (fl.includes('REFUSE') || fl.includes('LAST_POS') || fl.includes('KEY_LOCK') || fl.includes('TRAP') || fl.includes('INJ')) continue;
-      const isBosman = fl.includes('BOSMAN') || U.safeInt(r[15], 999) <= 180;
+      const isBosman = fl.split(',').includes('BOSMAN');
       const isFree = fl.includes('FREE');
       const effBuy = (isBosman || isFree) ? 0 : Math.max(0, U.safeNum(r[14], 0));
       const canInst = includeInstallments && !banned && !isBosman && !isFree && effBuy > 0 && U.safeInt(r[15], 999) > 180;
@@ -420,7 +420,7 @@
       const potCap = U.safeInt(r[7], force);
       const estResale = Math.max(0, U.safeNum(r[21], 0));
       const estProfit = estResale - effBuy;
-      const isF = Boolean(hc && r[4] && String(r[4]).toUpperCase() !== hc);
+      const isF = Boolean(hc && r[4] && !U.sameCountry(r[4], hc));
       const sal3y = Math.round(U.safeNum(r[12], 0) * 0.95);
 
       if (mode === 'WIN') {
@@ -449,7 +449,7 @@
     rawBuys.sort((a, b) => b.preScore - a.preScore);
     const buyPool = [];
     const seenBuyCand = new Set();
-    for (const b of rawBuys.slice(0, 18).concat(rawBuys.filter(x => !x.isForeign).slice(0, 8))) {
+    for (const b of rawBuys.slice(0, 14).concat(rawBuys.filter(x => !x.isForeign).slice(0, 10))) {
       if (!seenBuyCand.has(b.id)) { seenBuyCand.add(b.id); buyPool.push(b); }
     }
     if (!buyPool.length) return [];
@@ -470,9 +470,9 @@
       }
     }
 
-    // Buy combinations (singles from top 20 + pairs from top 10)
+    // Buy combinations (singles from buyPool + pairs from top 10)
     const buyCombos = [];
-    for (let i = 0; i < Math.min(20, buyPool.length); i++) buyCombos.push([buyPool[i]]);
+    for (let i = 0; i < Math.min(24, buyPool.length); i++) buyCombos.push([buyPool[i]]);
     for (let i = 0; i < Math.min(10, buyPool.length); i++) {
       for (let j = i + 1; j < Math.min(10, buyPool.length); j++) {
         if (buyPool[i].pos === buyPool[j].pos && buyCombos.length > 55) continue;

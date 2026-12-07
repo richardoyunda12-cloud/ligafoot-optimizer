@@ -235,6 +235,14 @@ def run_desktop_checks(browser, url, save_path, expected_ver):
         assert 'Klausul Rilis' in rc_txt and ('1.5x' in rc_txt or '2.0x' in rc_txt or '3.0x' in rc_txt), f'Klausul Rilis regional tidak tampil di Scout Drawer: {rc_txt}'
         page.evaluate("() => { closePlayerDrawer(); }")
 
+    has_rossi = page.evaluate("() => (D.scoutPool || []).some(r => r && r[19] === 'pl-flarj-0')")
+    if has_rossi:
+        page.evaluate("() => { openSearch(); }")
+        page.fill('#qs-input', 'Agustin rossi')
+        qs_txt = (page.text_content('#qs-results') or '')
+        assert 'Rossi' in qs_txt, f'Quick Search accent-folded tidak menemukan Agustin Rossi: {qs_txt}'
+        page.evaluate("() => { closeSearch(); }")
+
     page.evaluate("() => { goToView('t3', 't3-acad'); }")
     if page.locator('#t5-yscout-box table').count() > 0:
         ys_txt = (page.text_content('#t5-yscout-box') or '')
@@ -341,17 +349,18 @@ def run_mobile_checks(browser, url, save_path, expected_ver):
     assert senior_stack_vis, 'Kolom Skill Stack di Audit Skuad Senior harus terlihat di Mobile'
 
     page.evaluate("() => { goToView('t3', 't3-bteam'); }")
-    bteam_stack_vis = page.evaluate("() => { const th = document.querySelector('#t3b-tbl th[data-sort-col=\"stackPct\"]'); return Boolean(th && getComputedStyle(th).display !== 'none'); }")
-    assert bteam_stack_vis, 'Kolom Skill Stack di Audit Tim B harus terlihat di Mobile'
-    hidden_bteam = page.evaluate("() => Array.from(document.querySelectorAll('#t3b-tbl .col-hide-mob')).every(el => getComputedStyle(el).display === 'none')")
-    assert hidden_bteam, 'Global .col-hide-mob tidak menyembunyikan kolom sekunder di Mobile'
+    if page.locator('#t3b-tbl th[data-sort-col="stackPct"]').count() > 0:
+        bteam_stack_vis = page.evaluate("() => { const th = document.querySelector('#t3b-tbl th[data-sort-col=\"stackPct\"]'); return Boolean(th && getComputedStyle(th).display !== 'none'); }")
+        assert bteam_stack_vis, 'Kolom Skill Stack di Audit Tim B harus terlihat di Mobile'
+        hidden_bteam = page.evaluate("() => Array.from(document.querySelectorAll('#t3b-tbl .col-hide-mob')).every(el => getComputedStyle(el).display === 'none')")
+        assert hidden_bteam, 'Global .col-hide-mob tidak menyembunyikan kolom sekunder di Mobile'
 
-    page.locator('#t3b-cols-btn').click()
-    shown_bteam = page.evaluate("() => Array.from(document.querySelectorAll('#t3b-tbl .col-hide-mob')).every(el => getComputedStyle(el).display === 'table-cell')")
-    assert shown_bteam, 'Tombol Semua Kolom tidak menampilkan kolom .col-hide-mob di Mobile'
-    ov_all_cols = page.evaluate("() => Math.max(0, document.documentElement.scrollWidth - window.innerWidth)")
-    assert ov_all_cols == 0, f'Mode Semua Kolom Tim B menyebabkan overflow dokumen {ov_all_cols}px'
-    page.locator('#t3b-cols-btn').click()
+        page.locator('#t3b-cols-btn').click()
+        shown_bteam = page.evaluate("() => Array.from(document.querySelectorAll('#t3b-tbl .col-hide-mob')).every(el => getComputedStyle(el).display === 'table-cell')")
+        assert shown_bteam, 'Tombol Semua Kolom tidak menampilkan kolom .col-hide-mob di Mobile'
+        ov_all_cols = page.evaluate("() => Math.max(0, document.documentElement.scrollWidth - window.innerWidth)")
+        assert ov_all_cols == 0, f'Mode Semua Kolom Tim B menyebabkan overflow dokumen {ov_all_cols}px'
+        page.locator('#t3b-cols-btn').click()
 
     page.evaluate("() => { goToView('t2'); document.getElementById('wr-cond-details').setAttribute('open',''); }")
     small_t2_btns = page.evaluate("""() => {

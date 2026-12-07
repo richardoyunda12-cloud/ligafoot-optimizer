@@ -17,6 +17,23 @@
   const T = LF.tactics;
   const R = LF.roster;
 
+  const _mvScratch = {
+    force: 20,
+    potCap: 20,
+    potential: 20,
+    age: 22,
+    clubLevel: 15,
+    clubCountry: '',
+    nationality: '',
+    star: false,
+    starAwarded: false,
+    top: false,
+    pos: 'MC',
+    isYouth: false,
+    highlight: false,
+    status: 0,
+  };
+
   function resolveRoundsLeftFromWorld(m, comps) {
     if (!m || typeof m !== 'object' || !comps || typeof comps !== 'object') return null;
     if (m.roundsLeft !== undefined && m.roundsLeft !== null) return U.safeInt(m.roundsLeft, null);
@@ -468,6 +485,15 @@
    * Pemindai Global Auto-Scout Moneyball (freePlayers + 1.185+ klub AI)
    * dengan evaluasi kelayakan transfer v9 (`userBuyPolicy`, `refusesDistance`, `buyPersuadable`, `KEY_LOCK`, `YSCOUT`).
    */
+  const _scoreOut = {
+    flip: 0,
+    estBuy: 0,
+    estResale: 0,
+    projGain: 0,
+    salaryMul: 1.0,
+    rel: 0,
+  };
+
   function buildGlobalScoutPool(save, staticPlayers, clubsMeta, userId, userCountry, holePositions, userAvgForce) {
     const compactTeams = (save.compactTeams && typeof save.compactTeams === 'object') ? save.compactTeams : {};
     const worldComps = (save.world && save.world.comps) || {};
@@ -512,7 +538,8 @@
       let endDate = `${curYear}-12-31`;
       if (isSplit) {
         const june30 = `${curYear}-06-30`;
-        endDate = (curDateStr <= june30 && worldRc.splitMade === worldYear)
+        // #22997 preContractEndDate: bila splitMade !== world.year dan tanggal <= 30 Jun -> jeda Juni musim ini buka!
+        endDate = (curDateStr <= june30 && worldRc.splitMade !== worldYear)
           ? june30
           : `${curYear + 1}-06-30`;
       }
@@ -595,9 +622,23 @@
       let baseResaleMv = p.marketValue;
       if (projGain > 0 || p.marketValue <= 0) {
         const futClubCtx = sellerClubCtx || { level: userLevel, country: userCountry, europeTop5: U.countryGroup(userCountry) === 0 && userLevel >= 21 };
-        const futMvGain = U.computeMarketValue({ ...p, force: p.force + projGain, age: futAge, isYouth: false }, futClubCtx);
+        _mvScratch.force = p.force + projGain;
+        _mvScratch.potCap = p.potCap;
+        _mvScratch.potential = p.potential;
+        _mvScratch.age = futAge;
+        _mvScratch.nationality = p.nationality;
+        _mvScratch.star = p.star;
+        _mvScratch.starAwarded = p.starAwarded;
+        _mvScratch.top = p.top;
+        _mvScratch.pos = p.pos;
+        _mvScratch.isYouth = false;
+        _mvScratch.highlight = p.highlight;
+        _mvScratch.status = p.status;
+        const futMvGain = U.computeMarketValue(_mvScratch, futClubCtx);
         if (p.marketValue > 0 && projGain > 0) {
-          const futMvNow = U.computeMarketValue({ ...p, isYouth: false }, futClubCtx);
+          _mvScratch.force = p.force;
+          _mvScratch.age = p.age;
+          const futMvNow = U.computeMarketValue(_mvScratch, futClubCtx);
           const scaleAnchor = futMvNow > 0 ? (futMvGain / futMvNow) : 1.0;
           baseResaleMv = Math.round(Math.max(futMvGain, p.marketValue * scaleAnchor));
         } else {
@@ -610,14 +651,13 @@
         + (p.nationality === userCountry ? 10.0 : 0.0)
         + (blocked ? -40.0 : 0.0);
 
-      return {
-        flip: U.roundTo(flip, 1),
-        estBuy,
-        estResale,
-        projGain,
-        salaryMul: (pol && pol.salaryMul) || 1.0,
-        rel: U.roundTo(rel, 1),
-      };
+      _scoreOut.flip = Math.round(flip * 10) / 10;
+      _scoreOut.estBuy = estBuy;
+      _scoreOut.estResale = estResale;
+      _scoreOut.projGain = projGain;
+      _scoreOut.salaryMul = (pol && pol.salaryMul) || 1.0;
+      _scoreOut.rel = Math.round(rel * 10) / 10;
+      return _scoreOut;
     }
 
     // 1. Free Agents
@@ -644,21 +684,33 @@
       } else if (pol.code === 'CEIL_2X') {
         flags.push('CEIL_2X');
       }
-      candidates.push({ rel: sc.rel, p, flip: sc.flip, estBuy: sc.estBuy, estResale: sc.estResale, projGain: sc.projGain, flags, clubCountry: '', releaseClause: 0 });
+      const stCode = p.top ? 2 : (p.star ? 1 : 0);
+      candidates.push([
+        p.name, p.pos, p.age, p.foot, p.nationality,
+        p.force, p.potential, p.potCap,
+        p.s1, p.s2, p.stackPct, p.nonStack ? 1 : 0,
+        p.salary, p.marketValue, sc.estBuy, p.contractDays,
+        p.teamName, sc.flip, flags.join(','), p.id, stCode,
+        sc.estResale, sc.projGain, '', 0, sc.rel,
+      ]);
     }
 
     const buyerClubCtx = { level: userLevel, division: userDiv, country: userCountry };
     const ownBId = String(uTeam.bTeamId || save.bTeamId || `userb-${userId}`);
+    const flagsBuf = [];
 
     // 2. AI Clubs
     for (const [cid, cobj] of Object.entries(compactTeams)) {
       if (cid === userId || cid === ownBId || !cobj || typeof cobj !== 'object') continue;
-      const cm = U.getStaticClub(clubsMeta, cid);
-      const cname = cm.name || cobj.name || cid;
-      const ccountry = String(cm.country || cobj.country || '').toUpperCase();
+      const rawCm = clubsMeta ? clubsMeta[cid] : null;
+      const isArrCm = Array.isArray(rawCm);
+      const cname = (isArrCm ? rawCm[0] : (rawCm && rawCm.name)) || cobj.name || cid;
+      const ccountry = String((isArrCm ? rawCm[2] : (rawCm && rawCm.country)) || cobj.country || '').toUpperCase();
+      const cmLevel = isArrCm ? U.safeInt(rawCm[3], 0) : (rawCm ? rawCm.level : 0);
+      const cmRep = isArrCm ? U.safeInt(rawCm[4], 0) : (rawCm ? rawCm.rep : 0);
       const cDiv = U.estimateDivisionFromLeague(cobj.league || '', worldComps);
-      const sellerLevel = U.teamLevelOf(cobj, cDiv, cm.level);
-      const sellerRep = U.safeNum(cobj.reputation, cm.rep || 50);
+      const sellerLevel = U.teamLevelOf(cobj, cDiv, cmLevel);
+      const sellerRep = U.safeNum(cobj.reputation, cmRep || 50);
       const cashCrisis = U.safeNum(cobj.budget, 1000000) < 0;
 
       const { roster: cRoster, youth: cYouth } = R.extractTeamRoster(cobj, staticPlayers, false, cid, cname, ccountry);
@@ -701,6 +753,16 @@
         if (U.safeInt(x.age, 99) <= (youngCfg.maxAge || 23)) keyTopSet.add(String(x.id));
       });
       const { moods: cMoods } = T.computeSquadMoodsV9(cRoster, true);
+      const rcMulClub = U.releaseClauseMul(ccountry).mult;
+      const pExtra = {
+        ...userExtra,
+        rankInClub: 99,
+        isUnhappy: false,
+        sellerRep,
+        sellerDiv: cDiv,
+        sellerClubCtx,
+        buyerClubCtx,
+      };
 
       for (const p of cRoster) {
         const isUnh = Boolean(cMoods[p.id] && cMoods[p.id].mood === 'unhappy');
@@ -708,15 +770,8 @@
         const pRankInClub = cRankMap.get(p.id) || 99;
         if (isUnh) aiUnhappyTotal++;
 
-        const pExtra = {
-          ...userExtra,
-          rankInClub: pRankInClub,
-          isUnhappy: isUnh,
-          sellerRep,
-          sellerDiv: cDiv,
-          sellerClubCtx,
-          buyerClubCtx,
-        };
+        pExtra.rankInClub = pRankInClub;
+        pExtra.isUnhappy = isUnh;
         const pol = T.userBuyPolicy(
           p, ccountry, userCountry, sellerLevel, userLevel,
           userRep, userDiv, cRoster, posStock[p.pos] || 1, false, pExtra
@@ -727,34 +782,35 @@
         const isReachable = (pol.status === 'OK') || persuadable;
         const stance = pol.stance || (typeof T.sellerStance === 'function' ? T.sellerStance(p, sellerClubCtx, buyerClubCtx) : null);
 
-        // #22776 preContractInfo + #22773 isKeyPlayerOf + #42775 hash + #22115 preContractTerms:
-        // 1) Window Pra-Kontrak baru buka saat daysLeftPre <= 180 hari sebelum akhir musim;
-        // 2) Kontrak habis musim ini = ((polyHash(id) + season) % 3 === 0) || contractDays <= max(daysLeftPre, 180);
-        // 3) Key Lock mengunci Top-3 semua usia, Top-5 usia <= 23 (PRECONTRACT_YOUNG_KEY), isWorldTop (top), & isCraque (star/starAwarded);
+        // #22995/#22997/#18002 preContractInfo + isKeyPlayerOf + #42775 hash:
+        // 1) Window Pra-Kontrak buka saat daysLeftPre <= 180 hari sebelum akhir musim (splitMade !== worldYear -> 30 Jun);
+        // 2) Kontrak habis musim ini = contractDays >= 0 && (((polyHash(id) + season) % 3 === 0) || contractDays <= max(daysLeftPre, 180));
+        // 3) Key Lock hanya mengunci bila !p.raiseSore (Top-3 semua usia, Top-5 <= 23, isWorldTop, isCraque);
         // 4) Pre-Contract tidak mendukung Persuade -> pol.status HARUS 'OK' (termasuk CEIL_2X).
         const pidStr = String(p.id || '');
         let idHash = 7;
         for (let si = 0; si < pidStr.length; si++) {
           idHash = (Math.imul(idHash, 31) + pidStr.charCodeAt(si)) >>> 0;
         }
+        const cDays = p.contractDays;
         const endsThisSeason = Boolean(
-          p.contractDays > 0 && (
+          cDays >= 0 && (
             ((idHash + U.safeInt(save.season, 1)) % 3 === 0)
-            || p.contractDays <= Math.max(sellerPreWin.daysLeft, preDaysLimit)
+            || cDays <= Math.max(sellerPreWin.daysLeft, preDaysLimit)
           )
         );
         const alreadyPreSigned = signedPreIds.has(pidStr);
         const canPreCandidate = Boolean(
-          p.contractDays > 0
+          cDays >= 0
           && !p.loanedFrom
           && !p.isYouth
           && !alreadyPreSigned
           && endsThisSeason
         );
         const isKeyPlayer = Boolean(p.top || p.star || p.starAwarded || keyTopSet.has(pidStr));
-        const isKeyLocked = Boolean(canPreCandidate && isKeyPlayer);
+        const isKeyLocked = Boolean(canPreCandidate && !p.raiseSore && isKeyPlayer);
         const isBosman = Boolean(sellerPreWin.open && canPreCandidate && !isKeyLocked && pol.status === 'OK');
-        const isExp6Only = Boolean(p.contractDays > 0 && p.contractDays <= preDaysLimit && !isBosman && !isKeyLocked);
+        const isExp6Only = Boolean(cDays >= 0 && cDays <= preDaysLimit && !isBosman && !isKeyLocked);
         if (isBosman) aiBosmanTotal++;
 
         // Youth Scout U-21 (#25091): pemain U-21 dengan margin >= 10
@@ -787,13 +843,13 @@
         const localFlag = Boolean(userCountry && p.nationality === userCountry);
 
         const sc = scoreTarget(p, false, isUnh, isScarce, cashCrisis, pol, persuadable, isBosman, sellerClubCtx, stance, pRankInClub);
-        const flags = [];
-        if (isUnh) flags.push('UNH');
-        if (isBosman) flags.push('BOSMAN');
-        if (isKeyLocked) flags.push('KEY_LOCK');
-        else if (isExp6Only) flags.push('EXP6');
-        if (p.forSale) flags.push('SALE');
-        if (p.loanable) flags.push('LOAN');
+        flagsBuf.length = 0;
+        if (isUnh) flagsBuf.push('UNH');
+        if (isBosman) flagsBuf.push('BOSMAN');
+        if (isKeyLocked) flagsBuf.push('KEY_LOCK');
+        else if (isExp6Only) flagsBuf.push('EXP6');
+        if (p.forSale) flagsBuf.push('SALE');
+        if (p.loanable) flagsBuf.push('LOAN');
         if (p.loanedFrom && String(p.loanedFrom) === String(userId)) {
           loanedOutPlayers.push({
             id: p.id, name: p.name, pos: p.pos, age: p.age, force: p.force, potCap: p.potCap,
@@ -814,43 +870,40 @@
             fillsHole: holesSet.has(p.pos), isLocal: Boolean(userCountry && p.nationality === userCountry),
           });
         }
-        if (isScarce) flags.push('SCARCE');
-        if (p.isSuperGem) flags.push('SGEM');
-        else if (p.isGem) flags.push('GEM');
-        if (p.isTrap) flags.push('TRAP');
-        if (p.stackGrade === 'GOD') flags.push('GOD');
+        if (isScarce) flagsBuf.push('SCARCE');
+        if (p.isSuperGem) flagsBuf.push('SGEM');
+        else if (p.isGem) flagsBuf.push('GEM');
+        if (p.isTrap) flagsBuf.push('TRAP');
+        if (p.stackGrade === 'GOD') flagsBuf.push('GOD');
         if (p.injured) {
-          flags.push('INJ');
-          if (p.injurySaleMul < 1.0) flags.push('INJ_DISC');
+          flagsBuf.push('INJ');
+          if (p.injurySaleMul < 1.0) flagsBuf.push('INJ_DISC');
         }
-        if (localFlag) flags.push('LOCAL');
-        if (p.youthScoutEligible && isReachable) flags.push('YSCOUT');
+        if (localFlag) flagsBuf.push('LOCAL');
+        if (p.youthScoutEligible && isReachable) flagsBuf.push('YSCOUT');
 
         if (pol.status === 'REFUSE') {
-          if (persuadable) flags.push('PERSUADE');
-          else flags.push(pol.code || 'REFUSE');
+          if (persuadable) flagsBuf.push('PERSUADE');
+          else flagsBuf.push(pol.code || 'REFUSE');
         } else if (pol.code === 'CEIL_2X') {
-          flags.push('CEIL_2X');
+          flagsBuf.push('CEIL_2X');
         }
 
         const paidObj = p.paidIn;
         const paidFloor = (paidObj && String(paidObj.teamId || '') === String(cid) && (!paidObj.until || !curDateStr || curDateStr <= String(paidObj.until).slice(0, 10)))
           ? Math.round(U.safeNum(paidObj.price, 0))
           : 0;
-        const rcInfo = U.releaseClauseOf(p.marketValue, ccountry, paidFloor);
+        const releaseClauseAmt = Math.max(Math.round(Math.max(0, p.marketValue || 0) * rcMulClub), paidFloor);
+        const stCode = p.top ? 2 : (p.star ? 1 : 0);
 
-        candidates.push({
-          rel: sc.rel,
-          p,
-          flip: sc.flip,
-          estBuy: sc.estBuy,
-          estResale: sc.estResale,
-          projGain: sc.projGain,
-          flags,
-          reachable: isReachable,
-          clubCountry: ccountry,
-          releaseClause: rcInfo.amount,
-        });
+        candidates.push([
+          p.name, p.pos, p.age, p.foot, p.nationality,
+          p.force, p.potential, p.potCap,
+          p.s1, p.s2, p.stackPct, p.nonStack ? 1 : 0,
+          p.salary, p.marketValue, sc.estBuy, p.contractDays,
+          p.teamName, sc.flip, flagsBuf.join(','), p.id, stCode,
+          sc.estResale, sc.projGain, ccountry || '', releaseClauseAmt || 0, sc.rel,
+        ]);
       }
 
       // #25334–#25338 Olheiro da Base Rival Junior: pindai youthPlayers milik klub AI non-timnas
@@ -860,7 +913,22 @@
         for (const y of cYouth) {
           if (!y || y.hash < 6) continue;
           const stFloor = starFloorTbl[y.hash] || 0;
-          const baseMv = y.marketValue > 0 ? y.marketValue : U.computeMarketValue({ ...y, isYouth: true }, sellerClubCtx);
+          let baseMv = y.marketValue;
+          if (baseMv <= 0) {
+            _mvScratch.force = y.force;
+            _mvScratch.potCap = y.potCap;
+            _mvScratch.potential = y.potential;
+            _mvScratch.age = y.age;
+            _mvScratch.nationality = y.nationality;
+            _mvScratch.star = y.star;
+            _mvScratch.starAwarded = y.starAwarded;
+            _mvScratch.top = y.top;
+            _mvScratch.pos = y.pos;
+            _mvScratch.isYouth = true;
+            _mvScratch.highlight = y.highlight;
+            _mvScratch.status = y.status;
+            baseMv = U.computeMarketValue(_mvScratch, sellerClubCtx);
+          }
           const rivalPrice = Math.round(Math.max(divFloor, stFloor, baseMv * (3 + y.hash / 2)) / 10000) * 10000;
           rivalYouthTargets.push({
             id: y.id,
@@ -892,24 +960,17 @@
       }
     }
 
-    candidates.sort((a, b) => b.rel - a.rel);
+    candidates.sort((a, b) => b[25] - a[25]);
     const selected = [];
     const seenIds = new Set();
 
-    for (const c of candidates) {
-      const p = c.p;
-      if (seenIds.has(p.id)) continue;
-      seenIds.add(p.id);
-      const stCode = p.top ? 2 : (p.star ? 1 : 0);
-      // Format kompak 25 elemen (+clubCountry[23], +releaseClause[24] OTA 2.1.0 #24952)
-      selected.push([
-        p.name, p.pos, p.age, p.foot, p.nationality,
-        p.force, p.potential, p.potCap,
-        p.s1, p.s2, p.stackPct, p.nonStack ? 1 : 0,
-        p.salary, p.marketValue, c.estBuy, p.contractDays,
-        p.teamName, c.flip, c.flags.join(','), p.id, stCode,
-        c.estResale, c.projGain, c.clubCountry || '', c.releaseClause || 0,
-      ]);
+    for (let ci = 0; ci < candidates.length; ci++) {
+      const row = candidates[ci];
+      row.length = 25;
+      const rid = row[19];
+      if (seenIds.has(rid)) continue;
+      seenIds.add(rid);
+      selected.push(row);
     }
 
     youthScoutCandidates.sort((a, b) => (b.potCap - a.potCap) || (b.youthScoutGap - a.youthScoutGap) || (a.scoutPrice - b.scoutPrice));

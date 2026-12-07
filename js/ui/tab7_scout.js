@@ -258,14 +258,17 @@ function getCartMetrics() {
   inList.forEach(r => {
     cashOut += getEffectiveBuyCost(r);
     salDelta += Math.round(r[12] * 0.95);
-    if (hc && r[4] && r[4] !== hc) fDelta += 1;
+    const scFn = window.LFEngine && window.LFEngine.utils && window.LFEngine.utils.sameCountry;
+    if (hc && r[4] && (scFn ? !scFn(r[4], hc) : r[4] !== hc)) fDelta += 1;
   });
   const bInList = Object.values(cartBIn || {});
   bInList.forEach(p => {
     salDelta += (p.salary || 0);
-    if (hc && p.nationality && p.nationality !== hc) fDelta += 1;
+    const scFn = window.LFEngine && window.LFEngine.utils && window.LFEngine.utils.sameCountry;
+    if (hc && p.nationality && (scFn ? !scFn(p.nationality, hc) : p.nationality !== hc)) fDelta += 1;
   });
-  const curForeign = D.roster.filter(p => hc && p.nationality && p.nationality !== hc).length;
+  const scFnC = window.LFEngine && window.LFEngine.utils && window.LFEngine.utils.sameCountry;
+  const curForeign = D.roster.filter(p => hc && p.nationality && (scFnC ? !scFnC(p.nationality, hc) : p.nationality !== hc)).length;
   const projForeign = curForeign + fDelta;
   const projBudget = D.meta.budget + cashIn - cashOut;
   const buyingPower = D.meta.budget + cashIn;
@@ -300,7 +303,8 @@ function findBestReplacement(r, cm) {
   const tCat = EXACT_CAT[tPos] ?? 3;
   const tEff = r[5] * (1 + (r[10] || 0) / 100);
   const hc = D.meta.country;
-  const tIsForeign = Boolean(hc && tNat && tNat !== hc);
+  const scFnR = window.LFEngine && window.LFEngine.utils && window.LFEngine.utils.sameCountry;
+  const tIsForeign = Boolean(hc && tNat && (scFnR ? !scFnR(tNat, hc) : tNat !== hc));
   const foreignTight = cm.projForeign >= D.meta.foreignCap;
   const prefFoot = SLOT_FOOT_PREF[tPos];
 
@@ -316,7 +320,7 @@ function findBestReplacement(r, cm) {
   pool.forEach(p => {
     const pEff = (p.force || 0) * (1 + (p.stackPct || 0) / 100);
     const pWrongFoot = Boolean(prefFoot && p.foot && p.foot !== prefFoot && (p.foot === 'D' || p.foot === 'E'));
-    const pIsForeign = Boolean(hc && p.nationality && p.nationality !== hc);
+    const pIsForeign = Boolean(hc && p.nationality && (scFnR ? !scFnR(p.nationality, hc) : p.nationality !== hc));
     const effGain = tEff - (pWrongFoot ? pEff * 0.95 : pEff);
 
     let replaceScore = effGain * 3.0;
@@ -368,7 +372,8 @@ function enrichScoutRow(r, cm) {
   const roiPct = Math.round((estProfit / costBasis) * 100);
   const fillsHole = (D.holePositions || []).includes(r[1]);
   const hc = D.meta.country;
-  const isForeign = Boolean(hc && r[4] && r[4] !== hc);
+  const scFnE = window.LFEngine && window.LFEngine.utils && window.LFEngine.utils.sameCountry;
+  const isForeign = Boolean(hc && r[4] && (scFnE ? !scFnE(r[4], hc) : r[4] !== hc));
   const swap = findBestReplacement(r, cm);
 
   const remCash = cm.projBudget;
@@ -841,7 +846,7 @@ function renderScoutBlueprint() {
       bargainOriginFilter === 'LOCAL' ? !x.isForeign : (bargainOriginFilter === 'FOREIGN' ? x.isForeign : true)
     );
     for (const x of ranked.slice(0, 8)) {
-      const tag = x.flags.includes('FREE') ? 'FREE AGENT (0€)' : (x.isBosman ? 'BOSMAN 0€ ≤180D' : 'UNHAPPY (-15%)');
+      const tag = x.flags.includes('FREE') ? 'FREE AGENT (0€)' : (x.isBosman ? (x.r[15] <= 180 ? 'BOSMAN 0€ ≤180H' : 'BOSMAN 0€ (HABIS MUSIM)') : 'UNHAPPY (-15%)');
       picks.push({ it: x, lbl: tag, cls: 'b-info' });
     }
   }
@@ -1310,9 +1315,14 @@ function applyScoutPreset(preset) {
   showToast('Preset Scout: ' + preset);
 }
 
+function foldSearchText(s) {
+  const str = String(s || '');
+  return (typeof str.normalize === 'function' ? str.normalize('NFD').replace(/[\u0300-\u036f]/g, '') : str).toLowerCase();
+}
+
 function getFilteredScout() {
   const cm = getCartMetrics();
-  const q = ((document.getElementById('s-q') || {}).value || '').toLowerCase();
+  const q = foldSearchText(((document.getElementById('s-q') || {}).value || '').trim());
   const pos = (document.getElementById('s-pos') || {}).value || '';
   const foot = (document.getElementById('s-foot') || {}).value || '';
   const maxAge = parseInt((document.getElementById('s-max-age') || {}).value, 10);
@@ -1332,7 +1342,7 @@ function getFilteredScout() {
   const filtered = [];
   for (const r of D.scoutPool) {
     const flags = r[18] || '';
-    if (q && !(r[0].toLowerCase().includes(q) || r[16].toLowerCase().includes(q))) continue;
+    if (q && !(foldSearchText(r[0]).includes(q) || foldSearchText(r[16]).includes(q))) continue;
     if (onlyReach && isBlockedTransfer(r) && scoutPreset !== 'SHORTLIST') continue;
     if (scoutPosSet.size > 0 && !scoutPosSet.has(r[1])) continue;
     else if (scoutPosSet.size === 0 && pos && r[1] !== pos) continue;

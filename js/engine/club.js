@@ -1379,7 +1379,7 @@
     // #21951/#21952 shop & #22076 ctUpgradeCost memakai PAYROLL_REF dasar (repLvl = 0), bukan PAYROLL_REF_BIG
     const shopBasePayrollRef = U.payrollRef(userCountry, userDiv, 0);
     const payrollRef = U.payrollRef(userCountry, userDiv, repLevel);
-    const foreignCountSquad = userRoster.filter(p => userCountry && p.nationality && p.nationality !== userCountry).length;
+    const foreignCountSquad = userRoster.filter(p => userCountry && p.nationality && !U.sameCountry(p.nationality, userCountry)).length;
 
     const { moods: moodsMap, unhappyCount: unhappyCnt, lockerHit, teamGames } = T.computeSquadMoodsV9(userRoster, false);
     for (const p of userRoster) {
@@ -1423,7 +1423,7 @@
       p.squadRank = rIdx + 1;
       p.rawIdx = rawIdx;
       p.isRawReserve = rawIdx >= 11;
-      p.isForeign = Boolean(userCountry && p.nationality && p.nationality !== userCountry);
+      p.isForeign = Boolean(userCountry && p.nationality && !U.sameCountry(p.nationality, userCountry));
       p.isTop5Arab = top5Ids.has(p.id) && p.age >= 26;
       const starterFloor = U.salaryCutFloorMul(false, p.age, p.salaryCuts, p.renewRefusals);
       const reserveFloor = U.salaryCutFloorMul(true, p.age, p.salaryCuts, p.renewRefusals);
@@ -2344,7 +2344,7 @@
         ? U.roundTo(rawBRoster.reduce((s, p) => s + (p.age || 0), 0) / rawBRoster.length, 1)
         : 0;
       bRosterExport = rawBRoster.map(p => {
-        const isF = Boolean(userCountry && p.nationality && p.nationality !== userCountry);
+        const isF = Boolean(userCountry && p.nationality && !U.sameCountry(p.nationality, userCountry));
         if (isF) bTeamForeignCount++;
         const gap = Math.max(0, (p.potCap || p.force) - (p.force || 0));
         const fillsHole = holePosSet.has(p.pos);
@@ -2739,62 +2739,109 @@
     let windowSkippedClubs = 0;
     for (const [tid, tObj] of Object.entries(compactTeams)) {
       if (!tObj || typeof tObj !== 'object' || tid === userId || (ownBId && tid === ownBId) || String(tid).endsWith('_B')) continue;
-      const stC = U.getStaticClub(clubsMeta, tid);
-      const cCountry = String(tObj.country || stC.country || 'BR').toUpperCase();
+      const rawCm = clubsMeta ? clubsMeta[tid] : null;
+      const isArrCm = Array.isArray(rawCm);
+      const stCountry = isArrCm ? (rawCm[2] || '') : (rawCm ? (rawCm.country || '') : '');
+      const stLeague = (!isArrCm && rawCm) ? (rawCm.league || '') : '';
+      const stRep = isArrCm ? U.safeInt(rawCm[4], 50) : U.safeNum(rawCm && rawCm.rep, 50);
+      const cCountry = String(tObj.country || stCountry || 'BR').toUpperCase();
       if (filterBuyersByWindow && typeof U.isWindowOpenOn === 'function' && !U.isWindowOpenOn(cCountry, currentDate)) {
         windowSkippedClubs++;
         continue;
       }
-      const dynMap = new Map();
+      let dynMap = null;
       const rawDyn = tObj.playerDynamic;
       if (Array.isArray(rawDyn)) {
-        for (let di = 0; di < rawDyn.length; di++) {
-          const [pid, d] = U.parseDynamicRow(rawDyn[di]);
-          if (pid && d) dynMap.set(pid, d);
+        if (rawDyn.length) {
+          dynMap = new Map();
+          for (let di = 0; di < rawDyn.length; di++) {
+            const row = rawDyn[di];
+            if (Array.isArray(row)) {
+              if (row.length >= 6 && row[0]) dynMap.set(row[0], row);
+            } else if (row && typeof row === 'object') {
+              const pid = row.id || row.playerId;
+              if (pid) dynMap.set(pid, row);
+            }
+          }
         }
       } else if (rawDyn && typeof rawDyn === 'object') {
+        dynMap = new Map();
         for (const [pid, dObj] of Object.entries(rawDyn)) {
           if (dObj && typeof dObj === 'object') dynMap.set(pid, dObj);
         }
       }
-      const extraMap = new Map();
-      if (Array.isArray(tObj.extraRows)) {
+      let extraMap = null;
+      if (Array.isArray(tObj.extraRows) && tObj.extraRows.length) {
+        extraMap = new Map();
         for (let ei = 0; ei < tObj.extraRows.length; ei++) {
-          const [pid, d] = U.parseExtraRow(tObj.extraRows[ei]);
-          if (pid && d) extraMap.set(pid, d);
+          const row = tObj.extraRows[ei];
+          if (Array.isArray(row)) {
+            if (row.length >= 14 && row[0]) extraMap.set(row[0], row);
+          } else if (row && typeof row === 'object') {
+            const pid = row.id || row.playerId;
+            if (pid) extraMap.set(pid, row);
+          }
         }
       }
       const rawPids = Array.isArray(tObj.playerIds) ? tObj.playerIds : [];
+      if (rawPids.length < 5) continue;
       const forces = [];
       let minSeniorForce = Infinity;
       for (let pi = 0; pi < rawPids.length; pi++) {
-        const pid = String(rawPids[pi] || '').trim();
+        const rawPid = rawPids[pi];
+        if (!rawPid) continue;
+        const pid = typeof rawPid === 'string' ? rawPid.trim() : String(rawPid).trim();
         if (!pid) continue;
         const sp = staticPlayers[pid];
-        const ex = extraMap.get(pid);
-        const dy = dynMap.get(pid);
-        // static_db compact array: ["Name","Pos","S1","S2","Nat","Foot",age,force,star,hash] -> sp[6]=age, sp[7]=force
-        const pf = U.safeInt(
-          dy && dy.force,
-          U.safeInt(ex && ex.force, Array.isArray(sp) ? U.safeInt(sp[7], 20) : U.safeInt(sp && sp.force, 20))
-        );
-        const pAge = U.safeInt(
-          dy && dy.age,
-          U.safeInt(ex && ex.age, Array.isArray(sp) ? U.safeInt(sp[6], 24) : U.safeInt(sp && sp.age, 24))
-        );
-        const pYouth = Boolean((dy && dy.isYouth) || (ex && ex.isYouth));
-        const pLoaned = Boolean((dy && dy.loanedFrom) || (ex && ex.loanedFrom));
+        const ex = extraMap ? extraMap.get(pid) : null;
+        const dy = dynMap ? dynMap.get(pid) : null;
+        let dyF, dyAge, dyYouth = false, dyLoaned = false;
+        if (Array.isArray(dy)) {
+          dyAge = dy[1];
+          dyF = dy[2];
+          const d6 = dy.length > 6 ? dy[6] : null;
+          if (d6 && typeof d6 === 'object') {
+            dyYouth = Boolean(d6.isYouth);
+            dyLoaned = Boolean(d6.loanedFrom);
+          }
+        } else if (dy) {
+          dyF = dy.force;
+          dyAge = dy.age;
+          dyYouth = Boolean(dy.isYouth);
+          dyLoaned = Boolean(dy.loanedFrom);
+        }
+        let exF, exAge, exYouth = false, exLoaned = false;
+        if (Array.isArray(ex)) {
+          exAge = ex[3];
+          exF = ex[6];
+          const e15 = ex.length > 15 ? ex[15] : null;
+          if (e15 && typeof e15 === 'object') {
+            exYouth = Boolean(e15.isYouth);
+            exLoaned = Boolean(e15.loanedFrom);
+          }
+        } else if (ex) {
+          exF = ex.force;
+          exAge = ex.age;
+          exYouth = Boolean(ex.isYouth);
+          exLoaned = Boolean(ex.loanedFrom);
+        }
+        const fRaw = (dyF !== undefined && dyF !== null) ? dyF : ((exF !== undefined && exF !== null) ? exF : (Array.isArray(sp) ? sp[7] : (sp && sp.force)));
+        const pf = (typeof fRaw === 'number' && Number.isFinite(fRaw)) ? Math.trunc(fRaw) : U.safeInt(fRaw, 20);
+        const aRaw = (dyAge !== undefined && dyAge !== null) ? dyAge : ((exAge !== undefined && exAge !== null) ? exAge : (Array.isArray(sp) ? sp[6] : (sp && sp.age)));
+        const pAge = (typeof aRaw === 'number' && Number.isFinite(aRaw)) ? Math.trunc(aRaw) : U.safeInt(aRaw, 24);
+        const pYouth = dyYouth || exYouth;
+        const pLoaned = dyLoaned || exLoaned;
         forces.push(pf);
         if (!pYouth && !pLoaned && pAge >= 21 && pf < minSeniorForce) {
           minSeniorForce = pf;
         }
       }
       if (forces.length < 5) continue;
-      const lgStr = tObj.league || stC.league || '';
+      const lgStr = tObj.league || stLeague || '';
       let cDiv = Math.min(5, U.estimateDivisionFromLeague(lgStr, worldComps) || 1);
       if (tObj.econDiv) cDiv = Math.min(5, Math.round(U.safeNum(tObj.econDiv, cDiv)));
       if (cDiv <= 0) continue;
-      const cRep = U.safeNum(tObj.reputation, U.safeNum(stC.rep, 50));
+      const cRep = U.safeNum(tObj.reputation, stRep);
       const cRepLv = T.repToLevel(cRep);
       const repCeil = repCeilTbl[cRepLv] !== undefined ? repCeilTbl[cRepLv] : 100;
       const minF = cDiv > 0 ? (minByDiv[cDiv] !== undefined ? minByDiv[cDiv] : 5) : (minByRep[cRepLv] !== undefined ? minByRep[cRepLv] : 1);
@@ -2909,7 +2956,7 @@
     const data = {
       cfg: C.getClientConfig(),
       meta: {
-        version: 'v8.18.4 Web PWA (Engine v1.2.0 • OTA 3.0.2 Verified)',
+        version: 'v8.19.0 Web PWA (Engine v1.2.0 • OTA 3.0.2 Verified)',
         realScale: isRealScale,
         avgTop11Force: U.roundTo(avg11Senior, 2),
         generatedAt,
@@ -2963,7 +3010,7 @@
         maxAiBudgetOpen,
         windowSkippedClubs,
         scoutPoolCount: scoutPool.length,
-        hasStaticDb: Object.keys(staticPlayers).length > 0,
+        hasStaticDb: (() => { for (const _k in staticPlayers) return true; return false; })(),
       },
       autoGuard,
       fineSlumpPlayers,

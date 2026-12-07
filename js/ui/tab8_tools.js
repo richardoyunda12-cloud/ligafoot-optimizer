@@ -263,7 +263,7 @@ async function renderPwaManager() {
   } catch (_) {}
 
   const shortCnt = (typeof shortlistMap === 'object' && shortlistMap) ? Object.keys(shortlistMap).length : 0;
-  const verTxt = (D.meta && D.meta.version) || 'v8.18.4 PWA';
+  const verTxt = (D.meta && D.meta.version) || 'v8.19.0 PWA';
   const gd = window.LFGDrive;
   const gdCfg = gd ? gd.loadConfig() : null;
   const gdReady = Boolean(gd && gd.isConfigured(gdCfg));
@@ -1093,9 +1093,14 @@ function setQuickSearchQuery(qStr) {
   runQuickSearch();
 }
 
+function foldSearchText(s) {
+  const str = String(s || '');
+  return (typeof str.normalize === 'function' ? str.normalize('NFD').replace(/[\u0300-\u036f]/g, '') : str).toLowerCase();
+}
+
 function runQuickSearch() {
   const raw = ((document.getElementById('qs-input') || {}).value || '').trim();
-  const q = raw.toLowerCase();
+  const q = foldSearchText(raw);
   const qUp = raw.toUpperCase();
   const out = document.getElementById('qs-results');
   if (!q) {
@@ -1111,7 +1116,7 @@ function runQuickSearch() {
   const hits = [];
   (D.roster || []).forEach(p => {
     const posStr = fmtPos(p.pos).toUpperCase();
-    const hit = p.name.toLowerCase().includes(q)
+    const hit = foldSearchText(p.name).includes(q)
       || (isPosQuery && (posStr === qUp || p.pos === qUp))
       || (qUp === 'GEM' && p.isGem)
       || (qUp === 'TRAP' && p.isTrap)
@@ -1122,7 +1127,7 @@ function runQuickSearch() {
   });
   (D.youth || []).forEach(y => {
     const posStr = fmtPos(y.pos).toUpperCase();
-    if (y.name.toLowerCase().includes(q) || (isPosQuery && (posStr === qUp || y.pos === qUp))) {
+    if (foldSearchText(y.name).includes(q) || (isPosQuery && (posStr === qUp || y.pos === qUp))) {
       hits.push({ tab: 't3', sub: 't3-acad', kind: 'youth', id: y.id, tag: 'AKADEMI', title: `${y.name} (${fmtPos(y.pos)} ${y.age}th • ★${y.hash})`, subTxt: `${y.action} • Dev ${y.development}` });
     }
   });
@@ -1130,12 +1135,14 @@ function runQuickSearch() {
     if (hits.length >= 28) return;
     const posStr = fmtPos(r[1]).toUpperCase();
     const flStr = String(r[18] || '').toUpperCase();
-    const hit = r[0].toLowerCase().includes(q)
-      || String(r[16] || '').toLowerCase().includes(q)
+    const flArr = flStr ? flStr.split(',') : [];
+    const hasBosman = flArr.includes('BOSMAN');
+    const hit = foldSearchText(r[0]).includes(q)
+      || foldSearchText(r[16]).includes(q)
       || (isPosQuery && (posStr === qUp || r[1] === qUp))
-      || (isFlagQuery && (flStr.includes(qUp) || (qUp === 'BOSMAN' && Number(r[15]) <= 180)));
+      || (isFlagQuery && flArr.includes(qUp));
     if (hit) {
-      hits.push({ tab: 't4', sub: 't4-exp', kind: 'scout', id: r[19], tag: 'SCOUT', title: `${r[0]} (${fmtPos(r[1])} ${r[2]}th • F${r[5]}/${r[7]})`, subTxt: `${r[16]} • Beli ${r[15] <= 180 ? '0€ Bosman' : fmtM(r[14])} • Flip ${r[17]}` });
+      hits.push({ tab: 't4', sub: 't4-exp', kind: 'scout', id: r[19], tag: 'SCOUT', title: `${r[0]} (${fmtPos(r[1])} ${r[2]}th • F${r[5]}/${r[7]})`, subTxt: `${r[16]} • Beli ${hasBosman ? '0€ Bosman' : fmtM(r[14])} • Flip ${r[17]}` });
     }
   });
 
@@ -1172,13 +1179,13 @@ window.LFInitDashboard = function () {
   calcSelectedRenewPlayer = null;
   calcSelectedOfferPlayer = null;
 
-  document.title = `${D.meta.teamName} — LigaFoot Optimizer v8.18.4`;
-  document.getElementById('hdr-title').innerHTML = `${esc(D.meta.teamName)} <span class="hdr-app-suffix">— LigaFoot Optimizer v8.18.4</span>`;
+  document.title = `${D.meta.teamName} — LigaFoot Optimizer v8.19.0`;
+  document.getElementById('hdr-title').innerHTML = `${esc(D.meta.teamName)} <span class="hdr-app-suffix">— LigaFoot Optimizer v8.19.0</span>`;
   const rsTag = D.meta.realScale ? ' • 📏 Real 0–100' : '';
   document.getElementById('hdr-sub').innerHTML =
     `<span class="hdr-sub-mob">${esc(D.meta.currentDate)} • M${D.meta.season} P${D.meta.week}${rsTag}</span>` +
     `<span class="hdr-sub-desk">${esc(D.meta.currentDate)} • Musim ${D.meta.season} Pekan ${D.meta.week} • Div ${D.meta.division} (${esc(D.meta.country)})${rsTag} • ${esc(D.meta.version)}</span>`;
-  document.getElementById('hdr-badge').textContent = `v8.18.4 • ${D.meta.parseSec}s • ${D.meta.scoutPoolCount} Scout`;
+  document.getElementById('hdr-badge').textContent = `v8.19.0 • ${D.meta.parseSec}s • ${D.meta.scoutPoolCount} Scout`;
 
   const _steps = [
     ['Tab1', renderTab1],

@@ -64,13 +64,19 @@
    * Bytecode #35011, #21893, #36792: Evaluasi badge skill di Roster / UI.
    * - GK: REF/COL (+4% s1, +2% s2 Save), SAI (+2% s1, +1% s2 Save). Tidak menambah sector power.
    */
+  const _stackInfoCache = new Map();
+
   function evalSkillStacking(posCode, s1Raw, s2Raw) {
-    const pos = String(posCode || 'MC').toUpperCase();
+    const pos = typeof posCode === 'string' ? posCode.toUpperCase() : String(posCode || 'MC').toUpperCase();
     const cat = (C.EXACT_CAT && (pos in C.EXACT_CAT)) ? C.EXACT_CAT[pos] : U.posCategory(pos);
-    const s1 = String(s1Raw || '').trim().toUpperCase();
-    const s2 = String(s2Raw || '').trim().toUpperCase();
+    const s1 = s1Raw ? (typeof s1Raw === 'string' ? s1Raw.trim().toUpperCase() : String(s1Raw).trim().toUpperCase()) : '';
+    const s2 = s2Raw ? (typeof s2Raw === 'string' ? s2Raw.trim().toUpperCase() : String(s2Raw).trim().toUpperCase()) : '';
+    const cacheKey = `${cat}|${s1}|${s2}`;
+    const cached = _stackInfoCache.get(cacheKey);
+    if (cached) return cached;
     const skills = new Set([s1, s2].filter(Boolean));
 
+    let res;
     if (cat === 0) {
       let saveBonus = 1.0;
       const notes = [];
@@ -91,10 +97,8 @@
       if (skills.has('DPE') || skills.has('PEN')) notes.push('PEN(+8% penalti)');
       const pct = U.roundTo((saveBonus - 1.0) * 100, 2);
       const grade = pct >= 5.0 ? 'GOD' : (pct >= 3.0 ? 'GOOD' : 'STD');
-      return { stackPct: pct, pct, grade, nonStack: false, note: notes.join(' ') || 'Standar' };
-    }
-
-    if (cat === 1 || cat === 2) {
+      res = { stackPct: pct, pct, grade, nonStack: false, note: notes.join(' ') || 'Standar' };
+    } else if (cat === 1 || cat === 2) {
       const nonStack = (skills.has('DES') && skills.has('MAR')) || (s1 && s2 && s1 === s2);
       let bonus = 1.0;
       const notes = [];
@@ -114,13 +118,12 @@
       if (skills.has('CRU') && cat === 1) notes.push('CRS(Corner)');
       const pct = U.roundTo((bonus - 1.0) * 100, 2);
       if (nonStack) {
-        return { stackPct: pct, pct, grade: 'NON-STACK', nonStack: true, note: 'TCK+MRK tidak stack (cuma +5%)' };
+        res = { stackPct: pct, pct, grade: 'NON-STACK', nonStack: true, note: 'TCK+MRK tidak stack (cuma +5%)' };
+      } else {
+        const grade = (pct >= 7.0 || (pct >= 5.0 && skills.has('RES'))) ? 'GOD' : (pct >= 4.0 ? 'GOOD' : 'STD');
+        res = { stackPct: pct, pct, grade, nonStack: false, note: notes.join(' ') || 'Standar' };
       }
-      const grade = (pct >= 7.0 || (pct >= 5.0 && skills.has('RES'))) ? 'GOD' : (pct >= 4.0 ? 'GOOD' : 'STD');
-      return { stackPct: pct, pct, grade, nonStack: false, note: notes.join(' ') || 'Standar' };
-    }
-
-    if (cat === 3) {
+    } else if (cat === 3) {
       const nonStack = (skills.has('PAS') && skills.has('ARM')) || (s1 && s2 && s1 === s2);
       let bonus = 1.0;
       const notes = [];
@@ -137,26 +140,29 @@
       if (skills.has('FIN')) notes.push('FIN(+5% konv)');
       const pct = U.roundTo((bonus - 1.0) * 100, 2);
       if (nonStack) {
-        return { stackPct: pct, pct, grade: 'NON-STACK', nonStack: true, note: 'PAS+PLY tidak stack (cuma +3%)' };
+        res = { stackPct: pct, pct, grade: 'NON-STACK', nonStack: true, note: 'PAS+PLY tidak stack (cuma +3%)' };
+      } else {
+        const grade = (pct >= 5.0 || (pct >= 3.0 && skills.has('RES'))) ? 'GOD' : (pct >= 3.0 ? 'GOOD' : 'STD');
+        res = { stackPct: pct, pct, grade, nonStack: false, note: notes.join(' ') || 'Standar' };
       }
-      const grade = (pct >= 5.0 || (pct >= 3.0 && skills.has('RES'))) ? 'GOD' : (pct >= 3.0 ? 'GOOD' : 'STD');
-      return { stackPct: pct, pct, grade, nonStack: false, note: notes.join(' ') || 'Standar' };
+    } else {
+      // cat === 4: Penyerang / Sayap (PD, PE, SA, ATA, A)
+      // #35201: DRI+3%, CAB+3%, VEL+2% pada ATK; FIN memberi 0% sector bonus (+5% konversi di #21833 & +4 bobot shooter di #21835)
+      const nonStack = Boolean(s1 && s2 && s1 === s2);
+      let bonus = 1.0;
+      const notes = [];
+      if (skills.has('DRI')) { bonus *= 1.03; notes.push('DRI+3%'); }
+      if (skills.has('CAB')) { bonus *= 1.03; notes.push('HDG+3%'); }
+      if (skills.has('VEL')) { bonus *= 1.02; notes.push('PAC+2%'); }
+      if (skills.has('FIN')) { notes.push('FIN(+5% konv & +4 tembak)'); }
+      if (skills.has('RES')) notes.push('STA(-40% lelah)');
+      if (skills.has('CRU')) notes.push('CRS(Corner)');
+      const pct = U.roundTo((bonus - 1.0) * 100, 2);
+      const grade = nonStack ? 'NON-STACK' : ((pct >= 5.0 || (pct >= 3.0 && skills.has('FIN'))) ? 'GOD' : (pct >= 3.0 ? 'GOOD' : 'STD'));
+      res = { stackPct: pct, pct, grade, nonStack, note: notes.join(' ') || 'Standar' };
     }
-
-    // cat === 4: Penyerang / Sayap (PD, PE, SA, ATA, A)
-    // #35201: DRI+3%, CAB+3%, VEL+2% pada ATK; FIN memberi 0% sector bonus (+5% konversi di #21833 & +4 bobot shooter di #21835)
-    const nonStack = Boolean(s1 && s2 && s1 === s2);
-    let bonus = 1.0;
-    const notes = [];
-    if (skills.has('DRI')) { bonus *= 1.03; notes.push('DRI+3%'); }
-    if (skills.has('CAB')) { bonus *= 1.03; notes.push('HDG+3%'); }
-    if (skills.has('VEL')) { bonus *= 1.02; notes.push('PAC+2%'); }
-    if (skills.has('FIN')) { notes.push('FIN(+5% konv & +4 tembak)'); }
-    if (skills.has('RES')) notes.push('STA(-40% lelah)');
-    if (skills.has('CRU')) notes.push('CRS(Corner)');
-    const pct = U.roundTo((bonus - 1.0) * 100, 2);
-    const grade = nonStack ? 'NON-STACK' : ((pct >= 5.0 || (pct >= 3.0 && skills.has('FIN'))) ? 'GOD' : (pct >= 3.0 ? 'GOOD' : 'STD'));
-    return { stackPct: pct, pct, grade, nonStack, note: notes.join(' ') || 'Standar' };
+    _stackInfoCache.set(cacheKey, res);
+    return res;
   }
 
   // Bytecode #21995–#22002: Team Chemistry (integration ent[0] & rhythm bitmask rx)
@@ -211,34 +217,58 @@
    * - moodFrom: [baseTeamGames, baseSeasonMinutes, baseGamesPlayed] dikurangkan dari teamGames & seasonMinutes
    * - lockerRoomHit (#21831): min(0.04, max(0, unhappyCount - 3) * 0.01) -> baru aktif di >= 4 unhappy!
    */
+  const AI_UNHAPPY_ENTRY = Object.freeze({ mood: 'unhappy' });
+
   function computeSquadMoodsV9(roster, isAiTeam = false, explicitTeamGames = null) {
     if (!roster || !roster.length) {
       return { moods: {}, unhappyCount: 0, lockerHit: 0.0, teamGames: 0 };
     }
 
-    const availGks = roster
-      .filter(p => !p.injured && !p.suspended && p.pos === 'G')
-      .sort((a, b) => (b.force - a.force) || String(a.id).localeCompare(String(b.id)));
-    const availOutfield = roster
-      .filter(p => !p.injured && !p.suspended && p.pos !== 'G')
-      .sort((a, b) => (b.force - a.force) || String(a.id).localeCompare(String(b.id)));
-
-    const tier2Ids = new Set();
-    if (availGks.length > 0) tier2Ids.add(availGks[0].id);
-    availOutfield.slice(0, 10).forEach(p => tier2Ids.add(p.id));
-
-    const tier1Ids = new Set();
-    availOutfield.slice(10, 17).forEach(p => {
-      if ((p.age || 20) > 19) tier1Ids.add(p.id);
-    });
-
-    const computedTeamGames = Math.max(
-      0,
-      ...roster.map(p => Math.max(U.safeInt(p.gamesPlayed, 0), Math.ceil(U.safeNum(p.seasonMinutes, 0) / 90.0)))
-    );
+    let computedTeamGames = 0;
+    for (let i = 0; i < roster.length; i++) {
+      const rp = roster[i];
+      const gp = rp.gamesPlayed ? Math.trunc(rp.gamesPlayed) : 0;
+      const sm = rp.seasonMinutes ? Math.ceil(rp.seasonMinutes / 90.0) : 0;
+      const g = gp > sm ? gp : sm;
+      if (g > computedTeamGames) computedTeamGames = g;
+    }
     const teamGames = explicitTeamGames !== null && explicitTeamGames !== undefined
       ? Math.max(0, U.safeInt(explicitTeamGames, 0))
       : computedTeamGames;
+
+    // Fast path untuk tim AI saat teamGames < 6: hanya raiseSore yang dapat membuat unhappy
+    if (isAiTeam && teamGames < 6) {
+      const moods = {};
+      let unhappyCount = 0;
+      for (let i = 0; i < roster.length; i++) {
+        const p = roster[i];
+        if (p && p.raiseSore) {
+          moods[p.id] = AI_UNHAPPY_ENTRY;
+          unhappyCount++;
+        }
+      }
+      const lockerHit = unhappyCount >= C.LOCKER_UNHAPPY_MIN
+        ? Math.min(C.LOCKER_HIT_CAP, (unhappyCount - (C.LOCKER_UNHAPPY_MIN - 1)) * C.LOCKER_HIT_PER_PLAYER)
+        : 0.0;
+      return { moods, unhappyCount, lockerHit, teamGames };
+    }
+
+    const idCmp = (a, b) => (a < b ? -1 : (a > b ? 1 : 0));
+    const availGks = roster
+      .filter(p => !p.injured && !p.suspended && p.pos === 'G')
+      .sort((a, b) => (b.force - a.force) || idCmp(String(a.id), String(b.id)));
+    const availOutfield = roster
+      .filter(p => !p.injured && !p.suspended && p.pos !== 'G')
+      .sort((a, b) => (b.force - a.force) || idCmp(String(a.id), String(b.id)));
+
+    const tier2Ids = new Set();
+    if (availGks.length > 0) tier2Ids.add(availGks[0].id);
+    for (let i = 0; i < availOutfield.length && i < 10; i++) tier2Ids.add(availOutfield[i].id);
+
+    const tier1Ids = new Set();
+    for (let i = 10; i < availOutfield.length && i < 17; i++) {
+      if ((availOutfield[i].age || 20) > 19) tier1Ids.add(availOutfield[i].id);
+    }
 
     const moods = {};
     let unhappyCount = 0;
@@ -277,16 +307,16 @@
 
       if (p.injured || p.suspended) {
         immune = true;
-        reason = p.injured ? 'Cedera (kebal sementara)' : 'Skorsing';
+        if (!isAiTeam) reason = p.injured ? 'Cedera (kebal sementara)' : 'Skorsing';
       } else if (roleSore) {
         reqRatio = expStarterQuota;
-        reason = 'Menolak turun role (roleSore, wajib 40% menit)';
+        if (!isAiTeam) reason = 'Menolak turun role (roleSore, wajib 40% menit)';
       } else if (role === 'starter') {
         reqRatio = expStarterQuota;
       } else if (role === 'reserve') {
         immune = true;
         reqRatio = 0.0;
-        reason = 'Role Reserve (Kebal Unhappy)';
+        if (!isAiTeam) reason = 'Role Reserve (Kebal Unhappy)';
       } else if (role === 'rotation') {
         const rotTier = Math.min(tier, 1);
         if (rotTier >= 1) {
@@ -294,7 +324,7 @@
         } else {
           immune = true;
           reqRatio = 0.0;
-          reason = 'Role Rotation (Kebal Unhappy)';
+          if (!isAiTeam) reason = 'Role Rotation (Kebal Unhappy)';
         }
       } else if (role === 'youth') {
         reqRatio = (p.age || 20) <= 19 ? 0.0 : (Math.min(tier, 1) >= 1 ? youngQuota : 0.0);
@@ -308,13 +338,23 @@
         }
       }
 
+      let mood = 'ok';
+      let nearQuota = false;
+      const isUnhappyCond = !immune && teamGames >= 6 && effGames >= 6 && reqRatio > 0 && minRatio < reqRatio;
+
+      if (isAiTeam) {
+        if (isUnhappyCond || raiseSore) {
+          moods[pid] = AI_UNHAPPY_ENTRY;
+          unhappyCount++;
+        }
+        continue;
+      }
+
       const minsReq = Math.ceil(reqRatio * effGames * 90);
       const minsDeficit = Math.max(0, minsReq - minsNow);
       const gamesDeficit = Math.ceil(minsDeficit / 90.0);
 
-      let mood = 'ok';
-      let nearQuota = false;
-      if (!immune && teamGames >= 6 && effGames >= 6 && reqRatio > 0 && minRatio < reqRatio) {
+      if (isUnhappyCond) {
         mood = 'unhappy';
         unhappyCount++;
         reason = `Menit kurang (${Math.round(minRatio * 100)}% < ${Math.round(reqRatio * 100)}%, kurang ${minsDeficit} mnt / ~${gamesDeficit} laga)`;
@@ -616,7 +656,16 @@
   }
 
   function isPlayerStar(p) {
-    return Boolean(p && (p.star || p.top || p.starAwarded));
+    return Boolean(p && (p.star || p.starAwarded));
+  }
+
+  function normalizeSlotCode(pos) {
+    const u = String(pos || '').toUpperCase();
+    if (u === 'A') return 'ATA';
+    if (u === 'Z') return 'ZD';
+    if (u === 'V') return 'VOL';
+    if (u === 'MO') return 'MA';
+    return u;
   }
 
   /**
@@ -687,8 +736,24 @@
     const baseF = U.safeNum(p.effForce !== undefined ? p.effForce : p.force, 10.0);
     const score = baseF * compat * humanBoostMul * footMul * (1.0 + stackBonus / 100.0) * starMul * moodMul * slumpMul * energyMul;
 
+    // #21697 playerScore & #21698 checkPositionFit + #1820 SLOT_COMPATIBILITY untuk picker Best XI
+    const normTarget = normalizeSlotCode(targetSlot);
+    const normPos = normalizeSlotCode(p.pos);
+    const apDoneRaw = adaptedPos(p);
+    const apDone = apDoneRaw ? normalizeSlotCode(apDoneRaw) : null;
+    const compatList = (C.SLOT_COMPATIBILITY && C.SLOT_COMPATIBILITY[normTarget])
+      ? C.SLOT_COMPATIBILITY[normTarget] : [normTarget];
+    const isExact = (normPos === normTarget) || (apDone === normTarget);
+    const isSlotCompat = compatList.includes(normPos) || (apDone ? compatList.includes(apDone) : false);
+    const isWildcard = Boolean(ri && ri.wildcard);
+    const fitStatus = isExact ? 'exact' : (isSlotCompat ? 'compat' : (isWildcard ? 'wildcard' : 'oop'));
+    const pickDelta = isExact ? 0.4 : (isSlotCompat ? 0.2 : (isWildcard ? 0.0 : -30.0));
+    const pickScore = score + pickDelta;
+
     return {
       score,
+      pickScore,
+      fitStatus,
       wrongFoot,
       compat,
     };
@@ -967,8 +1032,10 @@
 
     for (const [sIdx, sCode, ruleId] of slotOrder) {
       let bestP = null;
-      let bestPickScore = -1e9;
+      let bestSortScore = -1e9;
+      let bestPickOnly = -1e9;
       let bestRealScore = 0;
+      let bestFitStatus = 'exact';
       let bestWf = false;
       let bestCompat = 1.0;
 
@@ -981,7 +1048,8 @@
         if (isForeign && foreignUsed >= foreignCap) continue;
 
         const ev = evalPlayerForSlot(p, sCode, true, repLevel, ruleId, isHuman);
-        let sc = ev.score;
+        const evPick = ev.pickScore !== undefined ? ev.pickScore : ev.score;
+        let sc = evPick;
         if (rotationMode) {
           sc += (U.safeNum(p.energy, 100) - 80) * 0.35;
           if (p.moodTier === 1 && U.safeNum(p.minPct, 100) < 12.0) {
@@ -994,9 +1062,11 @@
           }
         }
 
-        if (sc > bestPickScore) {
-          bestPickScore = sc;
+        if (sc > bestSortScore) {
+          bestSortScore = sc;
+          bestPickOnly = evPick;
           bestRealScore = ev.score;
+          bestFitStatus = ev.fitStatus || 'exact';
           bestP = p;
           bestWf = ev.wrongFoot;
           bestCompat = ev.compat;
@@ -1008,8 +1078,11 @@
           if (!usedIds.has(p.id)) {
             bestP = p;
             const ev = evalPlayerForSlot(p, sCode, true, repLevel, ruleId, isHuman);
-            bestPickScore = ev.score;
+            const evPick = ev.pickScore !== undefined ? ev.pickScore : ev.score;
+            bestSortScore = evPick;
+            bestPickOnly = evPick;
             bestRealScore = ev.score;
+            bestFitStatus = ev.fitStatus || 'exact';
             bestWf = ev.wrongFoot;
             bestCompat = ev.compat;
             break;
@@ -1032,13 +1105,15 @@
           droppedByBug: Boolean(ri && ri.sec === 'X'),
           player: bestP,
           score: U.roundTo(bestRealScore, 2),
+          pickScore: bestPickOnly,
+          fitStatus: bestFitStatus,
           wrongFoot: bestWf,
           compat: bestCompat,
         };
       }
     }
 
-    // 2-opt internal swap untuk menghilangkan salah kaki (LD<->LE) & memaksimalkan total skor
+    // 2-opt internal swap untuk menghilangkan salah kaki (LD<->LE) & memaksimalkan pickScore (#21697)
     for (let pass = 0; pass < 3; pass++) {
       let improved = false;
       for (let i = 1; i < assigned.length; i++) {
@@ -1050,12 +1125,15 @@
           const sj = assigned[j].slot;
           const ri = assigned[i].ruleId;
           const rj = assigned[j].ruleId;
-          const curSum = assigned[i].score + assigned[j].score;
+          const curPickSum = (assigned[i].pickScore !== undefined ? assigned[i].pickScore : assigned[i].score)
+            + (assigned[j].pickScore !== undefined ? assigned[j].pickScore : assigned[j].score);
           const evI = evalPlayerForSlot(pj, si, true, repLevel, ri, isHuman);
           const evJ = evalPlayerForSlot(pi, sj, true, repLevel, rj, isHuman);
-          if (evI.score + evJ.score > curSum + 0.01) {
-            assigned[i] = { ...assigned[i], player: pj, score: U.roundTo(evI.score, 2), wrongFoot: evI.wrongFoot, compat: evI.compat };
-            assigned[j] = { ...assigned[j], player: pi, score: U.roundTo(evJ.score, 2), wrongFoot: evJ.wrongFoot, compat: evJ.compat };
+          const pI = evI.pickScore !== undefined ? evI.pickScore : evI.score;
+          const pJ = evJ.pickScore !== undefined ? evJ.pickScore : evJ.score;
+          if (pI + pJ > curPickSum + 0.01) {
+            assigned[i] = { ...assigned[i], player: pj, score: U.roundTo(evI.score, 2), pickScore: pI, fitStatus: evI.fitStatus, wrongFoot: evI.wrongFoot, compat: evI.compat };
+            assigned[j] = { ...assigned[j], player: pi, score: U.roundTo(evJ.score, 2), pickScore: pJ, fitStatus: evJ.fitStatus, wrongFoot: evJ.wrongFoot, compat: evJ.compat };
             improved = true;
           }
         }
@@ -1063,8 +1141,7 @@
       if (!improved) break;
     }
 
-    // Bench-swap pass (Best XI): jika 2-opt memindahkan pemain keluar posisi ke slot dengan skor lebih rendah
-    // dibanding pemain natural yang tersisa di bangku cadangan, tukar masuk pemain cadangan tersebut.
+    // Bench-swap pass (Best XI): tukar masuk pemain cadangan jika pickScore lebih tinggi
     for (let bPass = 0; bPass < (rotationMode ? 0 : 2); bPass++) {
       let bImproved = false;
       for (let i = 1; i < assigned.length; i++) {
@@ -1073,8 +1150,10 @@
         const sCode = curItem.slot;
         const ruleId = curItem.ruleId;
         const curIsF = Boolean(userCountry && curItem.player.nationality && curItem.player.nationality !== userCountry);
+        const curPick = curItem.pickScore !== undefined ? curItem.pickScore : curItem.score;
         let bestCand = null;
         let bestCandEv = null;
+        let bestCandPick = curPick + 0.01;
         for (const p of avail) {
           if (usedIds.has(p.id)) continue;
           if (sCode === 'G' && p.pos !== 'G') continue;
@@ -1082,9 +1161,11 @@
           const newIsF = Boolean(userCountry && p.nationality && p.nationality !== userCountry);
           if ((foreignUsed - (curIsF ? 1 : 0) + (newIsF ? 1 : 0)) > foreignCap) continue;
           const evB = evalPlayerForSlot(p, sCode, true, repLevel, ruleId, isHuman);
-          if (evB.score > (bestCandEv ? bestCandEv.score : curItem.score + 0.01)) {
+          const pB = evB.pickScore !== undefined ? evB.pickScore : evB.score;
+          if (pB > bestCandPick) {
             bestCand = p;
             bestCandEv = evB;
+            bestCandPick = pB;
           }
         }
         if (bestCand && bestCandEv) {
@@ -1096,6 +1177,8 @@
             ...curItem,
             player: bestCand,
             score: U.roundTo(bestCandEv.score, 2),
+            pickScore: bestCandPick,
+            fitStatus: bestCandEv.fitStatus,
             wrongFoot: bestCandEv.wrongFoot,
             compat: bestCandEv.compat,
           };
@@ -1106,13 +1189,16 @@
       for (let i = 1; i < assigned.length; i++) {
         for (let j = i + 1; j < assigned.length; j++) {
           if (!assigned[i] || !assigned[j]) continue;
-          const curSum = assigned[i].score + assigned[j].score;
+          const curPickSum = (assigned[i].pickScore !== undefined ? assigned[i].pickScore : assigned[i].score)
+            + (assigned[j].pickScore !== undefined ? assigned[j].pickScore : assigned[j].score);
           const evI = evalPlayerForSlot(assigned[j].player, assigned[i].slot, true, repLevel, assigned[i].ruleId, isHuman);
           const evJ = evalPlayerForSlot(assigned[i].player, assigned[j].slot, true, repLevel, assigned[j].ruleId, isHuman);
-          if (evI.score + evJ.score > curSum + 0.01) {
-            const pI = assigned[i].player, pJ = assigned[j].player;
-            assigned[i] = { ...assigned[i], player: pJ, score: U.roundTo(evI.score, 2), wrongFoot: evI.wrongFoot, compat: evI.compat };
-            assigned[j] = { ...assigned[j], player: pI, score: U.roundTo(evJ.score, 2), wrongFoot: evJ.wrongFoot, compat: evJ.compat };
+          const pI = evI.pickScore !== undefined ? evI.pickScore : evI.score;
+          const pJ = evJ.pickScore !== undefined ? evJ.pickScore : evJ.score;
+          if (pI + pJ > curPickSum + 0.01) {
+            const pOrigI = assigned[i].player, pOrigJ = assigned[j].player;
+            assigned[i] = { ...assigned[i], player: pOrigJ, score: U.roundTo(evI.score, 2), pickScore: pI, fitStatus: evI.fitStatus, wrongFoot: evI.wrongFoot, compat: evI.compat };
+            assigned[j] = { ...assigned[j], player: pOrigI, score: U.roundTo(evJ.score, 2), pickScore: pJ, fitStatus: evJ.fitStatus, wrongFoot: evJ.wrongFoot, compat: evJ.compat };
           }
         }
       }
@@ -2870,25 +2956,45 @@
         .filter(p => p.pos === posCode || adaptedPos(p) === posCode)
         .sort((a, b) => b.force - a.force);
 
-      let footValid = naturalPlayers;
+      const compatSet = new Set((C.SLOT_COMPATIBILITY && C.SLOT_COMPATIBILITY[normalizeSlotCode(posCode)]) || [posCode]);
+      const compatPlayers = (roster || [])
+        .filter(p => {
+          const ap = adaptedPos(p);
+          return compatSet.has(normalizeSlotCode(p.pos)) || (ap && compatSet.has(normalizeSlotCode(ap)));
+        })
+        .sort((a, b) => b.force - a.force);
+
+      let footValid = compatPlayers;
       if (posCode === 'LD') {
-        footValid = naturalPlayers.filter(p => p.foot === 'D' || p.foot === 'A');
+        footValid = compatPlayers.filter(p => p.foot === 'D' || p.foot === 'A');
       } else if (posCode === 'LE') {
-        footValid = naturalPlayers.filter(p => p.foot === 'E' || p.foot === 'A');
+        footValid = compatPlayers.filter(p => p.foot === 'E' || p.foot === 'A');
       }
 
-      const bestForce = naturalPlayers.length ? naturalPlayers[0].force : 0;
+      const bestForce = naturalPlayers.length ? naturalPlayers[0].force : (compatPlayers.length ? compatPlayers[0].force : 0);
 
-      if (naturalPlayers.length < minStarter) {
+      if (compatPlayers.length < minStarter) {
         holes.push({
           pos: posCode,
           posEn: U.posEn(posCode),
           severity: 'CRITICAL',
           kind: 'NO_STARTER',
-          count: naturalPlayers.length,
+          count: compatPlayers.length,
           needed: idealDepth,
           bestForce,
-          desc: `Kurang starter natural di ${U.posEn(posCode)} (cuma ${naturalPlayers.length}/${minStarter} untuk ${spec.key})`,
+          desc: `Kurang starter natural/kompatibel di ${U.posEn(posCode)} (cuma ${compatPlayers.length}/${minStarter} untuk ${spec.key})`,
+        });
+        holePositions.add(posCode);
+      } else if (naturalPlayers.length < minStarter) {
+        holes.push({
+          pos: posCode,
+          posEn: U.posEn(posCode),
+          severity: 'MEDIUM',
+          kind: 'COMPAT_COVER',
+          count: naturalPlayers.length,
+          needed: minStarter,
+          bestForce,
+          desc: `Natural ${U.posEn(posCode)} ${naturalPlayers.length}/${minStarter}, tertutup ${compatPlayers.length} pemain kompatibel (${Array.from(compatSet).join('/')})`,
         });
         holePositions.add(posCode);
       } else if ((posCode === 'LD' || posCode === 'LE') && footValid.length < minStarter) {
@@ -2974,7 +3080,7 @@
   function precomputeSellerMeta(sPlayers = [], bPlayers = []) {
     const sp = Array.isArray(sPlayers) ? sPlayers : [];
     const bp = Array.isArray(bPlayers) ? bPlayers : [];
-    const sorted = [...sp].sort((a, b) => (U.safeNum(b.force, 0) - U.safeNum(a.force, 0)) || String(a.id).localeCompare(String(b.id)));
+    const sorted = [...sp].sort((a, b) => (U.safeNum(b.force, 0) - U.safeNum(a.force, 0)) || (String(a.id) < String(b.id) ? -1 : (String(a.id) > String(b.id) ? 1 : 0)));
     const rankMap = new Map();
     for (let i = 0; i < sorted.length; i++) rankMap.set(sorted[i].id, i + 1);
     let topScorerId = null;
@@ -2986,7 +3092,7 @@
       const x = sp[i];
       if (!x) continue;
       const g = U.safeNum(x.goals, 0);
-      if (topScorerId === null || g > maxGoals || (g === maxGoals && String(x.id).localeCompare(String(topScorerId)) < 0)) {
+      if (topScorerId === null || g > maxGoals || (g === maxGoals && String(x.id) < String(topScorerId))) {
         topScorerId = x.id;
         maxGoals = g;
       }
@@ -2999,16 +3105,19 @@
       if (!arr) { arr = []; secPlayersMap.set(xs, arr); }
       arr.push(x);
     }
-    const allSecPlayersMap = new Map();
-    for (const [k, arr] of secPlayersMap.entries()) allSecPlayersMap.set(k, arr.slice());
-    for (let i = 0; i < bp.length; i++) {
-      const x = bp[i];
-      if (!x) continue;
-      const xp = x.pos || x.position;
-      const xs = (C.EXACT_CAT && (xp in C.EXACT_CAT)) ? C.EXACT_CAT[xp] : xp;
-      let arr = allSecPlayersMap.get(xs);
-      if (!arr) { arr = []; allSecPlayersMap.set(xs, arr); }
-      arr.push(x);
+    let allSecPlayersMap = secPlayersMap;
+    if (bp.length > 0) {
+      allSecPlayersMap = new Map();
+      for (const [k, arr] of secPlayersMap.entries()) allSecPlayersMap.set(k, arr.slice());
+      for (let i = 0; i < bp.length; i++) {
+        const x = bp[i];
+        if (!x) continue;
+        const xp = x.pos || x.position;
+        const xs = (C.EXACT_CAT && (xp in C.EXACT_CAT)) ? C.EXACT_CAT[xp] : xp;
+        let arr = allSecPlayersMap.get(xs);
+        if (!arr) { arr = []; allSecPlayersMap.set(xs, arr); }
+        arr.push(x);
+      }
     }
     return {
       rankMap,

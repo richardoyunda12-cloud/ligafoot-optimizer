@@ -14,6 +14,9 @@
   const U = LF.utils;
   const T = LF.tactics;
 
+  const EMPTY_OBJ = Object.freeze({});
+  const EMPTY_ARR = Object.freeze([]);
+
   // Bytecode #25088 saleFeeRate = terminationFeeRate(contractDays) (Fixed/Auction/SellNow/PurchaseOffers),
   // sementara unsolicited incoming offer (#25025, termasuk Arab) memiliki noTerminationFee: true (0% fee).
   function calcNetSaleProceeds(grossFee, contractDays = 0, isIncomingOffer = false) {
@@ -21,96 +24,158 @@
     return Math.round(grossFee * (1.0 - feeRate));
   }
 
-  function buildPlayerRecord(dynRaw, staticPlayers, isUserTeam = false, teamId = '', teamName = '', teamCountry = '', userDiv = 1) {
-    const dyn = (dynRaw && typeof dynRaw === 'object') ? dynRaw : {};
-    const pid = String(dyn.id || dyn.playerId || '');
-    const stat = U.getStaticPlayer(staticPlayers, pid);
+  function buildPlayerRecord(dynRaw, staticPlayers, isUserTeam = false, teamId = '', teamName = '', teamCountry = '', userDiv = 1, fallbackId = '', isYouthOverride = false) {
+    let isArrDyn = Array.isArray(dynRaw);
+    let dynExtra = null;
+    let dyn = EMPTY_OBJ;
+    let pid = fallbackId ? String(fallbackId) : '';
+    let ageRaw, forceRaw, cyRaw, salRaw, mvRaw;
 
-    const name = dyn.name || stat.name || pid || 'Unknown';
-    let pos = String(dyn.position || dyn.pos || stat.pos || 'MC').toUpperCase();
+    if (isArrDyn) {
+      if (dynRaw.length >= 14 && typeof dynRaw[1] === 'string') {
+        // Compact extraRow [0:id, 1:name, 2:pos, 3:age, 4:nat, 5:foot, 6:force, 7:pot, 8:s1, 9:s2, 10:star, 11:sal, 12:mv, 13:cy, 14:photo, 15:extra]
+        const extra15 = (dynRaw.length > 15 && dynRaw[15] && typeof dynRaw[15] === 'object' && !Array.isArray(dynRaw[15])) ? dynRaw[15] : EMPTY_OBJ;
+        dyn = extra15;
+        if (!pid && dynRaw[0]) pid = String(dynRaw[0]);
+        dynExtra = {
+          name: dynRaw[1],
+          position: dynRaw[2],
+          age: dynRaw[3],
+          nationality: dynRaw[4],
+          foot: dynRaw[5],
+          force: dynRaw[6],
+          potential: dynRaw[7],
+          skill1: dynRaw[8],
+          skill2: dynRaw[9],
+          star: dynRaw[10],
+          salary: dynRaw[11],
+          marketValue: dynRaw[12],
+          contractYears: dynRaw[13],
+        };
+      } else {
+        // Compact dynamicRow [0:id, 1:age, 2:force, 3:contractYears, 4:salary, 5:marketValue, 6:extra]
+        if (!pid && dynRaw[0]) pid = String(dynRaw[0]);
+        ageRaw = dynRaw[1];
+        forceRaw = dynRaw[2];
+        cyRaw = dynRaw[3];
+        salRaw = dynRaw[4];
+        mvRaw = dynRaw[5];
+        dyn = (dynRaw.length > 6 && dynRaw[6] && typeof dynRaw[6] === 'object' && !Array.isArray(dynRaw[6])) ? dynRaw[6] : EMPTY_OBJ;
+      }
+    } else if (dynRaw && typeof dynRaw === 'object') {
+      dyn = dynRaw;
+      if (!pid && (dyn.id || dyn.playerId)) pid = String(dyn.id || dyn.playerId);
+    }
+
+    const src = dynExtra || dyn;
+    const statRaw = (staticPlayers && pid) ? staticPlayers[pid] : null;
+    const isArrStat = Array.isArray(statRaw);
+    const stName = isArrStat ? (statRaw[0] || '') : (statRaw ? (statRaw.name || '') : '');
+    const stPos = isArrStat ? (statRaw[1] || '') : (statRaw ? (statRaw.pos || statRaw.position || '') : '');
+    const stS1 = isArrStat ? (statRaw[2] || '') : (statRaw ? (statRaw.s1 || statRaw.skill1 || '') : '');
+    const stS2 = isArrStat ? (statRaw[3] || '') : (statRaw ? (statRaw.s2 || statRaw.skill2 || '') : '');
+    const stNat = isArrStat ? (statRaw[4] || '') : (statRaw ? (statRaw.nationality || '') : '');
+    const stFoot = isArrStat ? (statRaw[5] || '') : (statRaw ? (statRaw.foot || '') : '');
+    const stAge = isArrStat ? statRaw[6] : (statRaw ? statRaw.age : undefined);
+    const stForce = isArrStat ? statRaw[7] : (statRaw ? statRaw.force : undefined);
+    const stStar = isArrStat ? Boolean(statRaw[8]) : Boolean(statRaw && statRaw.star);
+    const stHash = isArrStat ? statRaw[9] : (statRaw ? statRaw.hash : undefined);
+
+    const starIn = src.star !== undefined ? src.star : (dyn.star !== undefined ? dyn.star : stStar);
+    const hasDyn = dyn !== EMPTY_OBJ;
+    const name = (dynExtra ? dynExtra.name : (hasDyn ? dyn.name : '')) || stName || pid || 'Unknown';
+    let posRaw = (dynExtra && (dynExtra.position || dynExtra.pos)) || (hasDyn && (dyn.position || dyn.pos)) || stPos || 'MC';
+    let pos = (typeof posRaw === 'string' && C.EXACT_CAT && (posRaw in C.EXACT_CAT))
+      ? posRaw
+      : (typeof posRaw === 'string' ? posRaw.toUpperCase() : String(posRaw).toUpperCase());
     if (C.EXACT_CAT && !(pos in C.EXACT_CAT)) pos = 'MC';
-    const foot = String(dyn.foot || stat.foot || 'D').toUpperCase();
-    const nationality = String(dyn.nationality || stat.nationality || teamCountry || '').toUpperCase();
-    const s1 = String(dyn.skill1 || dyn.s1 || stat.s1 || '').toUpperCase();
-    const s2 = String(dyn.skill2 || dyn.s2 || stat.s2 || '').toUpperCase();
+    const footRaw = (dynExtra && dynExtra.foot) || (hasDyn && dyn.foot) || stFoot || 'D';
+    const foot = (footRaw === 'D' || footRaw === 'E' || footRaw === 'A') ? footRaw : String(footRaw).toUpperCase();
+    const natRaw = (dynExtra && dynExtra.nationality) || (hasDyn && dyn.nationality) || stNat || teamCountry || '';
+    const nationality = (isArrStat && !hasDyn && !dynExtra && natRaw) ? natRaw : (typeof natRaw === 'string' ? natRaw.toUpperCase() : String(natRaw).toUpperCase());
+    const s1Raw = (dynExtra && (dynExtra.skill1 || dynExtra.s1)) || (hasDyn && (dyn.skill1 || dyn.s1)) || stS1 || '';
+    const s1 = (isArrStat && !hasDyn && !dynExtra) ? s1Raw : (typeof s1Raw === 'string' ? s1Raw.toUpperCase() : String(s1Raw).toUpperCase());
+    const s2Raw = (dynExtra && (dynExtra.skill2 || dynExtra.s2)) || (hasDyn && (dyn.skill2 || dyn.s2)) || stS2 || '';
+    const s2 = (isArrStat && !hasDyn && !dynExtra) ? s2Raw : (typeof s2Raw === 'string' ? s2Raw.toUpperCase() : String(s2Raw).toUpperCase());
 
-    const age = U.safeInt((dyn.age !== undefined && dyn.age !== null) ? dyn.age : stat.age, 22);
-    const force = U.safeInt(dyn.force, U.safeInt(stat.force, 20));
-    const potential = U.safeInt(dyn.potential, Math.max(force, U.safeInt(dyn.potCap, force)));
-    const potCap = U.safeInt(dyn.potCap, potential);
-    const hashVal = U.safeInt(('hash' in dyn && dyn.hash !== null && dyn.hash !== undefined) ? dyn.hash : stat.hash, Math.max(1, Math.min(10, Math.round(potCap / 10))));
-    const growthFrac = U.roundTo(U.safeNum(dyn.growthFrac, 0.0), 3);
-    const effForce = U.roundTo(force + growthFrac, 2);
+    const ageIn = (ageRaw !== undefined && ageRaw !== null) ? ageRaw : ((src.age !== undefined && src.age !== null) ? src.age : stAge);
+    const age = (typeof ageIn === 'number' && Number.isFinite(ageIn)) ? Math.trunc(ageIn) : U.safeInt(ageIn, 22);
+    const fIn = (forceRaw !== undefined && forceRaw !== null) ? forceRaw : src.force;
+    const force = (typeof fIn === 'number' && Number.isFinite(fIn)) ? Math.trunc(fIn) : U.safeInt(fIn, U.safeInt(stForce, 20));
+    const potIn = (src.potential !== undefined && src.potential !== null) ? src.potential : (hasDyn ? dyn.potential : undefined);
+    const capIn = (src.potCap !== undefined && src.potCap !== null) ? src.potCap : (hasDyn ? dyn.potCap : undefined);
+    const potCapPre = (typeof capIn === 'number' && Number.isFinite(capIn)) ? Math.trunc(capIn) : (capIn !== undefined && capIn !== null ? U.safeInt(capIn, force) : force);
+    const potential = (typeof potIn === 'number' && Number.isFinite(potIn)) ? Math.trunc(potIn) : (potIn !== undefined && potIn !== null ? U.safeInt(potIn, Math.max(force, potCapPre)) : Math.max(force, potCapPre));
+    const potCap = (typeof capIn === 'number' && Number.isFinite(capIn)) ? Math.trunc(capIn) : (capIn !== undefined && capIn !== null ? U.safeInt(capIn, potential) : potential);
+    const hashRaw = (hasDyn && dyn.hash !== undefined && dyn.hash !== null) ? dyn.hash : ((src.hash !== undefined && src.hash !== null) ? src.hash : stHash);
+    const hashVal = (typeof hashRaw === 'number' && Number.isFinite(hashRaw)) ? Math.trunc(hashRaw) : Math.max(1, Math.min(10, Math.round(potCap / 10)));
+    let growthFrac = 0.0;
+    let effForce = force;
+    if (hasDyn && dyn.growthFrac !== undefined && dyn.growthFrac !== null) {
+      const gfNum = Number(dyn.growthFrac);
+      if (Number.isFinite(gfNum) && gfNum !== 0) {
+        growthFrac = Math.round(gfNum * 1000) / 1000;
+        effForce = Math.round((force + growthFrac) * 100) / 100;
+      }
+    }
 
-    const rawSalary = Math.round(U.safeNum(dyn.salary, 0));
-    const loanShare = (typeof dyn.loanShare === 'number' && Number.isFinite(dyn.loanShare)) ? dyn.loanShare : 1.0;
-    const salary = Math.round(rawSalary * loanShare);
-    const marketValue = Math.round(U.safeNum(dyn.marketValue, 0));
-    const contractYears = U.safeInt(dyn.contractYears, 1);
-    const contractDays = (dyn.contractDays !== undefined && dyn.contractDays !== null)
-      ? U.safeInt(dyn.contractDays, contractYears * 365)
+    const salIn = (salRaw !== undefined && salRaw !== null) ? salRaw : src.salary;
+    const rawSalary = (typeof salIn === 'number' && Number.isFinite(salIn)) ? Math.round(salIn) : (salIn ? Math.round(U.safeNum(salIn, 0)) : 0);
+    const loanShare = (hasDyn && typeof dyn.loanShare === 'number' && Number.isFinite(dyn.loanShare)) ? dyn.loanShare : 1.0;
+    const salary = loanShare === 1.0 ? rawSalary : Math.round(rawSalary * loanShare);
+    const mvIn = (mvRaw !== undefined && mvRaw !== null) ? mvRaw : src.marketValue;
+    const marketValue = (typeof mvIn === 'number' && Number.isFinite(mvIn)) ? Math.round(mvIn) : (mvIn ? Math.round(U.safeNum(mvIn, 0)) : 0);
+    const cyIn = (cyRaw !== undefined && cyRaw !== null) ? cyRaw : src.contractYears;
+    const contractYears = (typeof cyIn === 'number' && Number.isFinite(cyIn)) ? Math.trunc(cyIn) : (cyIn !== undefined && cyIn !== null ? U.safeInt(cyIn, 1) : 1);
+    const contractDays = (hasDyn && dyn.contractDays !== undefined && dyn.contractDays !== null)
+      ? ((typeof dyn.contractDays === 'number' && Number.isFinite(dyn.contractDays)) ? Math.trunc(dyn.contractDays) : U.safeInt(dyn.contractDays, contractYears * 365))
       : (contractYears * 365);
-    const energy = U.safeInt(dyn.energy, 100);
+    const energy = (hasDyn && dyn.energy !== undefined && dyn.energy !== null)
+      ? ((typeof dyn.energy === 'number' && Number.isFinite(dyn.energy)) ? Math.trunc(dyn.energy) : U.safeInt(dyn.energy, 100))
+      : 100;
 
-    const injured = Boolean(dyn.injured);
-    const injuryDays = U.safeInt(dyn.injuryDays, U.safeInt(dyn.injuryWeeks, 0) * 7);
-    const injTier = U.injuryTier(injuryDays);
-    const injurySaleMul = injured ? U.injurySaleFactor(injuryDays) : 1.0;
+    let injured = false, injuryDays = 0, injurySaleMul = 1.0;
+    let suspended = false, starAwarded = false, star = Boolean(starIn);
+    let top = false, forSale = false, forSalePrice = 0, freeSigned = false;
+    let loanable = false, loanedFrom = null, loanDays = 0, loanBuyFee = 0;
+    let squadRole = 'auto', noAutoRenew = false;
+    let ent = null, integration = 100, rx = 7, rhythm = 1.0;
+    let ap = null, apv = 0, adaptedPos = null, adaptingPos = null, adaptStage = null;
+    let seasonMinutes = 0, paidIn = null;
 
-    const suspended = Boolean(dyn.suspended);
-    const starAwarded = Boolean(dyn.starAwarded);
-    const star = Boolean((('star' in dyn) ? dyn.star : stat.star) || starAwarded);
-    const top = Boolean(dyn.top);
-    const forSale = Boolean(dyn.forSale);
-    const forSalePrice = Math.round(U.safeNum(dyn.forSalePrice, 0));
-    const freeSigned = Boolean(dyn.freeSigned);
-    const loanable = Boolean(dyn.loanable);
-    const loanedFrom = dyn.loanedFrom || null;
-    const loanDays = U.safeInt(dyn.loanDaysLeft !== undefined ? dyn.loanDaysLeft : dyn.loanDays, 0);
-    const loanBuyFee = Math.round(U.safeNum(dyn.loanBuyPrice !== undefined ? dyn.loanBuyPrice : dyn.loanBuyFee, 0));
-    const squadRole = String(dyn.squadRole || 'auto');
-    const noAutoRenew = Boolean(dyn.noAutoRenew);
-
-    const salaryCuts = U.safeInt(dyn.salaryCuts, 0);
-    const renewRefusals = U.safeInt(dyn.renewRefusals, 0);
-    const salaryCutLocked = Boolean(salaryCuts >= C.SALARY_CUT.maxCuts); // #24159: hanya salaryCuts, bukan renewRefusals
-
-    const ent = Array.isArray(dyn.ent) ? dyn.ent : null;
-    const integration = T.integrationOf(dyn);
-    const rx = (dyn.rx !== undefined && dyn.rx !== null) ? U.safeInt(dyn.rx, 7) : 7;
-    const rhythm = U.roundTo(T.rhythmOf(dyn), 2);
-
-    // OTA 3.0.0–3.0.2: Position Adaptation (ap & apv 0..100, >=34 partial 0.85x, >=100 penuh, mp = bekas posisi utama setelah swapMain #20874)
-    const rawAp = dyn.ap ? String(dyn.ap).trim().toUpperCase() : '';
-    const ap = (rawAp && C.EXACT_CAT && (rawAp in C.EXACT_CAT)) ? rawAp : (rawAp || null);
-    const apv = ap ? U.clamp(U.safeNum(dyn.apv, 0), 0, C.ADAPT_DONE || 100) : 0;
-    const adaptedPos = (ap && apv >= (C.ADAPT_DONE || 100)) ? ap : null;
-    const adaptingPos = (ap && apv < (C.ADAPT_DONE || 100)) ? ap : null;
-    const adaptStage = !ap ? null : (apv >= (C.ADAPT_DONE || 100) ? 'done' : (apv >= (C.ADAPT_MID_AT || 34) ? 'mid' : 'start'));
-    const rawMp = dyn.mp ? String(dyn.mp).trim().toUpperCase() : '';
-    const mp = (rawMp && C.EXACT_CAT && (rawMp in C.EXACT_CAT)) ? rawMp : (rawMp || null);
-    const swappedMain = Boolean(mp);
-
-    const seasonGoals = U.safeInt(dyn.seasonGoals !== undefined ? dyn.seasonGoals : dyn.goals, 0);
-    const seasonAssists = U.safeInt(dyn.seasonAssists !== undefined ? dyn.seasonAssists : dyn.assists, 0);
-    const careerGoals = U.safeInt(dyn.careerGoals, 0);
-    const careerGames = U.safeInt(dyn.careerGames, 0);
-    const seasonMinutes = Math.round(U.safeNum(dyn.seasonMinutes, 0));
-    const seasonInjuryDays = U.safeInt(dyn.seasonInjuryDays, 0);
-
-    const rawSlump = U.safeNum(dyn.fineSlump, 0.0);
-    const fineSlumpPct = rawSlump > 0 ? U.roundTo(rawSlump <= 1.0 ? rawSlump * 100.0 : rawSlump, 1) : 0.0;
-    const fineSlumpDays = U.safeInt(dyn.fineSlumpDays, 0);
-
-    const boughtPrice = Math.round(U.safeNum(dyn.boughtPrice, 0));
-    const boughtDate = dyn.boughtDate || null;
-    const paidIn = (dyn.paidIn && typeof dyn.paidIn === 'object') ? dyn.paidIn : null;
-    const cardsByComp = (dyn.cardsByComp && typeof dyn.cardsByComp === 'object' && !Array.isArray(dyn.cardsByComp))
-      ? dyn.cardsByComp
-      : {};
+    if (hasDyn) {
+      injured = Boolean(dyn.injured);
+      injuryDays = injured ? U.safeInt(dyn.injuryDays, U.safeInt(dyn.injuryWeeks, 0) * 7) : 0;
+      injurySaleMul = injured ? U.injurySaleFactor(injuryDays) : 1.0;
+      suspended = Boolean(dyn.suspended);
+      starAwarded = Boolean(dyn.starAwarded);
+      star = Boolean(starIn || starAwarded);
+      top = Boolean(dyn.top);
+      forSale = Boolean(dyn.forSale);
+      forSalePrice = forSale ? Math.round(U.safeNum(dyn.forSalePrice, 0)) : 0;
+      freeSigned = Boolean(dyn.freeSigned);
+      loanable = Boolean(dyn.loanable);
+      loanedFrom = dyn.loanedFrom || null;
+      loanDays = (loanable || loanedFrom) ? U.safeInt(dyn.loanDaysLeft !== undefined ? dyn.loanDaysLeft : dyn.loanDays, 0) : 0;
+      loanBuyFee = (loanable || loanedFrom) ? Math.round(U.safeNum(dyn.loanBuyPrice !== undefined ? dyn.loanBuyPrice : dyn.loanBuyFee, 0)) : 0;
+      squadRole = dyn.squadRole ? String(dyn.squadRole) : 'auto';
+      noAutoRenew = Boolean(dyn.noAutoRenew);
+      ent = Array.isArray(dyn.ent) ? dyn.ent : null;
+      integration = ent ? T.integrationOf(dyn) : 100;
+      rx = (dyn.rx !== undefined && dyn.rx !== null) ? U.safeInt(dyn.rx, 7) : 7;
+      rhythm = (dyn.rx !== undefined && dyn.rx !== null) ? U.roundTo(T.rhythmOf(dyn), 2) : 1.0;
+      const rawAp = dyn.ap ? String(dyn.ap).trim().toUpperCase() : '';
+      ap = (rawAp && C.EXACT_CAT && (rawAp in C.EXACT_CAT)) ? rawAp : (rawAp || null);
+      apv = ap ? U.clamp(U.safeNum(dyn.apv, 0), 0, C.ADAPT_DONE || 100) : 0;
+      adaptedPos = (ap && apv >= (C.ADAPT_DONE || 100)) ? ap : null;
+      adaptingPos = (ap && apv < (C.ADAPT_DONE || 100)) ? ap : null;
+      adaptStage = !ap ? null : (apv >= (C.ADAPT_DONE || 100) ? 'done' : (apv >= (C.ADAPT_MID_AT || 34) ? 'mid' : 'start'));
+      seasonMinutes = dyn.seasonMinutes ? Math.round(U.safeNum(dyn.seasonMinutes, 0)) : 0;
+      paidIn = (dyn.paidIn && typeof dyn.paidIn === 'object') ? dyn.paidIn : null;
+    }
 
     const stackInfo = T.evalSkillStacking(pos, s1, s2);
-    const cat = U.posCategory(pos);
+    const cat = (C.EXACT_CAT && (pos in C.EXACT_CAT)) ? C.EXACT_CAT[pos] : U.posCategory(pos);
     const isRealScale = Boolean(C && C._activeRealScale);
     const declineAge = U.getDeclineAge(pos, isRealScale);
     const sellWarnAge = declineAge - 1;
@@ -126,82 +191,188 @@
       )
     );
 
-    // #25088 saleFeeRate (terminationFeeRate kontrak untuk jual manual) vs #25025/#25089/#25091 (incoming & Arab 0% fee!)
-    let termFeeRate = 0, directSaleTaxRate = 0, estDirectSaleNet = 0, estFixedMaxNet = 0;
-    let estAuctionLowNet = 0, estAuctionHighNet = 0, estIncomingBase = 0;
-    let estCounter25 = 0, estCounter40 = 0, estArabLow = 0, estArabHigh = 0, estArabNet = 0;
-    let estTerminationCost = 0, renew3yrSaveMonth = 0, doubleDipSaveYear = 0;
-    if (isUserTeam) {
-      termFeeRate = U.terminationFeeRate(contractDays);
-      const effMV = Math.round(marketValue * injurySaleMul);
-      const aiOfferMap = C.AI_OFFER_MUL || { young: 1.50, mid: 1.35, old: 1.30 };
-      const aiOfferMul = age < 20 ? aiOfferMap.young : (age <= 24 ? aiOfferMap.mid : aiOfferMap.old);
-      const gross25 = Math.round(effMV * C.COUNTER_AVG_REALIZED);
-      const gross40 = Math.round(effMV * C.COUNTER_MAX_NORMAL);
-      const arabLowGross = Math.round(effMV * (C.ARAB_OFFER_MIN_MUL || 2.50));
-      const arabHighGross = Math.round(effMV * (C.ARAB_OFFER_MAX_MUL || 3.00));
-      // Incoming offer (normal & Arab) memiliki noTerminationFee: true (0% potongan); Arab negotiated: true (tidak bisa di-counter!)
-      estCounter25 = calcNetSaleProceeds(gross25, contractDays, true);
-      estCounter40 = calcNetSaleProceeds(gross40, contractDays, true);
-      estArabLow = calcNetSaleProceeds(arabLowGross, contractDays, true);
-      estArabHigh = calcNetSaleProceeds(arabHighGross, contractDays, true);
-      estArabNet = estArabLow;
+    const isYouthRec = Boolean(isYouthOverride || (hasDyn && dyn.isYouth));
+    const gamesPlayed = hasDyn && dyn.gamesPlayed !== undefined && dyn.gamesPlayed !== null
+      ? U.safeInt(dyn.gamesPlayed, Math.max(0, Math.round(seasonMinutes / 90.0)))
+      : (seasonMinutes > 0 ? Math.round(seasonMinutes / 90.0) : 0);
+    const rawAvgR = (hasDyn && dyn.avgRating) ? U.safeNum(dyn.avgRating, 0.0) : 0.0;
+    const roleSore = hasDyn ? Boolean(dyn.roleSore) : false;
+    const raiseSore = hasDyn ? Boolean(dyn.raiseSore) : false;
 
-      // Jual langsung / Purchase Offers / Fixed / Auction dikenai saleFeeRate = terminationFeeRate(contractDays)
-      directSaleTaxRate = termFeeRate;
-      estDirectSaleNet = calcNetSaleProceeds(effMV, contractDays, false);
-      estFixedMaxNet = calcNetSaleProceeds(Math.round(effMV * (C.PURCHASE_OFFER_MAX_ASK_MUL || 1.10)), contractDays, false);
-      estAuctionLowNet = calcNetSaleProceeds(Math.round(effMV * 0.85), contractDays, false);
-      estAuctionHighNet = calcNetSaleProceeds(Math.round(effMV * (C.AUCTION_MAX_MUL || 1.20)), contractDays, false);
-      estIncomingBase = Math.round(effMV * aiOfferMul);
-
-      // Pesangon Pemutusan Kontrak (#20274 terminationFeeRate)
-      estTerminationCost = Math.round(salary * (Math.max(0, contractDays) / 30.0) * termFeeRate);
-
-      // Perpanjang 3 th (#24161): sisa >= 60 hari = -12% gaji; < 60 hari justru minta NAIK (+5% s.d. +20%)
-      const renew3yrDelta = U.renewalSalaryDelta(contractDays, 3);
-      renew3yrSaveMonth = Math.round(salary * -renew3yrDelta); // negatif = tambahan biaya
-      doubleDipSaveYear = Math.round(salary * (1.0 - 0.88 * 0.88) * 12);
+    // Jalur cepat AI/Scout (!isUserTeam): hanya bangun field yang dipakai scout, mood, & tactics
+    if (!isUserTeam) {
+      const avgRatingAi = rawAvgR > 0 ? Math.round(rawAvgR * 100) / 100 : 0.0;
+      const youthScoutGap = potential - force;
+      const youthScoutEligible = Boolean(!isYouthRec && age <= C.YOUTH_SCOUT.maxAge && youthScoutGap >= C.YOUTH_SCOUT.minGrowthMargin && !forSale);
+      const youthScoutPrice = youthScoutEligible ? Math.round(Math.max(10000, marketValue) * C.YOUTH_SCOUT.priceFactor) : 0;
+      const loanBuyChance = loanedFrom
+        ? U.loanBuyDecisionChance({
+            loanedFrom,
+            loanBuyPrice: loanBuyFee,
+            loanBuyFee,
+            seasonGames: gamesPlayed,
+            avgRating: avgRatingAi,
+            forceTo: force,
+            forceFrom: U.safeNum(dyn.loanForceFrom ?? dyn.forceFrom, force),
+            marketValue,
+          })
+        : 0;
+      return {
+        id: pid,
+        name,
+        pos,
+        cat,
+        foot,
+        nationality,
+        age,
+        force,
+        effForce,
+        growthFrac,
+        potential,
+        potCap,
+        potGap,
+        hash: hashVal,
+        s1,
+        s2,
+        stackPct: stackInfo.stackPct,
+        stackGrade: stackInfo.grade,
+        nonStack: stackInfo.nonStack,
+        salary,
+        marketValue,
+        contractYears,
+        contractDays,
+        energy,
+        injured,
+        injuryDays,
+        injurySaleMul,
+        suspended,
+        star,
+        starAwarded,
+        top,
+        highlight: hasDyn ? Boolean(dyn.highlight) : false,
+        status: hasDyn ? dyn.status : undefined,
+        forSale,
+        forSalePrice,
+        freeSigned,
+        loanable,
+        loanedFrom,
+        loanDays,
+        loanBuyFee,
+        loanBuyChance,
+        squadRole,
+        roleSore,
+        raiseSore,
+        ent,
+        integration,
+        rx,
+        rhythm,
+        ap,
+        apv,
+        adaptedPos,
+        adaptingPos,
+        adaptStage,
+        gamesPlayed,
+        avgRating: avgRatingAi,
+        seasonMinutes,
+        fineSlump: (hasDyn && dyn.fineSlump) ? U.safeNum(dyn.fineSlump, 0.0) : 0.0,
+        paidIn,
+        isYouth: isYouthRec,
+        declineAge,
+        sellWarnAge,
+        isDeclining,
+        isTrap,
+        isGem,
+        isSuperGem,
+        youthScoutGap,
+        youthScoutEligible,
+        youthScoutPrice,
+        teamId,
+        teamName,
+        teamCountry,
+      };
     }
 
-    // Valuasi Olheiro da Base U-21 (#25091: incoming AI scout offer max(potentialMV * 0.6, MV * 2))
-    const youthScoutGap = potential - force;
-    const youthScoutEligible = Boolean(!isUserTeam && age <= C.YOUTH_SCOUT.maxAge && youthScoutGap >= C.YOUTH_SCOUT.minGrowthMargin && !forSale);
-    const youthScoutPrice = youthScoutEligible ? Math.round(Math.max(10000, marketValue) * C.YOUTH_SCOUT.priceFactor) : 0;
+    const injTier = U.injuryTier(injuryDays);
+    const salaryCuts = U.safeInt(dyn.salaryCuts, 0);
+    const renewRefusals = U.safeInt(dyn.renewRefusals, 0);
+    const salaryCutLocked = Boolean(salaryCuts >= C.SALARY_CUT.maxCuts); // #24159: hanya salaryCuts, bukan renewRefusals
 
-    const retChance = isUserTeam ? U.retirementChance(age, pos, force, { top: Boolean(dyn.top), star: Boolean(dyn.star || stat.star || starAwarded) }) : 0;
-    const gamesPlayed = U.safeInt(dyn.gamesPlayed, Math.max(0, Math.round(seasonMinutes / 90.0)));
-    const matchRatings = (isUserTeam && Array.isArray(dyn.matchRatings)) ? dyn.matchRatings : [];
-    const rawAvgR = U.safeNum(dyn.avgRating, 0.0);
+    const rawMp = dyn.mp ? String(dyn.mp).trim().toUpperCase() : '';
+    const mp = (rawMp && C.EXACT_CAT && (rawMp in C.EXACT_CAT)) ? rawMp : (rawMp || null);
+    const swappedMain = Boolean(mp);
+
+    const seasonGoals = U.safeInt(dyn.seasonGoals !== undefined ? dyn.seasonGoals : dyn.goals, 0);
+    const seasonAssists = U.safeInt(dyn.seasonAssists !== undefined ? dyn.seasonAssists : dyn.assists, 0);
+    const careerGoals = U.safeInt(dyn.careerGoals, 0);
+    const careerGames = U.safeInt(dyn.careerGames, 0);
+    const seasonInjuryDays = U.safeInt(dyn.seasonInjuryDays, 0);
+
+    const rawSlump = U.safeNum(dyn.fineSlump, 0.0);
+    const fineSlumpPct = rawSlump > 0 ? U.roundTo(rawSlump <= 1.0 ? rawSlump * 100.0 : rawSlump, 1) : 0.0;
+    const fineSlumpDays = U.safeInt(dyn.fineSlumpDays, 0);
+
+    const boughtPrice = Math.round(U.safeNum(dyn.boughtPrice, 0));
+    const boughtDate = dyn.boughtDate || null;
+    const cardsByComp = (dyn.cardsByComp && typeof dyn.cardsByComp === 'object' && !Array.isArray(dyn.cardsByComp))
+      ? dyn.cardsByComp
+      : EMPTY_OBJ;
+
+    // #25088 saleFeeRate (terminationFeeRate kontrak untuk jual manual) vs #25025/#25089/#25091 (incoming & Arab 0% fee!)
+    const termFeeRate = U.terminationFeeRate(contractDays);
+    const effMV = Math.round(marketValue * injurySaleMul);
+    const aiOfferMap = C.AI_OFFER_MUL || { young: 1.50, mid: 1.35, old: 1.30 };
+    const aiOfferMul = age < 20 ? aiOfferMap.young : (age <= 24 ? aiOfferMap.mid : aiOfferMap.old);
+    const gross25 = Math.round(effMV * C.COUNTER_AVG_REALIZED);
+    const gross40 = Math.round(effMV * C.COUNTER_MAX_NORMAL);
+    const arabLowGross = Math.round(effMV * (C.ARAB_OFFER_MIN_MUL || 2.50));
+    const arabHighGross = Math.round(effMV * (C.ARAB_OFFER_MAX_MUL || 3.00));
+    const estCounter25 = calcNetSaleProceeds(gross25, contractDays, true);
+    const estCounter40 = calcNetSaleProceeds(gross40, contractDays, true);
+    const estArabLow = calcNetSaleProceeds(arabLowGross, contractDays, true);
+    const estArabHigh = calcNetSaleProceeds(arabHighGross, contractDays, true);
+    const estArabNet = estArabLow;
+
+    const directSaleTaxRate = termFeeRate;
+    const estDirectSaleNet = calcNetSaleProceeds(effMV, contractDays, false);
+    const estFixedMaxNet = calcNetSaleProceeds(Math.round(effMV * (C.PURCHASE_OFFER_MAX_ASK_MUL || 1.10)), contractDays, false);
+    const estAuctionLowNet = calcNetSaleProceeds(Math.round(effMV * 0.85), contractDays, false);
+    const estAuctionHighNet = calcNetSaleProceeds(Math.round(effMV * (C.AUCTION_MAX_MUL || 1.20)), contractDays, false);
+    const estIncomingBase = Math.round(effMV * aiOfferMul);
+
+    const estTerminationCost = Math.round(salary * (Math.max(0, contractDays) / 30.0) * termFeeRate);
+    const renew3yrDelta = U.renewalSalaryDelta(contractDays, 3);
+    const renew3yrSaveMonth = Math.round(salary * -renew3yrDelta);
+    const doubleDipSaveYear = Math.round(salary * (1.0 - 0.88 * 0.88) * 12);
+
+    const youthScoutGap = potential - force;
+    const youthScoutEligible = false;
+    const youthScoutPrice = 0;
+
+    const retChance = U.retirementChance(age, pos, force, { top, star });
+    const matchRatings = Array.isArray(dyn.matchRatings) ? dyn.matchRatings : EMPTY_ARR;
     const avgRating = rawAvgR > 0
       ? U.roundTo(rawAvgR, 2)
       : (matchRatings.length
         ? U.roundTo(matchRatings.reduce((s, x) => s + U.safeNum(Array.isArray(x) ? x[0] : (x && x.rating), 6.5), 0) / matchRatings.length, 2)
         : 0.0);
-    const loanBuyChance = (isUserTeam || loanedFrom)
-      ? U.loanBuyDecisionChance({
-          loanedFrom,
-          loanBuyPrice: loanBuyFee,
-          loanBuyFee,
-          seasonGames: gamesPlayed,
-          avgRating,
-          forceTo: force,
-          forceFrom: U.safeNum(dyn.loanForceFrom ?? dyn.forceFrom, force),
-          marketValue,
-        })
-      : 0;
+    const loanBuyChance = U.loanBuyDecisionChance({
+      loanedFrom,
+      loanBuyPrice: loanBuyFee,
+      loanBuyFee,
+      seasonGames: gamesPlayed,
+      avgRating,
+      forceTo: force,
+      forceFrom: U.safeNum(dyn.loanForceFrom ?? dyn.forceFrom, force),
+      marketValue,
+    });
     const salPerForce = Math.round(salary / Math.max(1, force));
-    const clubHistory = isUserTeam && Array.isArray(dyn.clubHistory) ? dyn.clubHistory : [];
-    const honors = isUserTeam && Array.isArray(dyn.honors) ? dyn.honors : [];
-    const moodFrom = isUserTeam ? (dyn.moodFrom || null) : null;
-    const roleSore = Boolean(dyn.roleSore);
-    const raiseSore = Boolean(dyn.raiseSore);
+    const clubHistory = Array.isArray(dyn.clubHistory) ? dyn.clubHistory : EMPTY_ARR;
+    const honors = Array.isArray(dyn.honors) ? dyn.honors : EMPTY_ARR;
+    const moodFrom = dyn.moodFrom || null;
     const nearDrop = growthFrac <= -0.75;
-    const stackNote = isUserTeam
-      ? (stackInfo.nonStack
-        ? 'Skill duplikat (tidak menumpuk di Match Engine v1.2.0)'
-        : `Kombinasi skill memberi +${stackInfo.stackPct}% kontribusi sektor (Grade ${stackInfo.grade})`)
-      : '';
+    const stackNote = stackInfo.nonStack
+      ? 'Skill duplikat (tidak menumpuk di Match Engine v1.2.0)'
+      : `Kombinasi skill memberi +${stackInfo.stackPct}% kontribusi sektor (Grade ${stackInfo.grade})`;
 
     return {
       id: pid,
@@ -390,57 +561,92 @@
     const seenIds = new Set();
     const roster = [];
 
-    // Buat peta dynamic override dari playerDynamic (baik array maupun object)
-    const dynMap = new Map();
+    // Buat peta dynamic override dari playerDynamic (tanpa alokasi U.parseDynamicRow per entri AI!)
+    let dynMap = null;
     const rawDyn = tobj.playerDynamic;
     if (Array.isArray(rawDyn)) {
-      for (const row of rawDyn) {
-        const [pid, d] = U.parseDynamicRow(row);
-        if (pid && d) dynMap.set(pid, d);
+      if (rawDyn.length) {
+        dynMap = new Map();
+        for (let i = 0; i < rawDyn.length; i++) {
+          const row = rawDyn[i];
+          if (Array.isArray(row)) {
+            if (row.length >= 6 && row[0]) dynMap.set(row[0], row);
+          } else if (row && typeof row === 'object') {
+            const pid = row.id || row.playerId;
+            if (pid) dynMap.set(pid, row);
+          }
+        }
       }
     } else if (rawDyn && typeof rawDyn === 'object') {
+      dynMap = new Map();
       for (const [pid, dObj] of Object.entries(rawDyn)) {
         if (dObj && typeof dObj === 'object') {
-          dynMap.set(pid, { ...dObj, id: dObj.id || pid });
+          dynMap.set(pid, dObj);
         }
       }
     }
 
-    // Buat peta extraRows (pemain regens / promosi akademi / transfer tambahan) SEBELUM iterasi playerIds
-    const extraMap = new Map();
-    for (const row of (Array.isArray(tobj.extraRows) ? tobj.extraRows : [])) {
-      const [pid, d] = U.parseExtraRow(row);
-      if (pid && d) extraMap.set(pid, d);
+    // Buat peta extraRows (pemain regens / promosi akademi / transfer tambahan) tanpa unpack array sampai diperlukan
+    let extraMap = null;
+    const rawExtras = tobj.extraRows;
+    if (Array.isArray(rawExtras) && rawExtras.length) {
+      extraMap = new Map();
+      for (let i = 0; i < rawExtras.length; i++) {
+        const row = rawExtras[i];
+        if (Array.isArray(row)) {
+          if (row.length >= 14 && row[0]) extraMap.set(row[0], row);
+        } else if (row && typeof row === 'object') {
+          const pid = row.id || row.playerId;
+          if (pid) extraMap.set(pid, row);
+        }
+      }
     }
 
     // #22553 & #22557: Iterasi tobj.playerIds terlebih dahulu (menggabungkan extraRows + playerDynamic + staticPlayers[pid])
-    // Penting untuk klub AI di compactTeams yang pemainnya tidak mengalami perubahan dinamis,
-    // sekaligus menjaga atribut pemain regen/akademi yang tersimpan di extraRows!
     if (Array.isArray(tobj.playerIds)) {
-      for (const rawPid of tobj.playerIds) {
-        const pid = String(rawPid || '').trim();
+      for (let i = 0; i < tobj.playerIds.length; i++) {
+        const rawPid = tobj.playerIds[i];
+        if (!rawPid) continue;
+        const pid = typeof rawPid === 'string' ? rawPid.trim() : String(rawPid).trim();
         if (!pid || seenIds.has(pid)) continue;
-        const ex = extraMap.get(pid);
-        const dy = dynMap.get(pid);
-        const dObj = (ex && dy) ? { ...ex, ...dy, id: pid } : (dy || ex || { id: pid });
+        const ex = extraMap ? extraMap.get(pid) : null;
+        const dy = dynMap ? dynMap.get(pid) : null;
+        let dObj;
+        if (ex && dy) {
+          const [, exObj] = Array.isArray(ex) ? U.parseExtraRow(ex) : [pid, ex];
+          const [, dyObj] = Array.isArray(dy) ? U.parseDynamicRow(dy) : [pid, dy];
+          dObj = { ...exObj, ...dyObj, id: pid };
+        } else {
+          dObj = dy || ex || EMPTY_OBJ;
+        }
         seenIds.add(pid);
-        roster.push(buildPlayerRecord(dObj, staticPlayers, isUserTeam, teamId, teamName, teamCountry, userDiv));
+        roster.push(buildPlayerRecord(dObj, staticPlayers, isUserTeam, teamId, teamName, teamCountry, userDiv, pid));
       }
     }
 
     // Tambahkan entri playerDynamic atau extraRows yang mungkin belum ada di playerIds
-    for (const [pid, dObj] of dynMap.entries()) {
-      if (!seenIds.has(pid)) {
-        const ex = extraMap.get(pid);
-        seenIds.add(pid);
-        roster.push(buildPlayerRecord(ex ? { ...ex, ...dObj, id: pid } : dObj, staticPlayers, isUserTeam, teamId, teamName, teamCountry, userDiv));
+    if (dynMap) {
+      for (const [pid, dy] of dynMap.entries()) {
+        if (!seenIds.has(pid)) {
+          const ex = extraMap ? extraMap.get(pid) : null;
+          let dObj = dy;
+          if (ex) {
+            const [, exObj] = Array.isArray(ex) ? U.parseExtraRow(ex) : [pid, ex];
+            const [, dyObj] = Array.isArray(dy) ? U.parseDynamicRow(dy) : [pid, dy];
+            dObj = { ...exObj, ...dyObj, id: pid };
+          }
+          seenIds.add(pid);
+          roster.push(buildPlayerRecord(dObj, staticPlayers, isUserTeam, teamId, teamName, teamCountry, userDiv, pid));
+        }
       }
     }
 
-    for (const [pid, dObj] of extraMap.entries()) {
-      if (!seenIds.has(pid)) {
-        seenIds.add(pid);
-        roster.push(buildPlayerRecord(dObj, staticPlayers, isUserTeam, teamId, teamName, teamCountry, userDiv));
+    if (extraMap) {
+      for (const [pid, ex] of extraMap.entries()) {
+        if (!seenIds.has(pid)) {
+          seenIds.add(pid);
+          roster.push(buildPlayerRecord(ex, staticPlayers, isUserTeam, teamId, teamName, teamCountry, userDiv, pid));
+        }
       }
     }
 
@@ -452,7 +658,7 @@
     const isRealScale = Boolean(C && C._activeRealScale);
     for (const yRow of (Array.isArray(tobj.youthPlayers) ? tobj.youthPlayers : [])) {
       if (!yRow || typeof yRow !== 'object') continue;
-      const yRec = buildPlayerRecord({ ...yRow, isYouth: true }, staticPlayers, isUserTeam, teamId, teamName, teamCountry, userDiv);
+      const yRec = buildPlayerRecord(yRow, staticPlayers, isUserTeam, teamId, teamName, teamCountry, userDiv, '', true);
       yRec.development = U.safeInt(yRow.development, 50);
       yRec.isYouth = true;
       // Bytecode #21283 youthPeakEstimate + #19234 youthCareerCap (konversi toScale100 bila ratingScale === 100)

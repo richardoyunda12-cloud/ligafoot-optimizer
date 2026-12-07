@@ -3,7 +3,9 @@ function isRosterForeign(p) {
   if (p && typeof p.isForeign === 'boolean') return p.isForeign;
   const uc = String((D && D.meta && D.meta.country) || '').toUpperCase();
   const nat = String((p && p.nationality) || '').toUpperCase();
-  return Boolean(uc && nat && nat !== uc);
+  if (!uc || !nat) return false;
+  const scFn = window.LFEngine && window.LFEngine.utils && window.LFEngine.utils.sameCountry;
+  return scFn ? !scFn(nat, uc) : (nat !== uc);
 }
 
 function originNoteHtml(p) {

@@ -14,9 +14,9 @@
   const STORE_NAME = 'kv';
 
   const KEYS = {
-    STATIC_DB: 'static_db_v18',
-    STATIC_DB_META: 'static_db_meta_v18',
-    LAST_DASHBOARD: 'last_dashboard_v24',
+    STATIC_DB: 'static_db_v19',
+    STATIC_DB_META: 'static_db_meta_v19',
+    LAST_DASHBOARD: 'last_dashboard_v25',
     HISTORY: 'history_snapshots_v1',
   };
 
@@ -251,14 +251,14 @@
     await idbDel(KEYS.STATIC_DB);
     await idbDel(KEYS.STATIC_DB_META);
     await idbDel(KEYS.LAST_DASHBOARD);
-    await idbDel('last_dashboard_v23');
-    await idbDel('last_dashboard_v22');
-    await idbDel('static_db_v17');
-    await idbDel('static_db_meta_v17');
-    await idbDel('last_dashboard_v21');
-    await idbDel('static_db_v16');
-    await idbDel('static_db_meta_v16');
-    await idbDel('last_dashboard_v20');
+    await idbDel('last_dashboard_v25');
+    await idbDel('last_dashboard_v25');
+    await idbDel('static_db_v19');
+    await idbDel('static_db_meta_v19');
+    await idbDel('last_dashboard_v25');
+    await idbDel('static_db_v19');
+    await idbDel('static_db_meta_v19');
+    await idbDel('last_dashboard_v25');
   }
 
   root.LFStorage = {

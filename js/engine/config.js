@@ -86,6 +86,22 @@
     A:   { A: 1.00, ATA: 1.00, SA: 0.99, PD: 0.99, PE: 0.99 },
   };
 
+  // Bytecode #1820 SLOT_COMPATIBILITY: kompatibilitas slot untuk picker Best XI (#21697 playerScore & #21701 autoSelectLineup)
+  const SLOT_COMPATIBILITY = {
+    G:   ['G'],
+    LD:  ['LD', 'LE'],
+    LE:  ['LE', 'LD'],
+    ZD:  ['ZD', 'ZE'],
+    ZE:  ['ZE', 'ZD'],
+    VOL: ['VOL', 'MC'],
+    MC:  ['MC', 'VOL', 'MA'],
+    MA:  ['MA', 'MC', 'SA'],
+    PD:  ['PD', 'PE', 'SA'],
+    PE:  ['PE', 'PD', 'SA'],
+    SA:  ['SA', 'MA', 'ATA', 'PD', 'PE'],
+    ATA: ['ATA', 'SA'],
+  };
+
   // Bytecode #3575, #3576 & #22444/#3699: 18 Rule Slots & Pemetaan 16 Formasi Resmi (#614)
   // cat 5-kelompok (#3700 env[29]): 0=G, 1=LAT(LD/LE), 2=ZAG(ZD/ZE), 3=MEI(MID), 4=ATA(ATK)
   // sec: 'G'|'D'|'M'|'A'|'X' | side: null|'D'(kanan)|'E'(kiri) | wildcard: true hanya slot 10 & 17
@@ -112,32 +128,32 @@
   };
 
   const FORMATION_RULE_SLOTS = {
-    '4-4-2':           [0, 1, 2, 3, 5, 6, 7, 12, 13, 15, 16],
-    '4-4-2 def.':      [0, 1, 2, 3, 5, 6, 7, 6,  12, 15, 16],
-    '4-4-2 ofe.':      [0, 1, 2, 3, 5, 6, 12, 13, 12, 15, 16],
-    '4-3-3':           [0, 1, 2, 3, 5, 6, 8, 9,  15, 15, 16],
-    '4-3-3 def.':      [0, 1, 2, 3, 5, 6, 7, 12, 15, 15, 16],
-    '4-3-3 ofe.':      [0, 1, 2, 3, 5, 6, 8, 12, 15, 15, 16],
-    '4-2-3-1':         [0, 1, 2, 3, 5, 6, 7, 12, 13, 12, 16],
-    '4-2-3-1 Alas':    [0, 1, 2, 3, 5, 6, 7, 17, 12, 10, 16],
-    '4-5-1':           [0, 1, 2, 3, 5, 17, 6, 7, 10, 12, 16],
-    '4-1-4-1':         [0, 1, 2, 3, 5, 6, 8, 9,  17, 10, 16],
-    '4-4-1-1':         [0, 1, 2, 3, 5, 6, 7, 12, 13, 15, 16],
+    '4-4-2':           [0, 5, 3, 2, 1, 6, 7, 12, 13, 15, 16],
+    '4-4-2 def.':      [0, 5, 3, 2, 1, 6, 7, 6,  12, 15, 16],
+    '4-4-2 ofe.':      [0, 5, 3, 2, 1, 6, 12, 13, 12, 15, 16],
+    '4-3-3':           [0, 5, 3, 2, 1, 6, 8, 9,  15, 15, 16],
+    '4-3-3 def.':      [0, 5, 3, 2, 1, 6, 7, 12, 15, 15, 16],
+    '4-3-3 ofe.':      [0, 5, 3, 2, 1, 6, 8, 12, 15, 15, 16],
+    '4-2-3-1':         [0, 5, 3, 2, 1, 6, 7, 12, 13, 12, 16],
+    '4-2-3-1 Alas':    [0, 5, 3, 2, 1, 6, 7, 17, 12, 10, 16],
+    '4-5-1':           [0, 5, 3, 2, 1, 17, 6, 7, 10, 12, 16],
+    '4-1-4-1':         [0, 5, 3, 2, 1, 6, 8, 9,  17, 10, 16],
+    '4-4-1-1':         [0, 5, 3, 2, 1, 6, 7, 12, 13, 15, 16],
     '5-4-1':           [0, 1, 2, 4, 3, 5, 6, 7,  12, 13, 16],
     '5-3-2':           [0, 1, 2, 4, 3, 5, 6, 12, 13, 15, 16],
     '3-5-2':           [0, 2, 4, 3, 10, 6, 7, 17, 12, 15, 16],
     '3-4-3':           [0, 2, 4, 3, 10, 6, 7, 17, 15, 16, 18],
-    '3-4-1-2':         [0, 2, 4, 3, 17, 6, 12, 10, 15, 16, 16],
+    '3-4-1-2':         [0, 2, 4, 3, 10, 6, 12, 17, 15, 16, 16],
     // OTA 3.0.0: 9 formasi tambahan (total 25)
-    '4-2-4':           [0, 1, 2, 3, 5, 6, 7, 15, 15, 16, 16],
-    '4-3-3 Tiki':      [0, 1, 2, 3, 5, 6, 8, 12, 15, 15, 15],
-    '4-3-3 Total':     [0, 1, 2, 3, 5, 8, 9, 8,  15, 15, 16],
-    '4-2-1-3 Gegen':   [0, 1, 2, 3, 5, 6, 7, 12, 15, 15, 16],
+    '4-2-4':           [0, 5, 3, 2, 1, 6, 7, 15, 15, 16, 16],
+    '4-3-3 Tiki':      [0, 5, 3, 2, 1, 6, 8, 12, 15, 15, 15],
+    '4-3-3 Total':     [0, 5, 3, 2, 1, 8, 9, 8,  15, 15, 16],
+    '4-2-1-3 Gegen':   [0, 5, 3, 2, 1, 6, 7, 12, 15, 15, 16],
     '3-2-2-3 WM':      [0, 2, 4, 3, 6, 7, 12, 13, 15, 15, 16],
     '5-3-2 Catenaccio':[0, 1, 2, 4, 3, 5, 6, 7,  8,  15, 16],
     '3-5-2 Conte':     [0, 2, 4, 3, 10, 6, 8, 17, 12, 15, 16],
-    '4-2-4 Joga':      [0, 1, 2, 3, 5, 6, 12, 15, 15, 15, 16],
-    '4-3-3 Tridente':  [0, 1, 2, 3, 5, 6, 8, 9,  15, 15, 16],
+    '4-2-4 Joga':      [0, 5, 3, 2, 1, 6, 12, 15, 15, 15, 16],
+    '4-3-3 Tridente':  [0, 5, 3, 2, 1, 6, 8, 9,  15, 15, 16],
   };
 
   // Bug engine asli di #34992 slotSector: slot ke-11 pada 3-4-3 memakai rule 18 -> sec 'X' (ATK -33%)
@@ -157,33 +173,33 @@
     '4-2-4 Joga': 'Engine effectiveSectors memotong sektor ATK dengan slice(0,3) (maks 3 penyerang dihitung, penyerang ke-4 di slot #11 tidak masuk skor ATK; minMid=2).',
   };
 
-  // 25 Formasi RESMI LigaFoot (OTA 3.0.0)
+  // 25 Formasi RESMI LigaFoot (OTA 3.0.0 / #1820 slot order: G, LE, ZE, ZD, LD untuk semua 4-back)
   const FORMATIONS = {
-    '4-4-2':           ['G', 'LD', 'ZD', 'ZE', 'LE', 'VOL', 'VOL', 'MA', 'MA', 'ATA', 'ATA'],
-    '4-4-2 def.':      ['G', 'LD', 'ZD', 'ZE', 'LE', 'VOL', 'VOL', 'VOL', 'MA', 'ATA', 'ATA'],
-    '4-4-2 ofe.':      ['G', 'LD', 'ZD', 'ZE', 'LE', 'VOL', 'MA', 'MA', 'MA', 'ATA', 'ATA'],
-    '4-3-3':           ['G', 'LD', 'ZD', 'ZE', 'LE', 'VOL', 'MC', 'MC', 'PD', 'PE', 'ATA'],
-    '4-3-3 def.':      ['G', 'LD', 'ZD', 'ZE', 'LE', 'VOL', 'VOL', 'MA', 'PD', 'PE', 'ATA'],
-    '4-3-3 ofe.':      ['G', 'LD', 'ZD', 'ZE', 'LE', 'VOL', 'MC', 'MA', 'PD', 'PE', 'ATA'],
-    '4-2-3-1':         ['G', 'LD', 'ZD', 'ZE', 'LE', 'VOL', 'VOL', 'MA', 'MA', 'MA', 'ATA'],
-    '4-2-3-1 Alas':    ['G', 'LD', 'ZD', 'ZE', 'LE', 'VOL', 'VOL', 'PE', 'MA', 'PD', 'ATA'],
-    '4-5-1':           ['G', 'LD', 'ZD', 'ZE', 'LE', 'PE', 'VOL', 'VOL', 'PD', 'MA', 'ATA'],
-    '4-1-4-1':         ['G', 'LD', 'ZD', 'ZE', 'LE', 'VOL', 'MC', 'MC', 'MA', 'MA', 'ATA'],
-    '4-4-1-1':         ['G', 'LD', 'ZD', 'ZE', 'LE', 'VOL', 'VOL', 'MA', 'MA', 'SA', 'ATA'],
+    '4-4-2':           ['G', 'LE', 'ZE', 'ZD', 'LD', 'VOL', 'VOL', 'MA', 'MA', 'ATA', 'ATA'],
+    '4-4-2 def.':      ['G', 'LE', 'ZE', 'ZD', 'LD', 'VOL', 'VOL', 'VOL', 'MA', 'ATA', 'ATA'],
+    '4-4-2 ofe.':      ['G', 'LE', 'ZE', 'ZD', 'LD', 'VOL', 'MA', 'MA', 'MA', 'ATA', 'ATA'],
+    '4-3-3':           ['G', 'LE', 'ZE', 'ZD', 'LD', 'VOL', 'MC', 'MC', 'PD', 'PE', 'ATA'],
+    '4-3-3 def.':      ['G', 'LE', 'ZE', 'ZD', 'LD', 'VOL', 'VOL', 'MA', 'PD', 'PE', 'ATA'],
+    '4-3-3 ofe.':      ['G', 'LE', 'ZE', 'ZD', 'LD', 'VOL', 'MC', 'MA', 'PD', 'PE', 'ATA'],
+    '4-2-3-1':         ['G', 'LE', 'ZE', 'ZD', 'LD', 'VOL', 'VOL', 'MA', 'MA', 'MA', 'ATA'],
+    '4-2-3-1 Alas':    ['G', 'LE', 'ZE', 'ZD', 'LD', 'VOL', 'VOL', 'PE', 'MA', 'PD', 'ATA'],
+    '4-5-1':           ['G', 'LE', 'ZE', 'ZD', 'LD', 'PE', 'VOL', 'VOL', 'PD', 'MA', 'ATA'],
+    '4-1-4-1':         ['G', 'LE', 'ZE', 'ZD', 'LD', 'VOL', 'MC', 'MC', 'MA', 'MA', 'ATA'],
+    '4-4-1-1':         ['G', 'LE', 'ZE', 'ZD', 'LD', 'VOL', 'VOL', 'MA', 'MA', 'SA', 'ATA'],
     '5-4-1':           ['G', 'LD', 'ZD', 'ZD', 'ZE', 'LE', 'VOL', 'VOL', 'MA', 'MA', 'ATA'],
     '5-3-2':           ['G', 'LD', 'ZD', 'ZD', 'ZE', 'LE', 'VOL', 'MA', 'MA', 'ATA', 'ATA'],
     '3-5-2':           ['G', 'ZD', 'ZD', 'ZE', 'PD', 'VOL', 'VOL', 'PE', 'MA', 'ATA', 'ATA'],
     '3-4-3':           ['G', 'ZD', 'ZD', 'ZE', 'PD', 'VOL', 'VOL', 'PE', 'ATA', 'ATA', 'ATA'],
-    '3-4-1-2':         ['G', 'ZD', 'ZD', 'ZE', 'PE', 'VOL', 'MA', 'PD', 'SA', 'ATA', 'ATA'],
-    '4-2-4':           ['G', 'LD', 'ZD', 'ZE', 'LE', 'VOL', 'VOL', 'PD', 'PE', 'ATA', 'ATA'],
-    '4-3-3 Tiki':      ['G', 'LD', 'ZD', 'ZE', 'LE', 'VOL', 'MC', 'MA', 'PD', 'PE', 'SA'],
-    '4-3-3 Total':     ['G', 'LD', 'ZD', 'ZE', 'LE', 'MC', 'MC', 'MC', 'PD', 'PE', 'ATA'],
-    '4-2-1-3 Gegen':   ['G', 'LD', 'ZD', 'ZE', 'LE', 'VOL', 'VOL', 'MA', 'PD', 'PE', 'ATA'],
+    '3-4-1-2':         ['G', 'ZD', 'ZD', 'ZE', 'PD', 'VOL', 'MA', 'PE', 'SA', 'ATA', 'ATA'],
+    '4-2-4':           ['G', 'LE', 'ZE', 'ZD', 'LD', 'VOL', 'VOL', 'PD', 'PE', 'ATA', 'ATA'],
+    '4-3-3 Tiki':      ['G', 'LE', 'ZE', 'ZD', 'LD', 'VOL', 'MC', 'MA', 'PD', 'PE', 'SA'],
+    '4-3-3 Total':     ['G', 'LE', 'ZE', 'ZD', 'LD', 'MC', 'MC', 'MC', 'PD', 'PE', 'ATA'],
+    '4-2-1-3 Gegen':   ['G', 'LE', 'ZE', 'ZD', 'LD', 'VOL', 'VOL', 'MA', 'PD', 'PE', 'ATA'],
     '3-2-2-3 WM':      ['G', 'ZD', 'ZD', 'ZE', 'VOL', 'VOL', 'MA', 'MA', 'PD', 'PE', 'ATA'],
     '5-3-2 Catenaccio':['G', 'LD', 'ZD', 'ZD', 'ZE', 'LE', 'VOL', 'VOL', 'MC', 'ATA', 'ATA'],
-    '3-5-2 Conte':     ['G', 'ZD', 'ZD', 'ZE', 'PE', 'VOL', 'MC', 'PD', 'MA', 'ATA', 'ATA'],
-    '4-2-4 Joga':      ['G', 'LD', 'ZD', 'ZE', 'LE', 'VOL', 'MA', 'PD', 'PE', 'SA', 'ATA'],
-    '4-3-3 Tridente':  ['G', 'LD', 'ZD', 'ZE', 'LE', 'VOL', 'MC', 'MC', 'PD', 'PE', 'ATA'],
+    '3-5-2 Conte':     ['G', 'ZD', 'ZD', 'ZE', 'PD', 'VOL', 'MC', 'PE', 'MA', 'ATA', 'ATA'],
+    '4-2-4 Joga':      ['G', 'LE', 'ZE', 'ZD', 'LD', 'VOL', 'MA', 'PD', 'PE', 'SA', 'ATA'],
+    '4-3-3 Tridente':  ['G', 'LE', 'ZE', 'ZD', 'LD', 'VOL', 'MC', 'MC', 'PD', 'PE', 'ATA'],
   };
 
   // Modifier resmi atkMod & defMod dari bytecode #614 & OTA 3.0.0
@@ -1329,6 +1345,7 @@
       SCALE100_CURVE_V2,
       RELEASE_CLAUSE,
       FORMATION_FIT_THRESHOLDS,
+      SLOT_COMPATIBILITY,
     };
   }
 
