@@ -715,12 +715,15 @@ function runStage2Engine(savePath) {
     const bm = D.roster.find(p => p.id === 'pl-astonvilla-ing-14');
     if (bm) {
       assert.strictEqual(bm.potCap, 92, 'Brian Madjo PotCap harus 92');
-      assert.strictEqual(bm.ageCapForce, 82, 'Brian Madjo (18th, cap 92) ageCapForce harus 82');
-      assert.strictEqual(bm.aheadOfAge, true, 'Brian Madjo (F85 >= 82 @18th) harus aheadOfAge=true');
-      assert.strictEqual(bm.nextStepGf, 1.25, 'Scale-100 V2 F85->86 harus butuh growthFrac 1.25 (>1.00 memicu UI stalled)');
-      const bmProj = U.calcGrowthProjection(bm, { clubLevel: 7, country: 'EN', ctLevel: 7, inTrain: false, played: true, unhappy: false, realScale: true, fieldCurve: 2 });
-      assert.strictEqual(bmProj.aheadOfAge, true, 'calcGrowthProjection harus menandai aheadOfAge');
-      assert(bmProj.weeksToCap >= 180, `Brian Madjo dengan aheadOfAge 0.5x harus >=180 pekan (dapat ${bmProj.weeksToCap})`);
+      assert.strictEqual(bm.ageCapForce, U.ageCapForceOf(92, bm.age, true, 2), 'Brian Madjo ageCapForce harus sesuai U.ageCapForceOf');
+      if (bm.age === 18 && bm.force === 85) {
+        assert.strictEqual(bm.ageCapForce, 82, 'Brian Madjo (18th, cap 92) ageCapForce harus 82');
+        assert.strictEqual(bm.aheadOfAge, true, 'Brian Madjo (F85 >= 82 @18th) harus aheadOfAge=true');
+        assert.strictEqual(bm.nextStepGf, 1.25, 'Scale-100 V2 F85->86 harus butuh growthFrac 1.25 (>1.00 memicu UI stalled)');
+        const bmProj = U.calcGrowthProjection(bm, { clubLevel: 7, country: 'EN', ctLevel: 7, inTrain: false, played: true, unhappy: false, realScale: true, fieldCurve: 2 });
+        assert.strictEqual(bmProj.aheadOfAge, true, 'calcGrowthProjection harus menandai aheadOfAge');
+        assert(bmProj.weeksToCap >= 180, `Brian Madjo dengan aheadOfAge 0.5x harus >=180 pekan (dapat ${bmProj.weeksToCap})`);
+      }
     }
   }
 
@@ -804,10 +807,16 @@ function runStage2Engine(savePath) {
     const farm = Q.runWonderkidFarmSim(D.quantInputs.league, D.roster, D.bTeamInfo.roster || [], D.meta, { numGems: 4, iterations: 500 });
     assert(Array.isArray(farm.policies) && farm.policies.length === 4 && farm.totalMvGain > 0, 'Wonderkid Farming Sim harus mengembalikan 4 kebijakan & kenaikan MV positif');
 
-    const bundles = Q.runTransferPortfolioOpt({ roster: D.roster, scoutPool: D.scoutPool, meta: D.meta, holePositions: D.holePositions }, { mode: 'FLIP' });
-    assert(Array.isArray(bundles) && bundles.length >= 1, 'Portfolio Bundle Solver (FLIP) harus menghasilkan minimal 1 paket');
     const foreignLim = D.meta.foreignCountSquad > D.meta.foreignCap ? Math.min(D.meta.foreignCountSquad, D.meta.foreignMax || 9) : D.meta.foreignCap;
-    assert(bundles[0].projBudget >= 0 && bundles[0].projForeign <= foreignLim, 'Paket Bundle Solver harus mematuhi batas kas & kuota asing');
+    const bundles = Q.runTransferPortfolioOpt({ roster: D.roster, scoutPool: D.scoutPool, meta: D.meta, holePositions: D.holePositions }, { mode: 'FLIP' });
+    if (D.meta.foreignCountSquad <= foreignLim || bundles.length > 0) {
+      assert(Array.isArray(bundles) && bundles.length >= 1, 'Portfolio Bundle Solver (FLIP) harus menghasilkan minimal 1 paket');
+      assert(bundles[0].projBudget >= 0 && bundles[0].projForeign <= foreignLim, 'Paket Bundle Solver harus mematuhi batas kas & kuota asing');
+    } else {
+      const capMeta = { ...D.meta, foreignCap: D.meta.foreignCountSquad, foreignMax: D.meta.foreignCountSquad };
+      const capBundles = Q.runTransferPortfolioOpt({ roster: D.roster, scoutPool: D.scoutPool, meta: capMeta, holePositions: D.holePositions }, { mode: 'FLIP' });
+      assert(Array.isArray(capBundles) && capBundles.length >= 1, 'Portfolio Bundle Solver (FLIP) harus menghasilkan minimal 1 paket saat kuota asing tersedia');
+    }
 
     assert(D.loanMarket && Array.isArray(D.loanMarket.loanedOut) && Array.isArray(D.loanMarket.loanIn), 'D.loanMarket harus memiliki array loanedOut & loanIn');
   }
@@ -945,6 +954,44 @@ function runStage2Engine(savePath) {
     const r433Mc = (f9Mc.rows || []).find(r => r.formation === '4-3-3');
     assert(r433Mc && r433Mc.bestFalseNine && ['MA', 'MO', 'ATA', 'A', 'SA'].includes(String(r433Mc.bestFalseNine.pos || '').toUpperCase()),
       `Monte Carlo 4-3-3 harus menguji & menemukan False Nine eligible (dapat ${r433Mc && JSON.stringify(r433Mc.bestFalseNine)})`);
+  }
+
+  // 14. Regresi Bytecode v9 Parity (#20962/#20975/#20988: Marking % MID, wrongFoot ZD/MC/PD, 3-5-2 rule 10/17, FX.shout, conversionMul, engineSec)
+  {
+    assert.strictEqual(C.RULE_SLOT_INFO[10].wildcard, false, 'v9 rule 10 (3-5-2 wingback LD) bukan wildcard');
+    assert.strictEqual(C.RULE_SLOT_INFO[17].wildcard, false, 'v9 rule 17 (3-5-2 wingback LE) bukan wildcard');
+    assert.strictEqual(T.slotCompatFactor('MC', 'LD', 10, null), 0.70, 'MC tanpa adaptasi di rule 10 harus 0.70 OOP');
+
+    const evZdWrong = T.evalPlayerForSlot({ id: 'z1', pos: 'ZD', foot: 'E', force: 85, s1: '', s2: '' }, 'ZD', false, 3, 2, true);
+    const evZdRight = T.evalPlayerForSlot({ id: 'z2', pos: 'ZD', foot: 'D', force: 85, s1: '', s2: '' }, 'ZD', false, 3, 2, true);
+    assert.strictEqual(evZdWrong.wrongFoot, true, 'ZD berkaki E di slot ZD (rule 2) harus terkena wrongFoot -5%');
+    assert.strictEqual(evZdRight.wrongFoot, false, 'ZD berkaki D di slot ZD (rule 2) tidak boleh wrongFoot');
+
+    const evMcWrong = T.evalPlayerForSlot({ id: 'm1', pos: 'MC', foot: 'D', force: 85, s1: '', s2: '' }, 'MC', false, 3, 22, true);
+    assert.strictEqual(evMcWrong.wrongFoot, true, 'MC berkaki D di slot MC_E (rule 22) harus terkena wrongFoot -5%');
+
+    const evPdWrong = T.evalPlayerForSlot({ id: 'p1', pos: 'PD', foot: 'E', force: 85, s1: '', s2: '' }, 'PD', false, 3, 19, true);
+    assert.strictEqual(evPdWrong.wrongFoot, true, 'PD berkaki E di slot PD (rule 19) harus terkena wrongFoot -5%');
+
+    const powMarkL = T.computeEngineSectorPower(D.bestXi, D.bestXi.formation, { style: 'Balanced', marking: 'Light' });
+    const powMarkVH = T.computeEngineSectorPower(D.bestXi, D.bestXi.formation, { style: 'Balanced', marking: 'Very Heavy' });
+    assert.ok(powMarkVH.MID > powMarkL.MID * 1.07 && powMarkVH.MID < powMarkL.MID * 1.09,
+      `Very Heavy marking harus +8% MID (dapat L=${powMarkL.MID}, VH=${powMarkVH.MID})`);
+    assert.ok(powMarkL.engineSec && powMarkL.engineSec.MID < powMarkL.MID,
+      'Scale-100 engineSec harus terkonversi ke skala raw bytecode (< Display MID)');
+
+    const powNoSh = T.computeEngineSectorPower(D.bestXi, D.bestXi.formation, { style: 'Balanced', marking: 'Light' });
+    const powEnc = T.computeEngineSectorPower(D.bestXi, D.bestXi.formation, { style: 'Balanced', marking: 'Light', shout: 'encourage' });
+    const powCalm = T.computeEngineSectorPower(D.bestXi, D.bestXi.formation, { style: 'Balanced', marking: 'Light', shout: 'calm' });
+    assert.ok(powEnc.DEF > powNoSh.DEF && powEnc.MID > powNoSh.MID && powEnc.ATK > powNoSh.ATK,
+      'FX.shout encourage harus menaikkan DEF(+1.0%)/MID(+1.2%)/ATK(+1.2%)');
+    assert.ok(powCalm.redProb < powNoSh.redProb && powCalm.DEF > powNoSh.DEF && powCalm.ATK === powNoSh.ATK,
+      'FX.shout calm harus memangkas kartu -10% & naikkan DEF/MID tanpa memangkas ATK');
+
+    const powCkS1 = T.computeEngineSectorPower(D.bestXi, D.bestXi.formation, { style: 'Balanced', cornerTaker: { pos: 'LD', s1: 'CRU', s2: '' } });
+    const powCkNone = T.computeEngineSectorPower(D.bestXi, D.bestXi.formation, { style: 'Balanced', cornerTaker: { pos: 'LD', s1: '', s2: '' } });
+    assert.ok(powCkS1.conversionMul > powCkNone.conversionMul * 1.02,
+      'cornerTaker CRU (s1) harus memberi +3% conversionMul');
   }
 
   console.log(

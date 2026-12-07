@@ -680,17 +680,17 @@
   function evalPlayerForSlot(p, targetSlot, includeEnergy = true, repLevel = 3, ruleId = null, isHuman = true) {
     const compat = slotCompatFactor(p.pos, targetSlot, ruleId, p);
 
-    // #22444: wrongFoot (-5%) dicek pada slot dengan category===1 & side 'D' atau 'E' (termasuk wildcard 10/17)
+    // #20975 v9: wrongFoot (-5%) dicek pada SEMUA slot yang memiliki footSide ('D'/'E': LD/LE, ZD/ZE, MC_D/MC_E, PD/PE, wingback 10/17)
     let wrongFoot = false;
     const foot = (p.foot || 'D').toUpperCase();
     let checkSide = null;
     const ri = (ruleId !== null && ruleId !== undefined && C.RULE_SLOT_INFO && C.RULE_SLOT_INFO[ruleId])
       ? C.RULE_SLOT_INFO[ruleId] : null;
     if (ri) {
-      if (ri.cat === 1 && ri.side) checkSide = ri.side;
-    } else if (targetSlot === 'LD') {
+      if (ri.side) checkSide = ri.side;
+    } else if (targetSlot === 'LD' || targetSlot === 'ZD' || targetSlot === 'PD') {
       checkSide = 'D';
-    } else if (targetSlot === 'LE') {
+    } else if (targetSlot === 'LE' || targetSlot === 'ZE' || targetSlot === 'PE') {
       checkSide = 'E';
     }
     if (checkSide === 'D' && foot !== 'D' && foot !== 'A') wrongFoot = true;
@@ -1314,11 +1314,20 @@
     const shout = String(opts.shout || 'none').toLowerCase();
     const lockerHitPct = U.safeNum(opts.lockerHitPct, 0.0);
 
-    let sumG = 0, sumD = 0, sumM = 0, sumA = 0;
+    const useRealScale = (opts.realScale !== undefined) ? Boolean(opts.realScale) : Boolean(C && C._activeRealScale);
+    const fieldCurve = U.safeInt(opts.fieldCurve !== undefined ? opts.fieldCurve : (C && C._activeFieldCurve), 2);
+    const toRawEngine = (val) => {
+      const v = U.safeNum(val, 15);
+      if (!useRealScale) return v;
+      if (v > 99) return 85 + (v - 99) * 15;
+      return Math.max(1, Math.round(U.fromScale100(v, fieldCurve)));
+    };
+
+    let sumG = 0, sumD = 0, sumM = 0, sumMNoF9 = 0, sumA = 0;
+    let sumG_e = 0, sumD_e = 0, sumMNoF9_e = 0, sumA_e = 0, f9MidBonus_e = 0;
     let cntG = 0, cntD = 0, cntM = 0, cntA = 0;
-    const defList = [];
-    const midList = [];
-    const atkList = [];
+    const defList = [], midList = [], atkList = [];
+    const defList_e = [], midList_e = [], atkList_e = [];
     let f9MidBonus = 0;
 
     const xiList = (xiObj && Array.isArray(xiObj.xi)) ? xiObj.xi : [];
@@ -1326,6 +1335,7 @@
     const F9_ELIGIBLE_POS = ['MA', 'MO', 'ATA', 'A', 'SA']; // #42849 PartidaScreen picker
     let f9Applied = false;
     let midWeightNum = 0, midWeightDen = 0, atkRawSum = 0;
+    let midWeightNum_e = 0, atkRawSum_e = 0;
     let velCount = 0, amxCount = 0;
     let captainAge = U.safeNum(opts.captainAge, 0);
     let maxCapAge = -1, maxCapForce = -1;
@@ -1333,6 +1343,9 @@
       xiList.forEach((item, idx) => {
         const p = item.player || item;
         const sc = U.safeNum(item.score !== undefined ? item.score : p.force, 0);
+        const baseF = U.safeNum(p && (p.effForce !== undefined ? p.effForce : p.force), sc);
+        const engScaleRatio = (useRealScale && baseF > 0) ? (toRawEngine(baseF) / baseF) : 1.0;
+        const sc_e = sc * engScaleRatio;
         const rId = item.ruleId !== undefined ? item.ruleId : ruleSlots[idx];
         const ri = (C.RULE_SLOT_INFO && C.RULE_SLOT_INFO[rId]) || null;
         const sec = item.sectorCode || (ri ? ri.sec : (idx === 0 ? 'G' : 'M'));
@@ -1347,30 +1360,37 @@
           amxCount++;
           if (p && (p.s1 === 'VEL' || p.s2 === 'VEL')) velCount++;
         }
-        if (sec === 'G') { sumG += sc; cntG++; }
-        else if (sec === 'D') { defList.push(sc); }
+        if (sec === 'G') { sumG += sc; sumG_e += sc_e; cntG++; }
+        else if (sec === 'D') { defList.push(sc); defList_e.push(sc_e); }
         else if (sec === 'M') {
           midList.push(sc);
+          midList_e.push(sc_e);
           if (midList.length <= 5) {
             const isMidPm = Boolean(p && (p.s1 === 'PAS' || p.s2 === 'PAS' || p.s1 === 'ARM' || p.s2 === 'ARM'));
             const mw = isMidPm ? 1.5 : 1.0; // #36802/#36803
             midWeightNum += sc * mw;
+            midWeightNum_e += sc_e * mw;
             midWeightDen += mw;
           }
         }
         else if (sec === 'A') {
           if (atkList.length < 3) {
             atkRawSum += sc;
+            atkRawSum_e += sc_e;
           }
           const pPos = String((p && p.pos) || '').toUpperCase();
           if (f9Id && p && String(p.id) === f9Id && F9_ELIGIBLE_POS.includes(pPos)) {
             // #22453 effectiveSectors: f9Atk = 0.6, f9MidPlaymaker (PAS/ARM) = 0.5, f9MidOther = 0.35
             const isPm = (p.s1 === 'PAS' || p.s2 === 'PAS' || p.s1 === 'ARM' || p.s2 === 'ARM');
             atkList.push(sc * 0.6);
-            f9MidBonus += sc * (isPm ? 0.5 : 0.35);
+            atkList_e.push(sc_e * 0.6);
+            const f9Mul = isPm ? 0.5 : 0.35;
+            f9MidBonus += sc * f9Mul;
+            f9MidBonus_e += sc_e * f9Mul;
             f9Applied = true;
           } else {
             atkList.push(sc);
+            atkList_e.push(sc_e);
           }
         }
       });
@@ -1382,24 +1402,38 @@
       cntM = midSl.length;
       cntA = atkSl.length;
       sumD = defSl.reduce((a, b) => a + b, 0);
-      sumM = midSl.reduce((a, b) => a + b, 0) + f9MidBonus;
+      sumMNoF9 = midSl.reduce((a, b) => a + b, 0);
+      sumM = sumMNoF9 + f9MidBonus;
       sumA = atkSl.reduce((a, b) => a + b, 0);
+      sumD_e = defList_e.slice(0, 5).reduce((a, b) => a + b, 0);
+      sumMNoF9_e = midList_e.slice(0, 5).reduce((a, b) => a + b, 0);
+      sumA_e = atkList_e.slice(0, 3).reduce((a, b) => a + b, 0);
     } else {
       const sec = (xiObj && xiObj.sectors) || {};
       const shape = spec.shape || { D: 4, M: 3, A: 3 };
-      sumG = U.safeNum(sec.GK, 15); cntG = 1;
+      const gVal = U.safeNum(sec.GK, 15);
+      const dVal = U.safeNum(sec.DEF, 15);
+      const mVal = U.safeNum(sec.MID, 15);
+      const aVal = U.safeNum(sec.ATK, 15);
+      sumG = gVal; cntG = 1;
       cntD = Math.min(5, shape.D);
       cntM = Math.min(5, shape.M);
       cntA = Math.min(3, shape.A);
-      sumD = U.safeNum(sec.DEF, 15) * cntD;
-      sumM = U.safeNum(sec.MID, 15) * cntM;
-      sumA = U.safeNum(sec.ATK, 15) * cntA;
+      sumD = dVal * cntD;
+      sumMNoF9 = mVal * cntM;
+      sumM = sumMNoF9;
+      sumA = aVal * cntA;
       atkRawSum = sumA;
       midWeightNum = sumM;
       midWeightDen = Math.max(1, cntM);
+      sumG_e = toRawEngine(gVal);
+      sumD_e = toRawEngine(dVal) * cntD;
+      sumMNoF9_e = toRawEngine(mVal) * cntM;
+      sumA_e = toRawEngine(aVal) * cntA;
+      atkRawSum_e = sumA_e;
+      midWeightNum_e = sumMNoF9_e;
       if (!captainAge) captainAge = 28;
     }
-    if (!captainAge) captainAge = 25;
 
     const sfx = styleFx(opts.style || 'Balanced', xiList);
     const lockerMul = Math.max(0.96, 1.0 - lockerHitPct / 100.0);
@@ -1411,7 +1445,7 @@
     const condFatigueMul = condEnergyMul > 1.0 ? Math.max(0.95, 1.0 - 0.001 * ((condEnergyMul - 1.0) * 14.0)) : 1.0;
     const outfieldGlobalMul = lockerMul * chemMul * condFatigueMul;
 
-    // #22453 & #3700 Marking: markAdj (+0 / +0.04 / +0.08) masuk pembilang sumM sebelum /5.0 (0% DEF!)
+    // #20962 v9 Marking: sumMNoF9 * (1 + markAdj) + f9MidBonus, lalu / 5.0 (Light=0, Heavy=+4% MID, VeryHeavy=+8% MID)
     const isVeryHeavyMark = marking.includes('very') || marking.includes('sangat');
     const isHeavyMark = !isVeryHeavyMark && (marking.includes('heavy') || marking.includes('ketat'));
     const markAdj = isVeryHeavyMark ? 0.08 : (isHeavyMark ? 0.04 : 0.0);
@@ -1420,66 +1454,51 @@
     const minMidReq = String(spec.base || fk).startsWith('4-2-4') ? 2 : 3;
     const baseGk = (cntG > 0 ? sumG / cntG : 15.0);
     const baseDef = cntD >= 3 ? (sumD / 5.0) : 0.01;
-    const baseMid = cntM >= minMidReq ? ((sumM + markAdj) / 5.0) : 0.01;
+    const baseMid = cntM >= minMidReq ? ((sumMNoF9 * (1.0 + markAdj) + f9MidBonus) / 5.0) : 0.01;
     const baseAtk = cntA >= 1 ? (sumA / 3.0) : 0.01;
 
-    let rawGk = baseGk;
-    let rawDef = baseDef * outfieldGlobalMul;
-    let rawMid = baseMid * outfieldGlobalMul;
-    let rawAtk = baseAtk * outfieldGlobalMul;
+    const baseGk_e = (cntG > 0 ? sumG_e / cntG : toRawEngine(15.0));
+    const baseDef_e = cntD >= 3 ? (sumD_e / 5.0) : 0.01;
+    const baseMid_e = cntM >= minMidReq ? ((sumMNoF9_e * (1.0 + markAdj) + f9MidBonus_e) / 5.0) : 0.01;
+    const baseAtk_e = cntA >= 1 ? (sumA_e / 3.0) : 0.01;
+
+    // #20962 v9 FX.shout & shoutCost
+    const shoutRep = [1.0, 0.5, 0.0][Math.min(2, Math.max(0, U.safeInt(opts.shoutCount, 0)))];
+    let shoutVec = [0, 0, 0];
+    let shoutCardAdj = 0.0;
+    if (shout.includes('encourage') || shout.includes('incentivar')) {
+      shoutVec = [0.010, 0.012, 0.012];
+    } else if (shout.includes('demand') || shout.includes('cobrar')) {
+      shoutVec = [-0.008, 0.010, 0.012]; shoutCardAdj = 0.05;
+    } else if (shout.includes('fire') || shout.includes('incendiar') || shout.includes('motiv')) {
+      shoutVec = [0.0, 0.008, 0.012]; shoutCardAdj = 0.15;
+    } else if (shout.includes('focus') || shout.includes('concentrar') || shout.includes('tighten')) {
+      shoutVec = [0.012, 0.010, 0.006]; shoutCardAdj = -0.05;
+    } else if (shout.includes('praise') || shout.includes('elogiar')) {
+      shoutVec = [0.012, 0.004, -0.008];
+    } else if (shout.includes('calm') || shout.includes('calma')) {
+      shoutVec = [0.012, 0.006, 0.0]; shoutCardAdj = -0.10;
+    }
 
     // #22450 & #22453: Kapten TIDAK memberi +3% MID pasif; hanya aktif Babak 2 saat kalah (+6% >=28th, +3% <28th)
-    // serta memotong risiko kartu sepanjang laga (-10% >=28th, -5% <28th).
     const captainComebackPct = captainAge >= 28 ? 6 : 3;
     const captainCardCutPct = captainAge >= 28 ? 10 : 5;
-    if (opts.secondHalf && opts.losing) {
-      rawMid *= (1.0 + captainComebackPct / 100.0);
-    }
-
-    if (isHome && crowdOver70) {
-      rawMid *= 1.02;
-    }
-
-    // OTA #22453 (#3652 morale: 0.03): hanya sektor MID
-    if (opts.morale !== undefined && opts.morale !== null && Number(opts.morale) !== 0) {
-      const mVal = U.clamp(U.safeNum(opts.morale, 0), -1.0, 1.0);
-      rawMid *= (1.0 + 0.03 * mVal);
-    }
-
     const speedRatio = amxCount > 0 ? (velCount / amxCount) : 0.33;
     let convBonusPct = 0.0;
     const stCfg = C.STYLE_EFFECTS && C.STYLE_EFFECTS[sfx.key];
-    if (stCfg) {
-      const [dMod, mMod, aMod] = stCfg.sec;
-      rawDef *= 1.0 + (dMod > 0 ? dMod * sfx.fit : dMod);
-      rawMid *= 1.0 + (mMod > 0 ? mMod * sfx.fit : mMod);
-      rawAtk *= 1.0 + (aMod > 0 ? aMod * sfx.fit : aMod);
-    } else if (sfx.key === 'offensive') {
-      rawAtk *= 1.08;
-      rawDef *= 0.92;
-    } else if (sfx.key === 'defensive') {
-      rawAtk *= 0.92;
-      rawDef *= 1.08;
-    } else if (sfx.key === 'counter') {
-      rawMid *= 0.94;
-      // #22454: Counter-Attack konversi + (0.06 + 0.06 * speedRatio) berdasarkan rasio pemain VEL di lini A/M/X
+    if (sfx.key === 'counter') {
       convBonusPct = U.roundTo((0.06 + 0.06 * speedRatio) * 100.0, 1);
     }
 
-    // OTA 2.1.0 (#3988 FX.line & FX.pass + #23507 effectiveSectors): diterapkan setelah style & sebelum focus/clamp ±8%
     const lineKey = normalizeDefenseLine(opts.defenseLine !== undefined ? opts.defenseLine : opts.line);
     const passKey = normalizePassStyle(opts.passStyle !== undefined ? opts.passStyle : opts.pass);
     const lineTable = C.MATCH_LINE_MUL || { low: [0.08, -0.06, -0.04], normal: [0, 0, 0], high: [-0.08, 0.06, 0.04] };
     const passTable = C.MATCH_PASS_MUL || { short: [0, 0.06, -0.04], mixed: [0, 0, 0], long: [0, -0.06, 0.05] };
     const lm = lineTable[lineKey] || [0, 0, 0];
     const pm = passTable[passKey] || [0, 0, 0];
-    rawDef *= (1.0 + lm[0]) * (1.0 + pm[0]);
-    rawMid *= (1.0 + lm[1]) * (1.0 + pm[1]);
-    rawAtk *= (1.0 + lm[2]) * (1.0 + pm[2]);
 
-    // #3700 & #22453 Marking card multipliers: Light 0.80x (+30 den), Heavy 1.05x (+10 den), Very Heavy 1.35x (+0 den)
     let cardRiskLabel = 'Rendah (merah 0.80×, kuning lebih jarang)';
-    const staminaDrainLabel = 'Normal'; // #3700: Light/Heavy/Very Heavy semua memiliki kelelahan Normal
+    const staminaDrainLabel = 'Normal';
     let redMarkMul = 0.80;
     if (isVeryHeavyMark) {
       redMarkMul = 1.35;
@@ -1488,53 +1507,41 @@
       redMarkMul = 1.05;
       cardRiskLabel = 'Sedang (merah 1.05× · fullback assist+)';
     }
-    const shoutCardMul = (shout.includes('calm') || shout.includes('calma')) ? 0.85 : 1.0;
+    const shoutCardMul = Math.max(0.5, 1.0 + shoutCardAdj);
     const styleCardMul = sfx.card !== undefined ? sfx.card : 1.0;
     const baseCardM = U.safeNum(opts.cardMul, 1.0);
     const redProb = Math.min(0.35, 0.045 * redMarkMul * (1.0 - captainCardCutPct / 100.0) * shoutCardMul * Math.max(0.5, baseCardM * styleCardMul));
-    if (!opts.skipRedMul && ((opts.cardMul !== undefined && opts.cardMul !== null) || styleCardMul !== 1.0)) {
-      const redMul = 1.0 - redProb * 0.14;
-      rawDef *= redMul;
-      rawMid *= redMul;
-      rawAtk *= redMul;
-    }
-
-    // #3700 6 Shout resmi OTA 2.1.0 (tergantung status skor saat diteriakkan)
-    const scoreState = String(opts.scoreState || 'tied').toLowerCase();
-    const isWinState = scoreState.includes('win') || scoreState.includes('lead') || scoreState.includes('unggul');
-    const isLoseState = scoreState.includes('los') || scoreState.includes('trail') || scoreState.includes('kalah');
-    if (shout.includes('encourage') || shout.includes('incentivar')) {
-      rawMid *= isWinState ? 1.010 : 1.015;
-    } else if (shout.includes('demand') || shout.includes('cobrar')) {
-      if (isWinState) { rawDef *= 0.985; rawMid *= 0.990; }
-      else rawAtk *= 1.015;
-    } else if (shout.includes('fire') || shout.includes('incendiar') || shout.includes('motiv')) {
-      if (isLoseState) rawAtk *= 1.020;
-      else if (!isWinState) rawAtk *= 1.010;
-    } else if (shout.includes('focus') || shout.includes('concentrar') || shout.includes('tighten')) {
-      rawDef *= isWinState ? 1.015 : 1.008;
-    } else if (shout.includes('praise') || shout.includes('elogiar')) {
-      if (isLoseState) rawMid *= 0.990;
-      else rawMid *= 1.012;
-    } else if (shout.includes('calm') || shout.includes('calma')) {
-      rawDef *= 1.005;
-    }
+    const applyRedPenalty = !opts.skipRedMul && ((opts.cardMul !== undefined && opts.cardMul !== null) || styleCardMul !== 1.0);
 
     const bugInfo = (C.FORMATION_BUGS && C.FORMATION_BUGS[fk]) || null;
 
-    // #22455 keeperSaveMul (REF/COL + SAI), #36800 Wings Crosser (tanpa MD/ME), #22465 shooterWeight (top 1.4, star 1.25)
+    // #22455 keeperSaveMul (REF/COL + SAI), #36800 Wings Crosser (tanpa MD/ME), #20988 pickShooter + corner/FK conversionMul
     let wingCrossers = 0;
     let centerPlaymakers = 0;
     let finAttackers = 0;
     let gkSaveBonus = 0.0;
-    let shooterNum = 0;
-    let shooterDen = 0;
+    let shooterNum = 0, shooterDen = 0;
+    let shooterNum_e = 0;
+    let finPickW = 0, totPickW = 0;
     if (xiList.length) {
+      let outSumE = 0, outCntE = 0;
       for (const item of xiList) {
+        const p = item.player || item;
+        const sec = item.sectorCode || 'M';
+        if (sec !== 'G' && sec !== 'X') {
+          const sc = U.safeNum(item.score !== undefined ? item.score : p.force, 0);
+          const baseF = U.safeNum(p && (p.effForce !== undefined ? p.effForce : p.force), sc);
+          outSumE += (useRealScale && baseF > 0) ? sc * (toRawEngine(baseF) / baseF) : sc;
+          outCntE++;
+        }
+      }
+      const avgOutE = outCntE > 0 ? outSumE / outCntE : 15;
+      xiList.forEach((item, idx) => {
         const p = item.player || item;
         const pos = String(p.pos || item.slot || '').toUpperCase();
         const s1 = String(p.s1 || '').toUpperCase();
         const s2 = String(p.s2 || '').toUpperCase();
+        const rId = item.ruleId !== undefined ? item.ruleId : ruleSlots[idx];
         const sec = item.sectorCode || 'M';
         if (sec === 'G') {
           if (s1 === 'REF' || s1 === 'COL') gkSaveBonus += 0.04;
@@ -1558,55 +1565,123 @@
           if (p && p.top) w *= 1.4;
           else if (isPlayerStar(p)) w *= 1.25;
           const sc = U.safeNum(item.score !== undefined ? item.score : p.force, 0);
+          const baseF = U.safeNum(p && (p.effForce !== undefined ? p.effForce : p.force), sc);
+          const sc_e = (useRealScale && baseF > 0) ? sc * (toRawEngine(baseF) / baseF) : sc;
           shooterNum += sc * w;
+          shooterNum_e += sc_e * w;
           shooterDen += w;
-        }
-      }
-    }
-    const shooterVal = shooterDen > 0
-      ? shooterNum / shooterDen
-      : U.safeNum(xiObj && xiObj.avgScore, (rawGk + rawDef + rawMid + rawAtk) / 4);
-    const finBonusMul = 1.0 + Math.min(0.05, finAttackers * 0.025);
-    const gkSaveMul = U.clamp(1.0 + gkSaveBonus, 0.92, 1.08);
-    const conversionMul = 0.965 * U.clamp((1.0 + convBonusPct / 100.0) * finBonusMul, 0.88, 1.12);
 
-    // #22453 effectiveSectors (+ #36802/#36803):
-    // Focus Center: atk *= (0.8 + 0.2 * (midWeightedAvg / atkPerPlayerAvg)), bobot PAS/ARM di MID = 1.5x
-    // Focus Wings: rawAtk * (wingCrossers > 0 ? 1 + 0.02*min(3, wingCrossers) : 0.96)
-    // Clamp ±8% terhadap baseDef/baseMid/baseAtk TERLEBIH DAHULU, BARU kalikan altMul di luar clamp (#22453 L1159-1204)!
+          // Exact #20988 pickShooter expected probability weighting for shooterFin (+5%)
+          let pw = (rId !== undefined && rId !== null)
+            ? (rId <= 9 ? 1 : rId === 10 ? 8 : rId <= 13 ? 4 : rId <= 17 ? 8 : 22)
+            : (sec === 'D' ? 1 : sec === 'M' ? 5 : 22);
+          if (s1 === 'FIN' || s2 === 'FIN') pw += 4;
+          else if (s1 === 'CAB' || s2 === 'CAB') pw += 2;
+          const rel = Math.max(0.4, Math.min(2.5, sc_e / Math.max(0.1, avgOutE)));
+          pw *= Math.pow(rel, 1.5) * ((p && p.top) ? 1.4 : isPlayerStar(p) ? 1.25 : 1.0);
+          totPickW += pw;
+          if (s1 === 'FIN' || s2 === 'FIN') finPickW += pw;
+        }
+      });
+    }
+
+    const finProb = totPickW > 0 ? (finPickW / totPickW) : 0;
+    const finBonusMul = totPickW > 0
+      ? (1.0 + 0.05 * finProb)
+      : (1.0 + Math.min(0.05, finAttackers * 0.025));
+
+    // Set piece takers (#20988 cornerTaker CRU +3%/+1.5% & freeKickTaker FIN +2%)
+    let cornerMul = 1.0, fkMul = 1.0;
+    const xiPlayersSp = xiList.map(it => it.player || it).filter(Boolean);
+    if (xiPlayersSp.length) {
+      const ckP = opts.cornerTaker || [...xiPlayersSp].sort((a, b) => ((b.s1 === 'CRU' || b.s2 === 'CRU' ? 1 : 0) - (a.s1 === 'CRU' || a.s2 === 'CRU' ? 1 : 0)) || ((b.force || 0) - (a.force || 0)))[0];
+      if (ckP) {
+        if (ckP.s1 === 'CRU') cornerMul = 1.03;
+        else if (ckP.s2 === 'CRU') cornerMul = 1.015;
+      }
+      const fkP = opts.freeKickTaker || [...xiPlayersSp].sort((a, b) => ((b.s1 === 'FIN' ? 2 : b.pos !== 'G' ? 1 : 0) - (a.s1 === 'FIN' ? 2 : a.pos !== 'G' ? 1 : 0)) || ((b.force || 0) - (a.force || 0)))[0];
+      if (fkP && (fkP.s1 === 'FIN' || fkP.s2 === 'FIN')) fkMul = 1.02;
+    }
+
+    const gkSaveMul = U.clamp(1.0 + gkSaveBonus, 0.92, 1.08);
+    const conversionMul = 0.965 * U.clamp((1.0 + convBonusPct / 100.0) * finBonusMul * cornerMul * fkMul, 0.88, 1.12);
+
     const clampCap = (val, base) => base > 0 ? U.clamp(val, base * 0.92, base * 1.08) : val;
     const focusOpt = String(opts.focus || opts.attackFocus || '').toLowerCase();
-    const midWeightedAvg = midWeightDen > 0 ? (midWeightNum / midWeightDen) : 0;
-    const atkPerPlayerAvg = cntA > 0 ? (atkRawSum / cntA) : 0;
-    const centerRatioMul = (midWeightedAvg > 0 && atkPerPlayerAvg > 0)
-      ? (0.8 + 0.2 * (midWeightedAvg / atkPerPlayerAvg))
-      : 1.0;
-    const rawAtkCenter = rawAtk * centerRatioMul;
     const wingMul = wingCrossers > 0 ? (1.0 + 0.02 * Math.min(3, wingCrossers)) : 0.96;
-    const rawAtkWings = rawAtk * wingMul;
 
-    rawDef = clampCap(rawDef, baseDef) * altMul;
-    rawMid = clampCap(rawMid, baseMid) * altMul;
-    const atkCenter = clampCap(rawAtkCenter, baseAtk) * altMul;
-    const atkWings = clampCap(rawAtkWings, baseAtk) * altMul;
-    rawAtk = clampCap(rawAtk, baseAtk) * altMul;
+    function finalizeScaleSectors(bGk, bDef, bMid, bAtk, mWNum, aRawS) {
+      let rDef = bDef * outfieldGlobalMul;
+      let rMid = bMid * outfieldGlobalMul;
+      let rAtk = bAtk * outfieldGlobalMul;
+      if (opts.secondHalf && opts.losing) rMid *= (1.0 + captainComebackPct / 100.0);
+      if (isHome && crowdOver70) rMid *= 1.02;
+      if (opts.morale !== undefined && opts.morale !== null && Number(opts.morale) !== 0) {
+        rMid *= (1.0 + 0.03 * U.clamp(U.safeNum(opts.morale, 0), -1.0, 1.0));
+      }
+      if (stCfg) {
+        const [dMod, mMod, aMod] = stCfg.sec;
+        rDef *= 1.0 + (dMod > 0 ? dMod * sfx.fit : dMod);
+        rMid *= 1.0 + (mMod > 0 ? mMod * sfx.fit : mMod);
+        rAtk *= 1.0 + (aMod > 0 ? aMod * sfx.fit : aMod);
+      } else if (sfx.key === 'offensive') { rAtk *= 1.08; rDef *= 0.92; }
+      else if (sfx.key === 'defensive') { rAtk *= 0.92; rDef *= 1.08; }
+      else if (sfx.key === 'counter') { rMid *= 0.94; }
 
-    let effAtk = rawAtk;
-    if (focusOpt.includes('wing') || focusOpt.includes('sayap')) effAtk = atkWings;
-    else if (focusOpt.includes('center') || focusOpt.includes('tengah')) effAtk = atkCenter;
+      rDef *= (1.0 + lm[0]) * (1.0 + pm[0]);
+      rMid *= (1.0 + lm[1]) * (1.0 + pm[1]);
+      rAtk *= (1.0 + lm[2]) * (1.0 + pm[2]);
 
-    const totalPower = rawDef + rawMid + effAtk + rawGk * 0.35;
+      if (applyRedPenalty) {
+        const redMul = 1.0 - redProb * 0.14;
+        rDef *= redMul; rMid *= redMul; rAtk *= redMul;
+      }
+
+      if (shoutRep > 0) {
+        rDef *= (1.0 + shoutVec[0] * shoutRep);
+        rMid *= (1.0 + shoutVec[1] * shoutRep);
+        rAtk *= (1.0 + shoutVec[2] * shoutRep);
+      }
+
+      const mAvgW = midWeightDen > 0 ? (mWNum / midWeightDen) : 0;
+      const aAvgP = cntA > 0 ? (aRawS / cntA) : 0;
+      const cRatioMul = (mAvgW > 0 && aAvgP > 0) ? (0.8 + 0.2 * (mAvgW / aAvgP)) : 1.0;
+
+      const fDef = clampCap(rDef, bDef) * altMul;
+      const fMid = clampCap(rMid, bMid) * altMul;
+      const fAtkCenter = clampCap(rAtk * cRatioMul, bAtk) * altMul;
+      const fAtkWings = clampCap(rAtk * wingMul, bAtk) * altMul;
+      const fAtk = clampCap(rAtk, bAtk) * altMul;
+      return { GK: bGk, DEF: fDef, MID: fMid, ATK: fAtk, atkCenter: fAtkCenter, atkWings: fAtkWings };
+    }
+
+    const dispS = finalizeScaleSectors(baseGk, baseDef, baseMid, baseAtk, midWeightNum, atkRawSum);
+    const engS = finalizeScaleSectors(baseGk_e, baseDef_e, baseMid_e, baseAtk_e, midWeightNum_e, atkRawSum_e);
+
+    const shooterVal = shooterDen > 0
+      ? shooterNum / shooterDen
+      : U.safeNum(xiObj && xiObj.avgScore, (dispS.GK + dispS.DEF + dispS.MID + dispS.ATK) / 4);
+    const shooterVal_e = shooterDen > 0
+      ? shooterNum_e / shooterDen
+      : toRawEngine(U.safeNum(xiObj && xiObj.avgScore, (dispS.GK + dispS.DEF + dispS.MID + dispS.ATK) / 4));
+
+    let effAtk = dispS.ATK;
+    let effAtk_e = engS.ATK;
+    if (focusOpt.includes('wing') || focusOpt.includes('sayap')) { effAtk = dispS.atkWings; effAtk_e = engS.atkWings; }
+    else if (focusOpt.includes('center') || focusOpt.includes('tengah')) { effAtk = dispS.atkCenter; effAtk_e = engS.atkCenter; }
+
+    const totalPower = dispS.DEF + dispS.MID + effAtk + dispS.GK * 0.35;
 
     return {
       formation: fk,
       shape: { D: cntD, M: cntM, A: cntA },
-      GK: U.roundTo(rawGk, 1),
-      DEF: U.roundTo(rawDef, 1),
-      MID: U.roundTo(rawMid, 1),
+      GK: U.roundTo(dispS.GK, 1),
+      DEF: U.roundTo(dispS.DEF, 1),
+      MID: U.roundTo(dispS.MID, 1),
       ATK: U.roundTo(effAtk, 1),
-      rawATK: U.roundTo(rawAtk, 1),
-      atkCenter: U.roundTo(atkCenter, 1),
-      atkWings: U.roundTo(atkWings, 1),
+      rawATK: U.roundTo(dispS.ATK, 1),
+      atkCenter: U.roundTo(dispS.atkCenter, 1),
+      atkWings: U.roundTo(dispS.atkWings, 1),
       wingCrossers,
       centerPlaymakers,
       finBonusMul: U.roundTo(finBonusMul, 4),
@@ -1621,6 +1696,16 @@
       captainCardCutPct,
       altMul: U.roundTo(altMul, 4),
       shooterVal: U.roundTo(shooterVal, 1),
+      engineSec: {
+        GK: U.roundTo(engS.GK, 2),
+        DEF: U.roundTo(engS.DEF, 2),
+        MID: U.roundTo(engS.MID, 2),
+        ATK: U.roundTo(effAtk_e, 2),
+        rawATK: U.roundTo(engS.ATK, 2),
+        atkCenter: U.roundTo(engS.atkCenter, 2),
+        atkWings: U.roundTo(engS.atkWings, 2),
+        shooterVal: U.roundTo(shooterVal_e, 2),
+      },
       totalPower: U.roundTo(totalPower, 1),
       convBonusPct,
       cardRiskLabel,
@@ -1837,27 +1922,46 @@
     const condRef = (opts.autoCond || opts.cond) ? resolveMatchCondFactors(opts.autoCond || opts.cond, isHome, neutral) : null;
     const missMul = Math.max(0.8, U.safeNum(opts.missMul, condRef ? condRef.missMul : 1.0));
 
+    const useRealScale = (opts.realScale !== undefined) ? Boolean(opts.realScale) : Boolean(C && C._activeRealScale);
+    const fieldCurve = U.safeInt(opts.fieldCurve !== undefined ? opts.fieldCurve : (C && C._activeFieldCurve), 2);
+    const toRawScale = (v) => {
+      const n = U.safeNum(v, 30);
+      if (!useRealScale) return n;
+      return n > 99 ? (85 + (n - 99) * 15) : Math.max(1, U.fromScale100(n, fieldCurve));
+    };
+    const pickSec = (pow, focusStr) => {
+      const src = (pow && pow.engineSec) ? pow.engineSec : null;
+      if (src) {
+        const aVal = focusStr.includes('wing')
+          ? U.safeNum(src.atkWings, src.ATK)
+          : U.safeNum(src.atkCenter, (src.ATK * 0.8 + src.MID * 0.2));
+        return {
+          GK: U.safeNum(src.GK, 20) / 10,
+          DEF: U.safeNum(src.DEF, 20) / 10,
+          MID: U.safeNum(src.MID, 20) / 10,
+          ATK: aVal / 10,
+          shooter: U.safeNum(src.shooterVal, 22) / 10,
+        };
+      }
+      const aDisp = focusStr.includes('wing')
+        ? U.safeNum(pow && pow.atkWings, pow && pow.ATK)
+        : U.safeNum(pow && pow.atkCenter, ((pow && pow.ATK || 30) * 0.8 + (pow && pow.MID || 30) * 0.2));
+      return {
+        GK: toRawScale(U.safeNum(pow && pow.GK, 35)) / 10,
+        DEF: toRawScale(U.safeNum(pow && pow.DEF, 30)) / 10,
+        MID: toRawScale(U.safeNum(pow && pow.MID, 30)) / 10,
+        ATK: toRawScale(aDisp) / 10,
+        shooter: toRawScale(U.safeNum(pow && pow.shooterVal, 40)) / 10,
+      };
+    };
     const uAtk = focus.includes('wing')
-      ? U.safeNum(uPow.atkWings, uPow.ATK)
-      : U.safeNum(uPow.atkCenter, (uPow.ATK * 0.8 + uPow.MID * 0.2));
+      ? U.safeNum(uPow && uPow.atkWings, uPow && uPow.ATK)
+      : U.safeNum(uPow && uPow.atkCenter, (((uPow && uPow.ATK) || 30) * 0.8 + ((uPow && uPow.MID) || 30) * 0.2));
     const oAtk = oFocus.includes('wing')
-      ? U.safeNum(oPow.atkWings, oPow.ATK)
-      : U.safeNum(oPow.atkCenter, (oPow.ATK * 0.8 + oPow.MID * 0.2));
-
-    const uSec = {
-      GK: U.safeNum(uPow.GK, 35) / 10,
-      DEF: U.safeNum(uPow.DEF, 30) / 10,
-      MID: U.safeNum(uPow.MID, 30) / 10,
-      ATK: uAtk / 10,
-      shooter: U.safeNum(uPow.shooterVal, 40) / 10,
-    };
-    const oSec = {
-      GK: U.safeNum(oPow.GK, 35) / 10,
-      DEF: U.safeNum(oPow.DEF, 30) / 10,
-      MID: U.safeNum(oPow.MID, 30) / 10,
-      ATK: oAtk / 10,
-      shooter: U.safeNum(oPow.shooterVal, 40) / 10,
-    };
+      ? U.safeNum(oPow && oPow.atkWings, oPow && oPow.ATK)
+      : U.safeNum(oPow && oPow.atkCenter, (((oPow && oPow.ATK) || 30) * 0.8 + ((oPow && oPow.MID) || 30) * 0.2));
+    const uSec = pickSec(uPow, focus);
+    const oSec = pickSec(oPow, oFocus);
 
     // #22454 conversionMul: 0.965 * clamp(0.88, 1.12, counterMul * finBonusMul * ...)
     const uFinMul = U.safeNum(uPow.finBonusMul, 1.025);

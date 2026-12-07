@@ -28,7 +28,7 @@
 
   function scaleSectorPow(pow, factor) {
     if (!pow || factor === 1) return pow;
-    return {
+    const out = {
       ...pow,
       ATK: pow.ATK * factor,
       MID: pow.MID * factor,
@@ -36,6 +36,17 @@
       atkCenter: (pow.atkCenter !== undefined ? pow.atkCenter : pow.ATK) * factor,
       atkWings: (pow.atkWings !== undefined ? pow.atkWings : pow.ATK) * factor,
     };
+    if (pow.engineSec) {
+      out.engineSec = {
+        ...pow.engineSec,
+        ATK: pow.engineSec.ATK * factor,
+        MID: pow.engineSec.MID * factor,
+        DEF: pow.engineSec.DEF * factor,
+        atkCenter: (pow.engineSec.atkCenter !== undefined ? pow.engineSec.atkCenter : pow.engineSec.ATK) * factor,
+        atkWings: (pow.engineSec.atkWings !== undefined ? pow.engineSec.atkWings : pow.engineSec.ATK) * factor,
+      };
+    }
+    return out;
   }
 
   function runLeagueMonteCarlo(leagueInput, opts = {}) {
@@ -391,7 +402,7 @@
         const isF = Boolean(hc && p.nationality && !U.sameCountry(p.nationality, hc));
         const saleVal = Math.max(0, U.safeNum(p.estRealSale, U.safeNum(p.marketValue, 0)));
         let sellScore = (inXi ? -15 : 25) + (p.isDeclining ? 20 : 0) + (p.isTrap ? 18 : 0) + (isF && curForeign >= fCap ? 22 : 0) + (gap <= 2 ? 8 : 0) + (saleVal / 5e6);
-        return { p, saleVal, isF, sellScore };
+        return { p, saleVal, isF, isForeign: isF, sellScore };
       })
       .sort((a, b) => b.sellScore - a.sellScore);
     const sellPool = [];
@@ -572,16 +583,45 @@
   function computeSideLanceRatesMC(attPow, defPow, attIsHome, neutral, attFocus, attStyle, missMul = 1.0) {
     const foc = String(attFocus || 'Center').toLowerCase();
     const st = String(attStyle || 'Balanced').toLowerCase();
-    const attAtk = foc.includes('wing')
-      ? U.safeNum(attPow.atkWings, attPow.ATK)
-      : U.safeNum(attPow.atkCenter, (attPow.ATK * 0.8 + attPow.MID * 0.2));
-    const aGK = U.safeNum(attPow.GK, 35) / 10;
-    const aMID = U.safeNum(attPow.MID, 30) / 10;
-    const aATK = attAtk / 10;
-    const aShoot = U.safeNum(attPow.shooterVal, 40) / 10;
-    const dGK = U.safeNum(defPow.GK, 35) / 10;
-    const dDEF = U.safeNum(defPow.DEF, 30) / 10;
-    const dMID = U.safeNum(defPow.MID, 30) / 10;
+    const toRawScale = (v) => {
+      const n = U.safeNum(v, 30);
+      if (!C._activeRealScale) return n;
+      return n > 99 ? (85 + (n - 99) * 15) : Math.max(1, U.fromScale100(n, C._activeFieldCurve || 2));
+    };
+    const pickSec = (pow, fStr) => {
+      const src = (pow && pow.engineSec) ? pow.engineSec : null;
+      if (src) {
+        const aVal = fStr.includes('wing')
+          ? U.safeNum(src.atkWings, src.ATK)
+          : U.safeNum(src.atkCenter, (src.ATK * 0.8 + src.MID * 0.2));
+        return {
+          GK: U.safeNum(src.GK, 20) / 10,
+          DEF: U.safeNum(src.DEF, 20) / 10,
+          MID: U.safeNum(src.MID, 20) / 10,
+          ATK: aVal / 10,
+          shooter: U.safeNum(src.shooterVal, 22) / 10,
+        };
+      }
+      const aDisp = fStr.includes('wing')
+        ? U.safeNum(pow && pow.atkWings, pow && pow.ATK)
+        : U.safeNum(pow && pow.atkCenter, (((pow && pow.ATK) || 30) * 0.8 + ((pow && pow.MID) || 30) * 0.2));
+      return {
+        GK: toRawScale(U.safeNum(pow && pow.GK, 35)) / 10,
+        DEF: toRawScale(U.safeNum(pow && pow.DEF, 30)) / 10,
+        MID: toRawScale(U.safeNum(pow && pow.MID, 30)) / 10,
+        ATK: toRawScale(aDisp) / 10,
+        shooter: toRawScale(U.safeNum(pow && pow.shooterVal, 40)) / 10,
+      };
+    };
+    const attS = pickSec(attPow, foc);
+    const defS = pickSec(defPow, 'center');
+    const aGK = attS.GK;
+    const aMID = attS.MID;
+    const aATK = attS.ATK;
+    const aShoot = attS.shooter;
+    const dGK = defS.GK;
+    const dDEF = defS.DEF;
+    const dMID = defS.MID;
 
     const homeMid = C.MATCH_HOME_MID !== undefined ? C.MATCH_HOME_MID : 0.3;
     const homeShot = C.MATCH_HOME_SHOT !== undefined ? C.MATCH_HOME_SHOT : 0.0;
@@ -767,7 +807,7 @@
     const mCnt = Math.min(5, shape.M || 3);
     const aCnt = Math.min(3, shape.A || 3);
     const baseDef = (avgForce * 1.02 * dCnt * jitter()) / 5.0;
-    const baseMid = (avgForce * 1.02 * mCnt * jitter() + 0.04) / 5.0;
+    const baseMid = (avgForce * 1.02 * mCnt * jitter() * 1.04) / 5.0;
     const baseAtk = (avgForce * 1.02 * aCnt * jitter()) / 3.0;
 
     let rawDef = baseDef;
@@ -803,6 +843,11 @@
     const oppFocus = rnd() < 0.42 ? 'Wings' : 'Center';
     const atkCenter = clampCap(rawAtk * (0.8 + 0.2 * (mCnt > 0 ? (baseMid * 5 / mCnt) / Math.max(1, baseAtk * 3 / aCnt) : 1.0)), baseAtk);
     const atkWings = clampCap(rawAtk * 1.02, baseAtk);
+    const shooterV = avgForce * 1.06;
+    const oppAtkFinal = oppFocus === 'Wings' ? atkWings : atkCenter;
+    const engScaleRatio = (C._activeRealScale && avgForce > 0)
+      ? Math.max(1, Math.round(avgForce > 99 ? (85 + (avgForce - 99) * 15) : U.fromScale100(avgForce, C._activeFieldCurve || 2))) / avgForce
+      : 1.0;
 
     return {
       oppStyle,
@@ -811,10 +856,19 @@
         GK: baseGk,
         DEF: rawDef,
         MID: rawMid,
-        ATK: oppFocus === 'Wings' ? atkWings : atkCenter,
+        ATK: oppAtkFinal,
         atkCenter,
         atkWings,
-        shooterVal: avgForce * 1.06,
+        shooterVal: shooterV,
+        engineSec: {
+          GK: baseGk * engScaleRatio,
+          DEF: rawDef * engScaleRatio,
+          MID: rawMid * engScaleRatio,
+          ATK: oppAtkFinal * engScaleRatio,
+          atkCenter: atkCenter * engScaleRatio,
+          atkWings: atkWings * engScaleRatio,
+          shooterVal: shooterV * engScaleRatio,
+        },
         gkSaveMul: 1.03,
         finBonusMul: 1.025,
         conversionMul: 0.965 * U.clamp((1.0 + convBonus) * 1.025, 0.88, 1.12),
@@ -838,6 +892,11 @@
     if (!list.length) {
       return { iterationsPerForm: 0, totalMatches: 0, elapsedMs: 0, bestOverall: null, bestGreatFit: null, markingCompare: [], styleRankTop: [], rows: [] };
     }
+    const prevRs = C._activeRealScale;
+    const prevFc = C._activeFieldCurve;
+    if (opts.realScale !== undefined) C._activeRealScale = Boolean(opts.realScale);
+    if (opts.fieldCurve !== undefined) C._activeFieldCurve = U.safeInt(opts.fieldCurve, C._activeFieldCurve || 2);
+    try {
 
     const iterationsPerForm = U.clamp(U.safeInt(opts.iterationsPerForm, 400), 50, 3000);
     const foreignCap = U.safeInt(opts.foreignCap, 7);
@@ -1029,6 +1088,10 @@
       styleRankTop,
       rows,
     };
+    } finally {
+      C._activeRealScale = prevRs;
+      C._activeFieldCurve = prevFc;
+    }
   }
 
   /**
@@ -1041,6 +1104,11 @@
     if (!list.length || !oppXi) {
       return { iterations: 0, elapsedMs: 0, best: null, warRecMc: null, candidates: [], markingCompare: [], styleCompareMc: [], aiStyleProbs: [] };
     }
+    const prevRs = C._activeRealScale;
+    const prevFc = C._activeFieldCurve;
+    if (opts.realScale !== undefined) C._activeRealScale = Boolean(opts.realScale);
+    if (opts.fieldCurve !== undefined) C._activeFieldCurve = U.safeInt(opts.fieldCurve, C._activeFieldCurve || 2);
+    try {
 
     const iterations = U.clamp(U.safeInt(opts.iterations, 1000), 200, 5000);
     const isHome = opts.isHome !== undefined ? Boolean(opts.isHome) : true;
@@ -1303,6 +1371,10 @@
       markingCompare,
       styleCompareMc,
     };
+    } finally {
+      C._activeRealScale = prevRs;
+      C._activeFieldCurve = prevFc;
+    }
   }
 
   LF.quant = {

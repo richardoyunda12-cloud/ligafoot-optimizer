@@ -140,7 +140,9 @@ function runTab3UniversalMC(iterOverride) {
     repLevel: (D.meta && D.meta.repLevel) !== undefined ? D.meta.repLevel : 3,
     rotationMode: xiMode === 'rot',
     activeFormationRaw: rawAct,
-    marking: 'Heavy',
+    marking: 'Very Heavy',
+    realScale: Boolean(D.meta && D.meta.realScale),
+    fieldCurve: (D.meta && D.meta.fieldCurve) || 1,
   }).then(res => {
     tab3McCache[cacheKey] = res;
     if (myId === tab3McRunId) renderTab3UniversalMcResult(res);

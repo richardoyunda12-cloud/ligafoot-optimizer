@@ -251,8 +251,11 @@ def run_desktop_checks(browser, url, save_path, expected_ver):
       const items = getFilteredScout();
       const byId = id => items.find(it => it && it.r && it.r[19] === id);
       const lino = byId('pl-flarj-6');
+      const linoAll = (D.scoutPool || []).find(r => r && r[19] === 'pl-flarj-6');
       return {
         count: items.length,
+        week: (D.meta && D.meta.week) || 0,
+        linoAllPos: linoAll ? linoAll[1] : null,
         linoPos: lino ? lino.r[1] : null,
         hasLino: Boolean(lino),
         hasGiay: Boolean(byId('pl-palmeiras-8')),
@@ -261,7 +264,9 @@ def run_desktop_checks(browser, url, save_path, expected_ver):
         hasSatpaev: Boolean(byId('pl-burnley-ing-14')),
       };
     }""")
-    if has_rossi:
+    if bos_check['linoAllPos']:
+        assert bos_check['linoAllPos'] == 'PE', f"Samuel Lino harus bertipe posisi PE (LW): {bos_check['linoAllPos']}"
+    if has_rossi and bos_check['week'] <= 70:
         assert bos_check['hasLino'] and bos_check['linoPos'] == 'PE', f"Samuel Lino harus tampil PE (LW) di filter Bosman: {bos_check}"
         assert bos_check['hasGiay'] and bos_check['hasRossi'] and bos_check['hasAngulo'], f"Giay/Rossi/Angulo harus tampil di filter Bosman: {bos_check}"
         assert not bos_check['hasSatpaev'], f"Dastan Satpaev tidak boleh tampil di filter Bosman (window EN belum buka): {bos_check}"

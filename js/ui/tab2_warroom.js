@@ -175,9 +175,11 @@ function triggerWarRoomMatchMC(fx, optsState = {}) {
     recFocus: m.attackFocus || 'Center',
     recMarking: m.markingKey || m.marking || 'Heavy',
     recFalseNineId: (m.falseNine && m.falseNineTarget) ? m.falseNineTarget.id : null,
-    marking: m.markingKey || m.marking || 'Heavy',
+    marking: m.markingKey || m.marking || 'Very Heavy',
     condFactors: condEngine,
     morale: simMorale,
+    realScale: Boolean(D.meta && D.meta.realScale),
+    fieldCurve: (D.meta && D.meta.fieldCurve) || 1,
   }).then(res => {
     warMcCache[condKey] = res;
     if (myId === warMcRunId) renderWarRoomMcResult(res, fx.oppName, Boolean(fx.safeRotate), fx, viewWin);
