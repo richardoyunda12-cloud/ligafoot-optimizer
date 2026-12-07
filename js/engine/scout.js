@@ -592,7 +592,7 @@
       if (holesSet.has(p.pos)) flip += 9.0;
       if (p.injured) flip -= 6.0;
 
-      const blocked = Boolean(pol && pol.status === 'REFUSE' && !persuadable);
+      const blocked = Boolean(!isReachableBosman && pol && pol.status === 'REFUSE' && !persuadable);
       if (blocked) flip -= 35.0;
       else if (persuadable) flip -= 6.0;
 

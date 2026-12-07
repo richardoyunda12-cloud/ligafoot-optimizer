@@ -917,7 +917,13 @@ function runStage2Engine(savePath) {
       assert(rRossi && String(rRossi[18]).split(',').includes('BOSMAN'), `Agustín Rossi harus BOSMAN, dapat ${rRossi && rRossi[18]}`);
       assert(rAngulo && String(rAngulo[18]).split(',').includes('BOSMAN'), `Luis Angulo harus BOSMAN, dapat ${rAngulo && rAngulo[18]}`);
       assert(rSatpaev && !String(rSatpaev[18]).split(',').includes('BOSMAN') && String(rSatpaev[18]).split(',').includes('EXP6'), `Dastan Satpaev (EN window tutup, 180d) harus EXP6 dan TIDAK BOSMAN, dapat ${rSatpaev && rSatpaev[18]}`);
+      assert(rLino[17] > 20, `Samuel Lino BOSMAN 0€ tidak boleh terkena penalti flip -35 dari transfer berbayar, dapat flip=${rLino[17]}`);
     }
+    // Verifikasi #22244 transferPolicy(seller, buyer): non-EU buyer='ok', EU buyer Div2 rep2 vs seller rep5 ='REFUSE'
+    const polNonEu = T.transferPolicy({ id: 'x', pos: 'ATA', force: 80 }, 'ES', 'ID', 15, 20, null, 3, 5, 100, 20, 1, null, { division: 2 });
+    const polEuSmall = T.transferPolicy({ id: 'x', pos: 'ATA', force: 80 }, 'ES', 'EN', 16, 20, null, 3, 5, 100, 40, 1, null, { division: 2 });
+    assert.strictEqual(polNonEu.clubPolicy, 'ok', 'Buyer non-Eropa (ID) tidak boleh diblokir transferPolicy (#22244)');
+    assert.strictEqual(polEuSmall.clubPolicy, 'refuse', 'Buyer Eropa div2 rep2 ke klub Eropa rep5 harus refuse (#22244)');
   }
 
   console.log(

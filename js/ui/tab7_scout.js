@@ -91,7 +91,7 @@ function isBosmanTarget(r) {
 function isBlockedTransfer(r) {
   if (!r) return false;
   const fl = String(r[18] || '');
-  return fl.includes('REFUSE_DIST') || fl.includes('REFUSE_LVL') || fl.includes('KEY_LOCK') || fl.includes('PERSUADE') || fl.includes('REFUSE');
+  return fl.includes('REFUSE_DIST') || fl.includes('REFUSE_LVL') || fl.includes('REFUSE_POLICY') || fl.includes('LAST_POS') || fl.includes('KEY_LOCK') || fl.includes('PERSUADE') || fl.includes('REFUSE');
 }
 
 function getEffectiveBuyCost(r) {
@@ -414,13 +414,13 @@ function enrichScoutRow(r, cm) {
 
 function renderCompactScoutBadges(flagsStr, fillsHole) {
   const all = flagsStr ? flagsStr.split(',').filter(Boolean) : [];
-  const primaryOrder = ['FREE', 'BOSMAN', 'EXP6', 'UNH', 'PERSUADE', 'YSCOUT', 'REFUSE_DIST', 'REFUSE_LVL', 'KEY_LOCK', 'CEIL_2X', 'SCARCE', 'TRAP', 'SGEM', 'GEM', 'GOD', 'INJ', 'INJ_DISC'];
+  const primaryOrder = ['FREE', 'BOSMAN', 'EXP6', 'UNH', 'PERSUADE', 'YSCOUT', 'REFUSE_DIST', 'REFUSE_LVL', 'REFUSE_POLICY', 'LAST_POS', 'KEY_LOCK', 'CEIL_2X', 'SCARCE', 'TRAP', 'SGEM', 'GEM', 'GOD', 'INJ', 'INJ_DISC'];
   const primary = [];
   if (fillsHole) primary.push({ k: 'LUBANG', cls: 'b-warn', tip: 'Mengisi lubang posisi di skuad senior' });
   primaryOrder.forEach(k => {
     if (all.includes(k) && primary.length < 3) {
       let cls = 'b-good';
-      if (['SCARCE', 'TRAP', 'INJ', 'REFUSE_DIST', 'REFUSE_LVL', 'KEY_LOCK', 'REFUSE'].includes(k)) cls = 'b-crit';
+      if (['SCARCE', 'TRAP', 'INJ', 'REFUSE_DIST', 'REFUSE_LVL', 'REFUSE_POLICY', 'LAST_POS', 'KEY_LOCK', 'REFUSE'].includes(k)) cls = 'b-crit';
       else if (['PERSUADE', 'CEIL_2X'].includes(k)) cls = 'b-warn';
       else if (k === 'SGEM') cls = 'b-accent';
       else if (['YSCOUT', 'INJ_DISC', 'EXP6'].includes(k)) cls = 'b-info';
@@ -1293,8 +1293,7 @@ function applyScoutPreset(preset) {
   setVal('s-max-price', '');
   setChk('s-only-stack', preset === 'FLIP');
   setChk('s-hide-trap', true);
-  if (preset === 'BOSMAN') setChk('s-only-reach', false);
-  else if (preset === 'STAR' || preset === 'POT60') setChk('s-only-reach', true);
+  setChk('s-only-reach', preset !== 'BOSMAN');
   setVal('s-sort', preset === 'MONEYBALL' ? 'WINPCT' : (preset === 'FLIP' ? 'ROI' : (preset === 'POT60' ? 'POTCAP' : (preset === 'HOLES' ? 'UPGRADE' : 'SMART'))));
   syncScoutDesktopToMob();
   renderScout();

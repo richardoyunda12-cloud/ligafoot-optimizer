@@ -312,6 +312,8 @@ function buildBadgeTips() {
     FLIP: `Strategi beli pemain muda (17–21 thn) murah, latih 1–2 musim, lalu jual mahal (+${ctrPct}% counter) untuk cetak kas!`,
     REFUSEDIST: 'Menolak Pindah (#24936 refusesDistance): pemain lintas benua tanpa afiliasi/satu grup negara menolak pindah (Div 3-4 ditolak total jika tanpa afiliasi).',
     REFUSELVL: `Menolak Turun Kasta (#24939/#24938): selisih level ≥${sp.minGap} untuk Top-${sp.top}/star atau Force melewati batas plafon +${bp.forceOver}.`,
+    REFUSEPOLICY: 'Kebijakan Transfer Klub (#22244 transferPolicy): klub penjual menolak transfer langsung (pembeli Eropa rep/div terlalu rendah vs klub rep ≥4 atau aturan grup negara). Pra-kontrak Bosman tetap bisa jika memenuhi syarat.',
+    LASTPOS: 'Pemain Terakhir di Posisi (LAST_POS · #22244): klub AI hanya memiliki 1 pemain di posisi ini sehingga menolak jual transfer langsung.',
     PERSUADE: `Bisa Dibujuk (#24940/#24941 buyPersuadable): mau dibujuk (+${bp.levelGap} levelGap & +${bp.forceOver} forceOver di atas plafon) bila gaji >=${bp.wageFloor}x & harga cocok (peluang ${Math.round((bp.base || 0.25) * 100)}%–${Math.round((bp.max || 0.85) * 100)}%).`,
     CEIL2X: 'Di Atas Plafon Force (#24938): biaya transfer tetap normal 1.0x, tetapi pemain menuntut Gaji 2.0x (Double Salary)!',
     KEYLOCK: `Dikunci Klub AI (#22773 isKeyPlayerOf): pemain Bintang (Top/Star) + Top-${(C.SELLER_STANCE && C.SELLER_STANCE.keyTop) || 3} Force klub + Top-${(C.PRECONTRACT_YOUNG_KEY && C.PRECONTRACT_YOUNG_KEY.top) || 5} usia ≤${(C.PRECONTRACT_YOUNG_KEY && C.PRECONTRACT_YOUNG_KEY.maxAge) || 23}th terkunci dari Bosman (harus dibeli/tebus Release Clause).`,

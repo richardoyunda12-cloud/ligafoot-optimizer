@@ -3285,22 +3285,30 @@
       return { status: 'REFUSE', mult: 2.0, reason: 'lastInPosition', clubPolicy: 'refuse' };
     }
 
+    // Bytecode #22244/#24934 transferPolicy(seller, buyer):
+    // 1) Hanya buyer Eropa (gBuyer === 0) yang terkena pembatasan kebijakan; non-Eropa selalu 'ok'.
+    // 2) Bila seller Eropa (gSeller === 0) & sRep >= 4: bRep >= 4 -> 'ok', bDiv === 1 -> 'ok', bRep >= 3 -> 'doubleSalary', else 'refuse'.
+    // 3) Selain itu: sRep >= 3 && bRep >= 3 -> 'ok'; sRep === 3 && (bRep === 2 || bRep === 1) -> 'ok'; sRep <= 2 -> 'ok'; else 'refuse'.
     const gBuyer = buyerCountry ? Math.max(0, U.countryGroup(buyerCountry)) : 0;
     const gSeller = sellerCountry ? Math.max(0, U.countryGroup(sellerCountry)) : 1;
     const bRep = U.reputationLevel(buyerRep);
     const sRep = U.reputationLevel(sellerRep);
+    const bDiv = U.safeInt(
+      (buyerCtxOpt && buyerCtxOpt.division !== undefined) ? buyerCtxOpt.division : sellerDiv,
+      1
+    );
     let clubPolicy = 'ok';
-    if (gBuyer !== 0) {
-      if (sellerCountry && gSeller === 0 && bRep >= 4) {
-        if (sRep >= 4) clubPolicy = 'ok';
-        else if (U.safeInt(sellerDiv, 1) === 1) clubPolicy = 'ok';
-        else if (sRep >= 3) clubPolicy = 'doubleSalary';
+    if (gBuyer === 0) {
+      if (sellerCountry && gSeller === 0 && sRep >= 4) {
+        if (bRep >= 4) clubPolicy = 'ok';
+        else if (bDiv === 1) clubPolicy = 'ok';
+        else if (bRep >= 3) clubPolicy = 'doubleSalary';
         else clubPolicy = 'refuse';
-      } else if (bRep >= 3 && sRep >= 3) {
+      } else if (sRep >= 3 && bRep >= 3) {
         clubPolicy = 'ok';
-      } else if (bRep === 3 && (sRep === 2 || sRep === 1)) {
+      } else if (sRep === 3 && (bRep === 2 || bRep === 1)) {
         clubPolicy = 'ok';
-      } else if (bRep <= 2) {
+      } else if (sRep <= 2) {
         clubPolicy = 'ok';
       } else {
         clubPolicy = 'refuse';
@@ -3382,9 +3390,10 @@
     const avgTop11 = U.safeNum(ex.avgTop11, 0);
     const ctLevel = U.safeInt(ex.ctLevel, 1);
 
+    const buyerCtxArg = ex.buyerClubCtx || { level: buyerLevel, division: U.safeInt(buyerDiv, 1), country: buyerCountry };
     const pol = isUnattached
       ? { status: 'OK', mult: 1.0, reason: null, clubPolicy: 'ok', isKeyTop: Boolean(p.top || p.star), isYoungStar: false, stance: null }
-      : transferPolicy(p, sellerCountry, buyerCountry, buyerLevel, sellerLevel, sellerPlayers, posCount, rankInClub, ex.sellerRep, buyerRep, ex.sellerDiv, ex.sellerClubCtx || null, ex.buyerClubCtx || null);
+      : transferPolicy(p, sellerCountry, buyerCountry, buyerLevel, sellerLevel, sellerPlayers, posCount, rankInClub, ex.sellerRep, buyerRep, ex.sellerDiv, ex.sellerClubCtx || null, buyerCtxArg);
     if (pol.status === 'REFUSE') {
       return { ...pol, code: pol.reason === 'lastInPosition' ? 'LAST_POS' : 'REFUSE_POLICY' };
     }
