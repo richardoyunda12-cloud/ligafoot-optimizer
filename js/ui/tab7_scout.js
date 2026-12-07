@@ -85,7 +85,7 @@ function isRecommendedSell(p) {
 function isBosmanTarget(r) {
   if (!r) return false;
   const fl = String(r[18] || '');
-  return fl.includes('BOSMAN') && !fl.includes('KEY_LOCK') && !fl.includes('REFUSE') && !fl.includes('PERSUADE');
+  return fl.includes('BOSMAN') && !fl.includes('KEY_LOCK');
 }
 
 function isBlockedTransfer(r) {
@@ -1213,31 +1213,17 @@ function toggleScoutReachQuick() {
   resetScoutLimitAndRender();
 }
 
-function renderBosmanWindowNotice(ps, inExplorer = false, mode = 'BOSMAN') {
-  const jumpBtn = inExplorer
-    ? `<button type="button" class="btn btn-sm btn-green" onclick="applyScoutPreset('EXP6')">⏳ Intip Calon ≤180h</button>`
-    : `<button type="button" class="btn btn-sm btn-green" onclick="goToView('t4','t4-exp');applyScoutPreset('EXP6')">⏳ Intip Calon ≤180h</button>`;
-  if (mode === 'EXP6') {
-    const nextNote = (ps && !ps.open && ps.daysLeft > 180)
-      ? ` Window liga Juni (<b>${esc(ps.endDate)}</b>) masih sisa <b>${ps.daysLeft} hari</b> (>180h) — kandidat non-terkunci akan otomatis berubah menjadi <b>BOSMAN 0€</b> begitu masuk ≤180 hari.`
-      : '';
-    return `<div class="alert-item" style="margin-bottom:8px;border-color:rgba(56,189,248,.45)">
-      <span class="badge b-info">⏳ ≤180h (EXP6)</span>
-      <div style="flex:1;font-size:11.5px">Daftar pemain dengan kontrak sisa ≤180 hari yang belum bisa Pra-Kontrak saat ini (window liga Juni belum buka, atau terkunci Key/Refuse).${nextNote}</div>
-    </div>`;
-  }
+function renderBosmanWindowNotice(ps) {
   if (!ps || ps.open) return '';
   if (ps.openAnyNonSplit) {
     return `<div class="alert-item" style="margin-bottom:8px;border-color:rgba(245,158,11,.45)">
       <span class="badge b-warn">INFO BOSMAN</span>
-      <div style="flex:1;font-size:11.5px">Window Pra-Kontrak liga kalender <b>Eropa/Juni (${esc(ps.endDate)})</b> masih sisa <b>${ps.daysLeft} hari</b> (&gt;180h) sehingga belum bisa Bosman. Yang tampil saat ini hanya liga non-split (akhir <b>${esc(ps.nonSplitEndDate)}</b>).</div>
-      ${jumpBtn}
+      <div style="flex:1;font-size:11.5px">Window Pra-Kontrak liga kalender <b>Eropa/Juni (${esc(ps.endDate)})</b> masih sisa <b>${ps.daysLeft} hari</b> (&gt;180h) sehingga kandidat liga Juni (bertanda <b>⏳≤180d</b>) belum bisa di-Pra-Kontrak. Yang tampil di filter Bosman saat ini hanya liga non-split (akhir <b>${esc(ps.nonSplitEndDate)}</b>).</div>
     </div>`;
   }
   return `<div class="alert-item" style="margin-bottom:8px;border-color:rgba(245,158,11,.45)">
     <span class="badge b-warn">WINDOW TUTUP</span>
     <div style="flex:1;font-size:11.5px">Window Pra-Kontrak (Bosman) baru buka saat ≤180 hari sebelum akhir musim (sisa <b>${ps.daysLeft} hari</b> menuju <b>${esc(ps.endDate)}</b>).</div>
-    ${jumpBtn}
   </div>`;
 }
 
@@ -1251,8 +1237,7 @@ function renderScoutPresetChips() {
     ['POT60', '🚀 Muda Pot ≥60'],
     ['MONEYBALL', '💎 +Win%'],
     ['HOLES', '🎯 Lubang'],
-    ['BOSMAN', '🆓 Bosman (Siap Sign)'],
-    ['EXP6', '⏳ ≤180h (Calon Juni)'],
+    ['BOSMAN', '🆓 Bosman (≤6 Bln)'],
     ['UNH', '🔥 Unhappy -15%'],
     ['FLIP', '💸 Flip ≤21th'],
     ['SGEM', '⭐ Super Gem'],
@@ -1308,7 +1293,8 @@ function applyScoutPreset(preset) {
   setVal('s-max-price', '');
   setChk('s-only-stack', preset === 'FLIP');
   setChk('s-hide-trap', true);
-  if (preset === 'STAR' || preset === 'POT60') setChk('s-only-reach', true);
+  if (preset === 'BOSMAN') setChk('s-only-reach', false);
+  else if (preset === 'STAR' || preset === 'POT60') setChk('s-only-reach', true);
   setVal('s-sort', preset === 'MONEYBALL' ? 'WINPCT' : (preset === 'FLIP' ? 'ROI' : (preset === 'POT60' ? 'POTCAP' : (preset === 'HOLES' ? 'UPGRADE' : 'SMART'))));
   syncScoutDesktopToMob();
   renderScout();
@@ -1360,7 +1346,6 @@ function getFilteredScout() {
     if (scoutPreset === 'HOLES' && !holesSet.has(r[1])) continue;
     if (scoutPreset === 'FLIP' && (r[2] > 21 || r[17] < 30)) continue;
     if (scoutPreset === 'BOSMAN' && !isBosmanTarget(r)) continue;
-    if (scoutPreset === 'EXP6' && !flags.includes('EXP6')) continue;
     if (scoutPreset === 'UNH' && !flags.includes('UNH')) continue;
     if (scoutPreset === 'SGEM' && !flags.includes('SGEM')) continue;
     if (scoutPreset === 'GEM' && !flags.includes('GEM')) continue;
@@ -1415,8 +1400,8 @@ function renderScout() {
   const bannerEl = document.getElementById('t7-scout-banner');
   if (bannerEl) {
     const ps = D.meta && D.meta.preContractStatus;
-    bannerEl.innerHTML = (scoutPreset === 'BOSMAN' || scoutPreset === 'EXP6')
-      ? renderBosmanWindowNotice(ps, true, scoutPreset)
+    bannerEl.innerHTML = scoutPreset === 'BOSMAN'
+      ? renderBosmanWindowNotice(ps)
       : '';
   }
   const show = items.slice(0, scoutPageLimit);
@@ -1440,7 +1425,7 @@ function renderScout() {
     if (ps && !ps.open && ps.openAnyNonSplit) {
       return `⏳ Window Pra-Kontrak liga kalender Eropa (akhir ${ps.endDate}, sisa ${ps.daysLeft} hari) BELUM BUKA (>180h), hanya liga non-split (akhir ${ps.nonSplitEndDate}) yang terbuka — tidak ada target Bosman non-split yang lolos filter Anda.`;
     }
-    return 'Tidak ada target Bosman yang lolos filter (ingat: Top-3 klub, Top-5 usia ≤23th, Bintang, atau yang menolak pindah/PERSUADE terkunci tidak bisa Pra-Kontrak).';
+    return 'Tidak ada target Bosman yang lolos filter (ingat: Top-3 klub, Top-5 usia ≤23th, atau Bintang terkunci Key Lock tidak bisa Pra-Kontrak).';
   })();
 
   document.getElementById('t7-scout-tbl').innerHTML = `<thead><tr>

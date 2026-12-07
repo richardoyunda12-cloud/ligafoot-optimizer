@@ -782,11 +782,12 @@
         const isReachable = (pol.status === 'OK') || persuadable;
         const stance = pol.stance || (typeof T.sellerStance === 'function' ? T.sellerStance(p, sellerClubCtx, buyerClubCtx) : null);
 
-        // #22995/#22997/#18002 preContractInfo + isKeyPlayerOf + #42775 hash:
+        // #22995/#22997/#18002/#22998/#22339 preContractInfo + isKeyPlayerOf + expiring6:
         // 1) Window Pra-Kontrak buka saat daysLeftPre <= 180 hari sebelum akhir musim (splitMade !== worldYear -> 30 Jun);
         // 2) Kontrak habis musim ini = contractDays >= 0 && (((polyHash(id) + season) % 3 === 0) || contractDays <= max(daysLeftPre, 180));
         // 3) Key Lock hanya mengunci bila !p.raiseSore (Top-3 semua usia, Top-5 <= 23, isWorldTop, isCraque);
-        // 4) Pre-Contract tidak mendukung Persuade -> pol.status HARUS 'OK' (termasuk CEIL_2X).
+        // 4) Game Search -> expiring6 (#3085277) memakai preContractInfo.open (tanpa LAST_POS maupun filter Interested),
+        //    sehingga seluruh kandidat window-buka non-KeyLock bertanda BOSMAN seperti daftar Pra-Kontrak di game.
         const pidStr = String(p.id || '');
         let idHash = 7;
         for (let si = 0; si < pidStr.length; si++) {
@@ -809,7 +810,7 @@
         );
         const isKeyPlayer = Boolean(p.top || p.star || p.starAwarded || keyTopSet.has(pidStr));
         const isKeyLocked = Boolean(canPreCandidate && !p.raiseSore && isKeyPlayer);
-        const isBosman = Boolean(sellerPreWin.open && canPreCandidate && !isKeyLocked && pol.status === 'OK');
+        const isBosman = Boolean(sellerPreWin.open && canPreCandidate && !isKeyLocked);
         const isExp6Only = Boolean(cDays >= 0 && cDays <= preDaysLimit && !isBosman && !isKeyLocked);
         if (isBosman) aiBosmanTotal++;
 

@@ -367,7 +367,7 @@ function runStage2Engine(savePath) {
   assert.ok(D.staffAudit && Array.isArray(D.staffAudit.roles) && D.staffAudit.roles.length === 5, 'D.staffAudit harus memiliki 5 peran staf');
   assert.ok(D.meta.preContractStatus && typeof D.meta.preContractStatus.open === 'boolean', 'D.meta.preContractStatus harus ada');
   const bosRows = (D.scoutPool || []).filter(r => String(r[18] || '').includes('BOSMAN'));
-  assert.strictEqual(bosRows.filter(r => ['PERSUADE', 'REFUSE', 'KEY_LOCK'].some(k => String(r[18] || '').includes(k))).length, 0, 'Target BOSMAN tidak boleh bercampur PERSUADE/REFUSE/KEY_LOCK');
+  assert.strictEqual(bosRows.filter(r => String(r[18] || '').split(',').includes('KEY_LOCK')).length, 0, 'Target BOSMAN tidak boleh bercampur KEY_LOCK');
   // Simulasi jendela tutup serentak (>180 hari sebelum akhir musim baik split maupun non-split):
   // Saat splitCalendar aktif, YYYY-07-01 berjarak 183d (non-split) & 364d (split) -> semua tutup (aiBosmanTotal === 0).
   const closedTestDate = String(D.meta.currentDate || '2034-07-14').slice(0, 4)
@@ -898,11 +898,26 @@ function runStage2Engine(savePath) {
     assert.strictEqual(slotPd.player.id, 'pd', 'SLOT_COMPATIBILITY harus mencegah ATA #2 mencuri slot PD dari winger natural');
     assert.strictEqual(slotPe.player.id, 'pe', 'SLOT_COMPATIBILITY harus mencegah ATA #2 mencuri slot PE dari winger natural');
 
-    // (d) Static DB v19 OTA 3.0.2 & accent-folded name lookup (Agustín Rossi)
+    // (d) Static DB v20 OTA 3.0.2: posisi asli POSICAO_REAL (Samuel Lino PE/LW) & paritas 5 pemain Bosman vs game Search -> expiring6
     const rossi = db.players['pl-flarj-0'];
     assert(rossi && String(rossi[0]).includes('Rossi'), 'Static DB harus memuat Agustín Rossi (pl-flarj-0) dari OTA .lfdb');
     const folded = String(rossi[0]).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
     assert(folded.includes('agustin rossi'), `Pencarian accent-folded harus mencocokkan 'agustin rossi', dapat '${folded}'`);
+    const linoDb = db.players['pl-flarj-6'];
+    assert(linoDb && linoDb[1] === 'PE', `Samuel Lino (pl-flarj-6) harus berposisi PE (LW) dari POSICAO_REAL, dapat ${linoDb && linoDb[1]}`);
+    const byPid = id => (D.scoutPool || []).find(r => r && r[19] === id);
+    if (String(D.meta.currentDate || '').startsWith('2027-12-21') && !D.meta.preContractStatus.open && D.meta.preContractStatus.openAnyNonSplit) {
+      const rLino = byPid('pl-flarj-6');
+      const rGiay = byPid('pl-palmeiras-8');
+      const rRossi = byPid('pl-flarj-0');
+      const rAngulo = byPid('pl-penarol-uru-13');
+      const rSatpaev = byPid('pl-burnley-ing-14');
+      assert(rLino && rLino[1] === 'PE' && String(rLino[18]).split(',').includes('BOSMAN'), `Samuel Lino harus PE + BOSMAN, dapat ${rLino && rLino[1]} / ${rLino && rLino[18]}`);
+      assert(rGiay && String(rGiay[18]).split(',').includes('BOSMAN'), `Agustín Giay harus BOSMAN (tanpa terblokir LAST_POS/REFUSE_DIST), dapat ${rGiay && rGiay[18]}`);
+      assert(rRossi && String(rRossi[18]).split(',').includes('BOSMAN'), `Agustín Rossi harus BOSMAN, dapat ${rRossi && rRossi[18]}`);
+      assert(rAngulo && String(rAngulo[18]).split(',').includes('BOSMAN'), `Luis Angulo harus BOSMAN, dapat ${rAngulo && rAngulo[18]}`);
+      assert(rSatpaev && !String(rSatpaev[18]).split(',').includes('BOSMAN') && String(rSatpaev[18]).split(',').includes('EXP6'), `Dastan Satpaev (EN window tutup, 180d) harus EXP6 dan TIDAK BOSMAN, dapat ${rSatpaev && rSatpaev[18]}`);
+    }
   }
 
   console.log(

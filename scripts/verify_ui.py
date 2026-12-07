@@ -243,6 +243,30 @@ def run_desktop_checks(browser, url, save_path, expected_ver):
         assert 'Rossi' in qs_txt, f'Quick Search accent-folded tidak menemukan Agustin Rossi: {qs_txt}'
         page.evaluate("() => { closeSearch(); }")
 
+    # v8.20.0: Filter Bosman tunggal (Contract <=6 bln) & posisi asli Samuel Lino PE (LW)
+    page.evaluate("() => { goToView('t4', 't4-exp'); applyScoutPreset('BOSMAN'); }")
+    chip_txts = page.evaluate("() => Array.from(document.querySelectorAll('#t4-preset-chips button')).map(b => b.textContent.trim())")
+    assert len([c for c in chip_txts if 'Bosman' in c or '180h' in c]) == 1, f'Harus ada tepat 1 filter Bosman di Explorer: {chip_txts}'
+    bos_check = page.evaluate("""() => {
+      const items = getFilteredScout();
+      const byId = id => items.find(it => it && it.r && it.r[19] === id);
+      const lino = byId('pl-flarj-6');
+      return {
+        count: items.length,
+        linoPos: lino ? lino.r[1] : null,
+        hasLino: Boolean(lino),
+        hasGiay: Boolean(byId('pl-palmeiras-8')),
+        hasRossi: Boolean(byId('pl-flarj-0')),
+        hasAngulo: Boolean(byId('pl-penarol-uru-13')),
+        hasSatpaev: Boolean(byId('pl-burnley-ing-14')),
+      };
+    }""")
+    if has_rossi:
+        assert bos_check['hasLino'] and bos_check['linoPos'] == 'PE', f"Samuel Lino harus tampil PE (LW) di filter Bosman: {bos_check}"
+        assert bos_check['hasGiay'] and bos_check['hasRossi'] and bos_check['hasAngulo'], f"Giay/Rossi/Angulo harus tampil di filter Bosman: {bos_check}"
+        assert not bos_check['hasSatpaev'], f"Dastan Satpaev tidak boleh tampil di filter Bosman (window EN belum buka): {bos_check}"
+    page.evaluate("() => { applyScoutPreset('ALL'); }")
+
     page.evaluate("() => { goToView('t3', 't3-acad'); }")
     if page.locator('#t5-yscout-box table').count() > 0:
         ys_txt = (page.text_content('#t5-yscout-box') or '')
