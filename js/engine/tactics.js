@@ -743,8 +743,13 @@
     const apDone = apDoneRaw ? normalizeSlotCode(apDoneRaw) : null;
     const compatList = (C.SLOT_COMPATIBILITY && C.SLOT_COMPATIBILITY[normTarget])
       ? C.SLOT_COMPATIBILITY[normTarget] : [normTarget];
-    const isExact = (normPos === normTarget) || (apDone === normTarget);
-    const isSlotCompat = compatList.includes(normPos) || (apDone ? compatList.includes(apDone) : false);
+    const isLatRule = Boolean(ri && ri.cat === 1);
+    const isExact = isLatRule
+      ? (Array.isArray(ri.exact) && (ri.exact.includes(normPos) || (apDone && ri.exact.includes(apDone))))
+      : ((normPos === normTarget) || (apDone === normTarget));
+    const isSlotCompat = isLatRule
+      ? (compat >= 0.99)
+      : (compatList.includes(normPos) || (apDone ? compatList.includes(apDone) : false));
     const isWildcard = Boolean(ri && ri.wildcard);
     const fitStatus = isExact ? 'exact' : (isSlotCompat ? 'compat' : (isWildcard ? 'wildcard' : 'oop'));
     const pickDelta = isExact ? 0.4 : (isSlotCompat ? 0.2 : (isWildcard ? 0.0 : -30.0));
