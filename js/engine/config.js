@@ -902,6 +902,13 @@
   };
 
   const UNHAPPY_GROWTH = 0.5;
+  // Bytecode #19413 ageCapFraction, #19414 ageGatedCap & #19424 AHEAD_OF_AGE_RATE (#21528 weeklyEvolve)
+  const AHEAD_OF_AGE_RATE = 0.5;
+  const AGE_CAP_FRACTION = {
+    max17: 0.66,
+    byAge: [0.72, 0.78, 0.83, 0.88, 0.93, 0.97],
+    adult: 1.0,
+  };
 
   // Bytecode #3611 slot 227-229, 273 & #24934-#24951: Seller Stance, Persuade & Star Pull
   const SELLER_STANCE = {
@@ -1316,6 +1323,8 @@
       RIVAL_JUNIOR_STAR_FLOOR,
       MOOD_CFG,
       UNHAPPY_GROWTH,
+      AHEAD_OF_AGE_RATE,
+      AGE_CAP_FRACTION,
       SELLER_STANCE,
       BUY_PERSUADE,
       STAR_PULL,

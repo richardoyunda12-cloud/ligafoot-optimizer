@@ -326,6 +326,8 @@ function buildBadgeTips() {
     FOOTA: 'Ambidextrous / Kedua Kaki (Both · OTA 3.0.0): bisa main di sisi kiri & kanan (LB/RB) tanpa penalti salah kaki -5%!',
     FORMFIT: 'Great Fit (≥98.5% skor XI terbaik) & Good Fit (≥96.0%) adalah label kecocokan pemain terhadap slot formasi di UI game (#23991/#62454) — TIDAK memberi bonus ekstra di Match Engine. Pakai Monte Carlo Win% untuk hasil laga sesungguhnya!',
     STAFF: 'Coaching Staff (Comissão Técnica · OTA 3.0.1 #25396): 5 pos pribadi manajer (Fisik, Dokter, Pelatih Kiper, Scout, Marketing). Kosong = penalti -1.25 (lebih buruk dari 1★!), 3★ = netral 1.00×, 5★ = puncak bonus. Gaji tiap tgl 2, pesangon 3× gaji.',
+    AHEADAGE: 'Ahead of Age (#19413/#19414/#21528): Force pemain sudah melampaui plafon sementara untuk usianya (66% @≤17th, 72% @18th, 78% @19th, 83% @20th, 88% @21th, 93% @22th, 97% @23th dari legacy PotCap) — laju pertumbuhan mingguan dipotong ×0.5 hingga usia/plafon menyusul. PotCap asli TIDAK berubah!',
+    STALLEDUI: 'UI Game "Stop improving" Palsu (#18547/#21528): di Scale-100 Force ≥84 butuh >1.00 growthFrac (mis. 1.25 di F85→86, 2.00 di F88→89, 2.25 di F90→91) untuk naik +1 Force. Saat growthFrac melewati ≥1.00 sebelum ambang tersebut, UI game salah melabeli "stalled/stop improving" padahal pertumbuhan tetap berjalan menuju PotCap aslinya!',
   };
 }
 const BADGE_TIPS = buildBadgeTips();
@@ -678,15 +680,21 @@ function energyPillHtml(en) {
   return `<span class="en-pill mono ${cls}">${v}%</span>`;
 }
 
-function growthBarHtml(gf, nearDrop) {
+function growthBarHtml(gf, nearDrop, nextStepGf = 1, aheadOfAge = false) {
   const v = Number(gf) || 0;
   const isNeg = v < 0;
-  const pct = Math.min(100, Math.round((Math.abs(v) / (isNeg ? 0.97 : 1.0)) * 100));
-  const color = isNeg ? 'var(--red)' : 'var(--green)';
-  const txtCls = isNeg ? 'c-red' : 'c-green';
-  return `<div class="mini-bar-wrap" title="Progress menuju ${isNeg ? '-1 Force (di -0.97)' : '+1 Force (di +1.00)'}">
+  const req = Math.max(1, Number(nextStepGf) || 1);
+  const pct = Math.min(100, Math.round((Math.abs(v) / (isNeg ? 0.97 : req)) * 100));
+  const color = isNeg ? 'var(--red)' : (v >= 1 && req > 1 ? 'var(--amber)' : 'var(--green)');
+  const txtCls = isNeg ? 'c-red' : (v >= 1 && req > 1 ? 'c-amber' : 'c-green');
+  const tipParts = [isNeg ? 'Progress menuju -1 Force (di -0.97)' : `Progress menuju +1 Force (butuh +${req.toFixed(2)})`];
+  if (!isNeg && req > 1) tipParts.push(`Scale-100: jika gf ≥ 1.00 sebelum +${req.toFixed(2)}, UI game melabeli "stalled/stop improving" sementara`);
+  if (!isNeg && aheadOfAge) tipParts.push('Ahead-of-Age (#19414): laju growth ×0.5');
+  const reqSub = (!isNeg && req > 1) ? `<span class="c-muted" style="font-size:9.5px">/${req.toFixed(2)}</span>` : '';
+  const suffix = nearDrop ? '⚠' : ((!isNeg && v >= 1 && req > 1) ? '⏸' : (aheadOfAge ? '⚡' : ''));
+  return `<div class="mini-bar-wrap" title="${esc(tipParts.join(' · '))}">
     <div class="mini-bar-bg"><div class="mini-bar-fill" style="width:${pct}%;background:${color}"></div></div>
-    <span class="mono ${txtCls}" style="font-size:11px;min-width:44px;text-align:right">${v >= 0 ? '+' : ''}${v.toFixed(2)}${nearDrop ? '⚠' : ''}</span>
+    <span class="mono ${txtCls}" style="font-size:11px;min-width:48px;text-align:right">${v >= 0 ? '+' : ''}${v.toFixed(2)}${reqSub}${suffix}</span>
   </div>`;
 }
 
@@ -749,6 +757,8 @@ function openPlayerDrawer(kind, id) {
         ${p.fineSlump > 0 ? `<span class="badge b-crit">SLUMP -${p.fineSlumpPct}% (${p.fineSlumpDays}d)</span>` : ''}
         ${p.isTrap ? `<span class="badge b-crit" title="${esc(tipFor('TRAP'))}">TRAP</span>` : ''}
         ${p.isSuperGem ? `<span class="badge b-accent" title="${esc(tipFor('SGEM'))}">💎 SUPER GEM</span>` : (p.isGem ? `<span class="badge b-good" title="${esc(tipFor('GEM'))}">GEM</span>` : '')}
+        ${(p.aheadOfAge && p.force < p.potCap) ? `<span class="badge b-warn" title="${esc(tipFor('AHEADAGE'))}">⚡ AHEAD OF AGE (0.5×)</span>` : ''}
+        ${p.gameUiStalled ? `<span class="badge b-info" title="${esc(tipFor('STALLEDUI'))}">⏸ UI GAME STALLED (PALSU)</span>` : ''}
         ${p.openRaiseAsk ? `<span class="badge b-warn" title="Permintaan naik gaji OPEN (belum dijawab)">💼 Naik Gaji +${p.openRaiseAsk.increasePct}%</span>` : ''}
       </div>
 
@@ -757,8 +767,33 @@ function openPlayerDrawer(kind, id) {
         <div class="drawer-kv"><span>Force → PotCap (Plafon Asli)</span><b class="mono"><span style="font-size:15px">${p.force}</span> → <span class="c-green">${p.potCap}</span> <span class="c-muted">(+${gap} ruang)</span></b></div>
         <div class="mini-bar-bg" style="height:9px;margin:5px 0 8px"><div class="mini-bar-fill" style="width:${curFill}%;background:linear-gradient(90deg,var(--sky),var(--green))"></div></div>
         <div class="drawer-kv"><span>Tampilan Potential UI</span><span class="mono">${p.potential} ${p.isTrap ? '<b class="c-red">(lebih tinggi dr asli!)</b>' : ''}</span></div>
-        <div class="drawer-kv"><span>Progress GrowthFrac</span>${growthBarHtml(p.growthFrac, p.nearDrop)}</div>
+        <div class="drawer-kv"><span>Progress GrowthFrac</span>${growthBarHtml(p.growthFrac, p.nearDrop, p.nextStepGf, p.aheadOfAge)}</div>
+        ${(p.force < p.potCap && (p.aheadOfAge || (p.nextStepGf || 1) > 1 || p.gameUiStalled)) ? `<div class="c-muted" style="font-size:11px;margin:-2px 0 6px;line-height:1.4">
+          ${(p.nextStepGf || 1) > 1 ? `Naik <b>F${p.force}→${p.force + 1}</b> butuh <b class="mono">gf ≥ ${Number(p.nextStepGf).toFixed(2)}</b>${p.gameUiStalled ? ' — UI game melabeli <i>Stop improving</i> karena gf ≥ 1.00, padahal pertumbuhan terus lanjut!' : ' (saat gf ≥ 1.00, UI game sementara melabeli <i>Stop improving</i> #18547)'}.` : ''}
+          ${p.aheadOfAge ? ` Melampaui age-cap ${p.age}th (F${p.ageCapForce}): laju growth dipotong <b>0.5×</b> (#19414).` : ''}
+        </div>` : ''}
         ${(() => {
+          const Ueng = window.LFEngine && LFEngine.utils;
+          if (Ueng && Ueng.calcGrowthProjection && p.potCap > p.force && p.age < p.declineAge) {
+            const opts = {
+              clubLevel: D.meta && D.meta.userTeamLevel,
+              country: D.meta && D.meta.country,
+              ctLevel: D.meta && D.meta.ctLevel,
+              played: (p.gamesPlayed || 0) > 0 || (p.seasonMinutes || 0) > 0 || true,
+              unhappy: p.mood === 'unhappy' || Boolean(p.roleSore) || Boolean(p.raiseSore),
+              realScale: Boolean(D.meta && D.meta.realScale),
+              fieldCurve: D.meta && D.meta.fieldCurve,
+            };
+            const pTr = Ueng.calcGrowthProjection(p, { ...opts, inTrain: true });
+            const pNr = Ueng.calcGrowthProjection(p, { ...opts, inTrain: false });
+            const trAge = Math.round((p.age + pTr.weeksToCap / 52) * 10) / 10;
+            const nrAge = Math.round((p.age + pNr.weeksToCap / 52) * 10) / 10;
+            const trReach = pTr.weeksToCap > 0 && pTr.weeksToCap < 520 && trAge <= p.declineAge;
+            const nrReach = pNr.weeksToCap > 0 && pNr.weeksToCap < 520 && nrAge <= p.declineAge;
+            const trTxt = trReach ? `<b>${trAge} thn</b> (${Math.round((pTr.weeksToCap / 52) * 10) / 10} msm)` : `Sebelum @${p.declineAge}th belum capai penuh`;
+            const nrTxt = nrReach ? `${nrAge} thn` : `@${p.declineAge}th`;
+            return `<div class="drawer-kv"><span>Est. Capai PotCap${p.aheadOfAge ? ' (inc. 0.5×)' : ''}</span><span class="mono c-green">🏋️ ${trTxt} <span class="c-muted">· Tanpa Slot ${nrTxt}</span></span></div>`;
+          }
           const eta = (window.LFEngine && LFEngine.roster && LFEngine.roster.estimatePeakEta && p.potCap > p.force && p.age < p.declineAge)
             ? LFEngine.roster.estimatePeakEta(p.age, p.force, p.potCap, p.growthFrac, D.meta && D.meta.userTeamLevel, D.meta && D.meta.ctLevel, p.declineAge)
             : null;
@@ -1014,7 +1049,7 @@ function openPlayerDrawer(kind, id) {
         <h3>📊 Kekuatan, PotCap &amp; Pertumbuhan</h3>
         <div class="drawer-kv"><span>Force → PotCap (Plafon Asli)</span><b class="mono"><span style="font-size:15px">${p.force}</span> → <span class="c-green">${p.potCap}</span> <span class="c-muted">(+${gap} ruang)</span></b></div>
         <div class="mini-bar-bg" style="height:9px;margin:5px 0 8px"><div class="mini-bar-fill" style="width:${curFill}%;background:linear-gradient(90deg,var(--purple),var(--green))"></div></div>
-        <div class="drawer-kv"><span>Progress GrowthFrac</span>${growthBarHtml(p.growthFrac, p.nearDrop)}</div>
+        <div class="drawer-kv"><span>Progress GrowthFrac</span>${growthBarHtml(p.growthFrac, p.nearDrop, p.nextStepGf, p.aheadOfAge)}</div>
         <div class="drawer-kv"><span>Skill &amp; Stacking</span><span class="badge ${p.nonStack ? 'b-crit' : 'b-good'}">${fmtSkills(p.s1, p.s2)} (+${p.stackPct}%)</span></div>
       </div>
       <div class="drawer-sec">

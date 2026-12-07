@@ -370,6 +370,10 @@
     const honors = Array.isArray(dyn.honors) ? dyn.honors : EMPTY_ARR;
     const moodFrom = dyn.moodFrom || null;
     const nearDrop = growthFrac <= -0.75;
+    const nextStepGf = U.nextStepGrowthReq ? U.nextStepGrowthReq(force, C._activeRealScale, C._activeFieldCurve) : 1;
+    const ageCapForce = (potCap > 0 && U.ageCapForceOf) ? U.ageCapForceOf(potCap, age, C._activeRealScale, C._activeFieldCurve) : potCap;
+    const aheadOfAge = (potCap > 0 && U.isAheadOfAge) ? U.isAheadOfAge(force, potCap, age, C._activeRealScale, C._activeFieldCurve) : false;
+    const gameUiStalled = Boolean(force < potCap && age < declineAge && growthFrac >= 1);
     const stackNote = stackInfo.nonStack
       ? 'Skill duplikat (tidak menumpuk di Match Engine v1.2.0)'
       : `Kombinasi skill memberi +${stackInfo.stackPct}% kontribusi sektor (Grade ${stackInfo.grade})`;
@@ -386,6 +390,10 @@
       effForce,
       growthFrac,
       nearDrop,
+      nextStepGf,
+      ageCapForce,
+      aheadOfAge,
+      gameUiStalled,
       potential,
       potCap,
       potGap,

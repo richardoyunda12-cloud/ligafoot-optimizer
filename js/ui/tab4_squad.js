@@ -425,7 +425,7 @@ function renderRosterTable() {
       <td class="mono">${fmtM(p.salary)}</td>
       <td class="col-hide-mob">${energyPillHtml(p.energy)}</td>
       <td class="mono col-hide-mob ${p.age >= p.sellWarnAge ? 'c-amber' : ''}">${p.age} <span class="c-muted">(@${p.declineAge})</span></td>
-      <td class="col-hide-mob">${growthBarHtml(p.growthFrac, p.nearDrop)}</td>
+      <td class="col-hide-mob">${growthBarHtml(p.growthFrac, p.nearDrop, p.nextStepGf, p.aheadOfAge)}</td>
       <td class="mono col-hide-mob">${fmtM(p.marketValue)} <div class="c-muted" style="font-size:10px">Real ~${fmtM(p.estRealSale)}</div></td>
       <td class="col-hide-mob">${demFull}</td>
       <td class="col-desk-only"><span class="badge ${actB}">${esc(p.action)}</span></td>
@@ -476,11 +476,13 @@ function renderTrainingAudit() {
     const isNonSt = x.nonStack !== undefined ? x.nonStack : (pObj ? pObj.nonStack : false);
     const stTag = isNonSt ? '<span class="badge b-crit">NON-STACK</span>' : (stGrade === 'GOD' ? '<span class="badge b-good">GOD</span>' : '');
 
+    const reqGf = (pObj && pObj.nextStepGf) || 1;
+    const isNearUp = gf >= reqGf * 0.75;
     return `<div class="alert-item" style="cursor:pointer;margin-bottom:6px;border-color:${isAct ? 'rgba(16,185,129,.45)' : (isTopSlot ? 'rgba(56,189,248,.45)' : 'var(--border)')}" ${resolvedId ? `onclick="openPlayerDrawer('roster','${escJs(resolvedId)}')"` : ''}>
       <span class="badge ${badgeCls}">${badgeTxt}</span>
       <div style="flex:1;min-width:0">
         <b>${esc(x.name)}</b> <span class="c-muted">(${fmtPos(x.pos)} ${x.age}th)</span> · <span class="mono c-green"><b>${x.force}→${x.potCap} (+${x.gap})</b></span> ${stTag}
-        <div class="c-muted" style="font-size:11px;margin-top:2px">Growth <b class="mono">${gf >= 0 ? '+' : ''}${Number(gf).toFixed(2)}</b>${gf >= 0.75 ? ' 🔥 sebentar lagi +1F!' : ''}</div>
+        <div class="c-muted" style="font-size:11px;margin-top:2px">Growth <b class="mono">${gf >= 0 ? '+' : ''}${Number(gf).toFixed(2)}</b>${reqGf > 1 ? `/${reqGf.toFixed(2)}` : ''}${isNearUp ? ' 🔥 sebentar lagi +1F!' : ''}</div>
       </div>
     </div>`;
   }).join('');

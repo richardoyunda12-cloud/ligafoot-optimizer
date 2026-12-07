@@ -418,7 +418,7 @@
       let obsWeeklyRate = null;
       let paceRatio = null;
       let paceStatus = 'BASELINE';
-      let paceNote = `Proyeksi engine +${proj.weeklyRate.toFixed(3)} F/pkn — simpan save berikutnya untuk mengukur laju aktual.`;
+      let paceNote = `Proyeksi engine +${proj.weeklyRate.toFixed(3)} F/pkn${proj.aheadOfAge ? ' (Ahead-of-Age ×0.5)' : ''} — simpan save berikutnya untuk mengukur laju aktual.`;
 
       if (obsPoints.length >= 2) {
         const first = obsPoints[0];
@@ -460,6 +460,8 @@
         hash: U.safeInt(pl.hash, 0),
         estWeeklyRate: proj.weeklyRate,
         rateIfTrained: proj.rateIfTrained,
+        aheadOfAge: Boolean(proj.aheadOfAge),
+        nextStepGf: proj.nextStepGf || 1,
         weeksToNext: proj.weeksToNext,
         weeksToCap: proj.weeksToCap,
         etaMonthsToCap: proj.etaMonthsToCap,

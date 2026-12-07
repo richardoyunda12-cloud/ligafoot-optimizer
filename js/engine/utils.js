@@ -131,6 +131,48 @@
     return Math.max(cap, Math.min(97, saveForce(legCap + 2, true, curveVer)));
   }
 
+  // #19413 ageCapFraction: plafon perkembangan sementara per usia (<=17 -> 66%, 18..23 -> 72..97%, >=24 -> 100%)
+  function ageCapFraction(age) {
+    const a = Math.round(safeNum(age, 25));
+    const cfg = (C && C.AGE_CAP_FRACTION) || { max17: 0.66, byAge: [0.72, 0.78, 0.83, 0.88, 0.93, 0.97], adult: 1.0 };
+    if (a <= 17) return cfg.max17;
+    if (a >= 24) return cfg.adult;
+    return cfg.byAge[a - 18] ?? cfg.adult;
+  }
+
+  // #19414 ageGatedCap: round(capLeg * ageCapFraction(age))
+  function ageGatedCap(capLeg, age) {
+    return Math.round(safeNum(capLeg, 0) * ageCapFraction(age));
+  }
+
+  function ageCapForceOf(potCap, age, realScale, curveVer) {
+    const cap = safeInt(potCap, 0);
+    if (cap <= 0) return 0;
+    const rs = realScale !== undefined ? Boolean(realScale) : Boolean(C && C._activeRealScale);
+    const capLeg = Math.round(legacyForce(cap, rs, curveVer));
+    return Math.max(1, saveForce(ageGatedCap(capLeg, age), rs, curveVer));
+  }
+
+  // #21528 weeklyEvolve: jika round(legacyForce(force)) >= ageGatedCap(capLeg, age), weeklyRate dikali AHEAD_OF_AGE_RATE (0.5)
+  function isAheadOfAge(force, potCap, age, realScale, curveVer) {
+    const cap = safeInt(potCap, 0);
+    const a = Math.round(safeNum(age, 25));
+    if (cap <= 0 || a >= 24) return false;
+    const rs = realScale !== undefined ? Boolean(realScale) : Boolean(C && C._activeRealScale);
+    const curLeg = Math.max(1, Math.round(legacyForce(safeNum(force, 0), rs, curveVer)));
+    const capLeg = Math.round(legacyForce(cap, rs, curveVer));
+    return curLeg >= ageGatedCap(capLeg, a);
+  }
+
+  // Jumlah growthFrac yang dibutuhkan agar Force naik +1 pada #21528 weeklyEvolve (di scale100 F>=84 butuh >1.00)
+  function nextStepGrowthReq(force, realScale, curveVer) {
+    const f = safeInt(force, 20);
+    if (f >= 100) return 1;
+    const rs = realScale !== undefined ? Boolean(realScale) : Boolean(C && C._activeRealScale);
+    if (!rs) return 1;
+    return roundTo(Math.max(0.01, legacyForce(f + 1, true, curveVer) - legacyForce(f, true, curveVer)), 3);
+  }
+
   // OTA 2.1.0 (#3611 & #24952 releaseClauseOf): Brasil 1.5x, Eropa 3.0x, Lainnya 2.0x
   const EXTRA_EU_CODES = new Set(['WL', 'NIR', 'IE', 'HU', 'BG', 'SK', 'SI', 'FI', 'IS', 'CY', 'IL', 'BA', 'ME', 'MK', 'AL', 'EE', 'LV', 'LT', 'BY', 'MD', 'GE', 'AM', 'AZ', 'LU', 'MT', 'FO', 'LI', 'AD', 'SM', 'GI', 'XK']);
   const COUNTRY_GROUP_MAP = new Map();
@@ -635,34 +677,76 @@
     const o = (opts && typeof opts === 'object') ? opts : {};
     const rs = o.realScale !== undefined ? Boolean(o.realScale) : Boolean(C && C._activeRealScale);
     const cv = o.fieldCurve;
-    const weeklyRate = estimateWeeklyGrowthRate(pl, o);
-    const rateIfTrained = estimateWeeklyGrowthRate(pl, { ...o, inTrain: true });
+    const rawWeeklyRate = estimateWeeklyGrowthRate(pl, o);
+    const rawRateIfTrained = estimateWeeklyGrowthRate(pl, { ...o, inTrain: true });
+    const startAge = safeInt(pl.age, 20);
+    const aheadMul = (C && C.AHEAD_OF_AGE_RATE) || 0.5;
+    const aheadNow = isAheadOfAge(curForce, cap, startAge, rs, cv);
+    const weeklyRate = roundTo(rawWeeklyRate * (aheadNow ? aheadMul : 1), 4);
+    const rateIfTrained = roundTo(rawRateIfTrained * (aheadNow ? aheadMul : 1), 4);
+    const nextStepGf = nextStepGrowthReq(curForce, rs, cv);
 
     if (rs) {
-      const curLeg = Math.max(1, Math.round(legacyForce(curForce, true, cv)));
-      const capLeg = Math.max(curLeg, Math.round(legacyForce(cap, true, cv)));
-      const curEffLeg = curLeg + curGf;
-      let nextStepLeg = 1;
-      while (curLeg + nextStepLeg < capLeg && saveForce(curLeg + nextStepLeg, true, cv) <= curForce) {
-        nextStepLeg++;
-      }
-      const gapToNext = Math.max(0.01, (curLeg + nextStepLeg) - curEffLeg);
-      const weeksToNext = curForce >= cap ? 0 : Math.max(1, Math.ceil(gapToNext / weeklyRate));
-      const remToCap = Math.max(0, capLeg - curEffLeg);
-      const weeksToCap = (curForce >= cap || remToCap <= 0) ? 0 : Math.max(1, Math.ceil(remToCap / weeklyRate));
+      const curExactLeg = legacyForce(curForce, true, cv);
+      const nextForceLeg = curForce < cap ? legacyForce(Math.min(cap, curForce + 1), true, cv) : curExactLeg;
+      const capLeg = Math.max(Math.round(curExactLeg), Math.round(legacyForce(cap, true, cv)));
+      const gapToNext = curForce >= cap ? 0 : Math.max(0.01, nextForceLeg - (curExactLeg + curGf));
+      const weeksToNext = (curForce >= cap || weeklyRate <= 0) ? 0 : Math.max(1, Math.ceil(gapToNext / weeklyRate));
+
+      const simEvolve = (monthsList) => {
+        let f = curForce;
+        let gf = curGf;
+        let leg = curExactLeg;
+        let ageW = startAge;
+        let weeksToCap = 0;
+        const pts = [];
+        const targets = new Map(monthsList.map((m, i) => [Math.round(m * 4.33), i]));
+        pts[0] = curEff;
+        const maxW = 520;
+        for (let w = 1; w <= maxW; w++) {
+          if (f < cap) {
+            const baseR = estimateWeeklyGrowthRate({ ...pl, force: f, age: ageW }, o);
+            const isAh = isAheadOfAge(f, cap, ageW, true, cv);
+            gf += baseR * (isAh ? aheadMul : 1);
+            if (gf >= 1 && Math.round(leg) < capLeg) {
+              while (gf >= 1 && Math.round(leg) < capLeg) {
+                const step = Math.min(gf, capLeg - leg);
+                let cand = Math.min(100, Math.floor(toScale100(leg + step, cv) + 1e-9));
+                while (cand > f && Math.round(legacyForce(cand, true, cv)) > capLeg) cand--;
+                if (cand <= f) break;
+                const dLeg = legacyForce(cand, true, cv) - leg;
+                gf = Math.max(0, gf - dLeg);
+                f = cand;
+                leg = legacyForce(f, true, cv);
+              }
+            }
+            if (f >= cap && weeksToCap === 0) weeksToCap = w;
+          }
+          if (targets.has(w)) {
+            const idx = targets.get(w);
+            pts[idx] = f >= cap ? cap : roundTo(Math.min(cap, Math.max(curEff, toScale100(Math.min(capLeg, leg + gf), cv))), 2);
+          }
+          if (w % 52 === 0) ageW++;
+          if (f >= cap && weeksToCap > 0 && w >= Math.round(monthsList[monthsList.length - 1] * 4.33)) break;
+        }
+        return { weeksToCap: f >= cap ? weeksToCap : maxW, pts };
+      };
+
+      const sim = simEvolve([0, 3, 6, 12]);
+      const weeksToCap = curForce >= cap ? 0 : sim.weeksToCap;
       const etaMonthsToCap = weeksToCap <= 0 ? 0 : roundTo(weeksToCap / 4.33, 1);
 
       const projectedCurve = [0, 3, 6, 12].map((m, idx) => ({
         label: idx === 0 ? 'Kini' : `+${m} Bln`,
         months: m,
-        eff: idx === 0
-          ? curEff
-          : roundTo(Math.min(cap, Math.max(curEff, toScale100(Math.min(capLeg, curEffLeg + weeklyRate * (m * 4.33)), cv))), 2),
+        eff: sim.pts[idx] ?? curEff,
       }));
 
       return {
         weeklyRate,
         rateIfTrained,
+        aheadOfAge: aheadNow,
+        nextStepGf,
         weeksToNext,
         weeksToCap,
         etaMonthsToCap,
@@ -671,9 +755,9 @@
     }
 
     const gapToNext = Math.max(0.01, (curForce + 1) - curEff);
-    const weeksToNext = curForce >= cap ? 0 : Math.max(1, Math.ceil(gapToNext / weeklyRate));
+    const weeksToNext = (curForce >= cap || weeklyRate <= 0) ? 0 : Math.max(1, Math.ceil(gapToNext / weeklyRate));
     const remToCap = Math.max(0, cap - curEff);
-    const weeksToCap = remToCap <= 0 ? 0 : Math.max(1, Math.ceil(remToCap / weeklyRate));
+    const weeksToCap = (remToCap <= 0 || weeklyRate <= 0) ? 0 : Math.max(1, Math.ceil(remToCap / weeklyRate));
     const etaMonthsToCap = remToCap <= 0 ? 0 : roundTo(weeksToCap / 4.33, 1);
 
     const projectedCurve = [0, 3, 6, 12].map((m, idx) => ({
@@ -685,6 +769,8 @@
     return {
       weeklyRate,
       rateIfTrained,
+      aheadOfAge: aheadNow,
+      nextStepGf,
       weeksToNext,
       weeksToCap,
       etaMonthsToCap,
@@ -1018,6 +1104,11 @@
     legacyForce,
     saveForce,
     getOverCapLimit,
+    ageCapFraction,
+    ageGatedCap,
+    ageCapForceOf,
+    isAheadOfAge,
+    nextStepGrowthReq,
     releaseClauseMul,
     releaseClauseOf,
     reputationLevel,

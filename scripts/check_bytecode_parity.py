@@ -241,6 +241,8 @@ def find_dynamic_functions(lines):
         "match_mod": None,
         "injury_tier": None,
         "squad_moods": None,
+        "age_cap_frac": None,
+        "age_cap_mod": None,
     }
     i = 0
     n = len(lines)
@@ -256,6 +258,8 @@ def find_dynamic_functions(lines):
                 prefixes["injury_tier"] = (i, j, hdr)
             elif ' "squadMoods" ' in hdr and prefixes["squad_moods"] is None:
                 prefixes["squad_moods"] = (i, j, hdr)
+            elif ' "ageCapFraction" ' in hdr and prefixes["age_cap_frac"] is None:
+                prefixes["age_cap_frac"] = (i, j, hdr)
             else:
                 blk = "".join(lines[i:j])
                 if prefixes["econ_mod"] is None and "'INJURED_SALE'" in blk and "'PAYROLL_REF'" in blk:
@@ -266,6 +270,8 @@ def find_dynamic_functions(lines):
                     prefixes["mood_mod"] = (i, j, hdr)
                 elif prefixes["match_mod"] is None and "'wrongFoot'" in blk and "'orderFitMin'" in blk:
                     prefixes["match_mod"] = (i, j, hdr)
+                elif prefixes["age_cap_mod"] is None and "'AHEAD_OF_AGE_RATE'" in blk and "'ageCapFraction'" in blk:
+                    prefixes["age_cap_mod"] = (i, j, hdr)
             i = j
         else:
             i += 1
@@ -441,6 +447,29 @@ def run_checks(hasm_path):
             for pk in ("short", "long"):
                 if isinstance(fx["pass"].get(pk), list):
                     chk(f"MATCH_PASS_MUL.{pk}", fx["pass"][pk], js_pass.get(pk))
+
+    # 7. AGE_CAP_FRACTION (#19413 ageCapFraction) & AHEAD_OF_AGE_RATE (#19424)
+    m_age_cap, s_age_cap = parse_span("age_cap_mod")
+    age_cap_nums = consts_span("age_cap_frac")
+    js_ac = js_cfg.get("AGE_CAP_FRACTION") or {}
+    if age_cap_nums:
+        chk("AGE_CAP_FRACTION.max17", 0.66 if 0.66 in age_cap_nums else None, js_ac.get("max17"))
+    if locs.get("age_cap_frac"):
+        s_i, e_i, _ = locs["age_cap_frac"]
+        arr_match = None
+        for ln in lines[s_i:e_i]:
+            if "NewArrayWithBuffer" in ln and "# Array:" in ln:
+                mm = re.search(r"# Array:\s*(.+)$", ln)
+                if mm:
+                    arr_match = parse_js_literal(mm.group(1))
+                    break
+        if arr_match is not None:
+            chk("AGE_CAP_FRACTION.byAge", arr_match, js_ac.get("byAge"))
+    ahead_val = m_age_cap.get("AHEAD_OF_AGE_RATE")
+    if ahead_val is None and 0.5 in s_age_cap.values():
+        ahead_val = 0.5
+    if ahead_val is not None:
+        chk("AHEAD_OF_AGE_RATE", ahead_val, js_cfg.get("AHEAD_OF_AGE_RATE"))
 
     return mismatches, len(m_econ)
 

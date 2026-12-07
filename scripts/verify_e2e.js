@@ -710,6 +710,18 @@ function runStage2Engine(savePath) {
       assert.strictEqual(global.LFEngine.utils.getOverCapLimit(96, true, 2), 97, 'Scale-100 V2 overCap(96) -> 97 cap');
       assert.strictEqual(global.LFEngine.utils.getOverCapLimit(72, true, 2), 75, 'Scale-100 V2 overCap(72) -> 75');
     }
+
+    // Regresi Brian Madjo (#19414 ageGatedCap + #21528 multi-legacy-step scale100):
+    const bm = D.roster.find(p => p.id === 'pl-astonvilla-ing-14');
+    if (bm) {
+      assert.strictEqual(bm.potCap, 92, 'Brian Madjo PotCap harus 92');
+      assert.strictEqual(bm.ageCapForce, 82, 'Brian Madjo (18th, cap 92) ageCapForce harus 82');
+      assert.strictEqual(bm.aheadOfAge, true, 'Brian Madjo (F85 >= 82 @18th) harus aheadOfAge=true');
+      assert.strictEqual(bm.nextStepGf, 1.25, 'Scale-100 V2 F85->86 harus butuh growthFrac 1.25 (>1.00 memicu UI stalled)');
+      const bmProj = U.calcGrowthProjection(bm, { clubLevel: 7, country: 'EN', ctLevel: 7, inTrain: false, played: true, unhappy: false, realScale: true, fieldCurve: 2 });
+      assert.strictEqual(bmProj.aheadOfAge, true, 'calcGrowthProjection harus menandai aheadOfAge');
+      assert(bmProj.weeksToCap >= 180, `Brian Madjo dengan aheadOfAge 0.5x harus >=180 pekan (dapat ${bmProj.weeksToCap})`);
+    }
   }
 
   // 11. Golden Regression Checks (False Nine, sellerStance, lastInPosition, Economy)
