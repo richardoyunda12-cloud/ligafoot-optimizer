@@ -2320,7 +2320,7 @@
       if (condF.userCardMul >= 1.15 && !(isKnockout && avgEdge <= -1.5)) trialMark = 'Light';
       else if (condF.userCardMul <= 0.88 && (isKnockout || isBig || avgEdge <= 1.0)) trialMark = 'Very Heavy';
 
-      const uPow = computeEngineSectorPower(res, spec.key, {
+      let uPow = computeEngineSectorPower(res, spec.key, {
         isHome,
         neutral,
         crowdOver70: true,
@@ -2336,8 +2336,34 @@
       const simW = simulateMatchExpectation(uPow, oppPow, {
         isHome, neutral, focus: 'Wings', oppFocus, style: trialStyle, oppStyle, missMul: condF.missMul,
       });
-      const optFocus = simC.xPts >= simW.xPts ? 'Center' : 'Wings';
-      const sim = optFocus === 'Center' ? simC : simW;
+      let optFocus = simC.xPts >= simW.xPts ? 'Center' : 'Wings';
+      let sim = optFocus === 'Center' ? simC : simW;
+
+      // Uji False Nine eligible (#47459 MA/ATA/SA di lini depan, atk >= 2) saat membandingkan formasi
+      const candAtk = (res.xi || []).filter(it => it && it.sectorCode === 'A' && it.player);
+      const candF9Elig = candAtk.length >= 2
+        ? candAtk.filter(it => ['MA', 'MO', 'ATA', 'A', 'SA'].includes(String(it.player.pos || '').toUpperCase()))
+        : [];
+      const baseCandXPts = sim.xPts;
+      for (const itF9 of candF9Elig) {
+        const pF9 = computeEngineSectorPower(res, spec.key, {
+          isHome, neutral, crowdOver70: true, style: trialStyle, marking: trialMark,
+          falseNineId: itF9.player.id, ...uCondOpts,
+        });
+        const sC = simulateMatchExpectation(pF9, oppPow, {
+          isHome, neutral, focus: 'Center', oppFocus, style: trialStyle, oppStyle, missMul: condF.missMul,
+        });
+        const sW = simulateMatchExpectation(pF9, oppPow, {
+          isHome, neutral, focus: 'Wings', oppFocus, style: trialStyle, oppStyle, missMul: condF.missMul,
+        });
+        const fFocus = sC.xPts >= sW.xPts ? 'Center' : 'Wings';
+        const fSim = fFocus === 'Center' ? sC : sW;
+        if (fSim.xPts >= baseCandXPts + 0.005 && fSim.xPts > sim.xPts) {
+          uPow = pF9;
+          optFocus = fFocus;
+          sim = fSim;
+        }
+      }
 
       const effAtk = sim.effAtkUser;
       const atkVsDef = effAtk - oppPow.DEF;

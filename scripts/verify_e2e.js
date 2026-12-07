@@ -936,6 +936,15 @@ function runStage2Engine(savePath) {
     const polEuSmall = T.transferPolicy({ id: 'x', pos: 'ATA', force: 80 }, 'ES', 'EN', 16, 20, null, 3, 5, 100, 40, 1, null, { division: 2 });
     assert.strictEqual(polNonEu.clubPolicy, 'ok', 'Buyer non-Eropa (ID) tidak boleh diblokir transferPolicy (#22244)');
     assert.strictEqual(polEuSmall.clubPolicy, 'refuse', 'Buyer Eropa div2 rep2 ke klub Eropa rep5 harus refuse (#22244)');
+
+    // Regresi False Nine di Monte Carlo Universal (#47459 picker MA/ATA/SA, bukan slot 'CA' fiktif):
+    const Q = global.LFEngine.quant;
+    const f9Mc = Q.runUniversalFormationMonteCarlo(D.roster, {
+      foreignCap: D.meta.foreignCap, userCountry: D.meta.country, repLevel: D.meta.repLevel, iterationsPerForm: 150,
+    });
+    const r433Mc = (f9Mc.rows || []).find(r => r.formation === '4-3-3');
+    assert(r433Mc && r433Mc.bestFalseNine && ['MA', 'MO', 'ATA', 'A', 'SA'].includes(String(r433Mc.bestFalseNine.pos || '').toUpperCase()),
+      `Monte Carlo 4-3-3 harus menguji & menemukan False Nine eligible (dapat ${r433Mc && JSON.stringify(r433Mc.bestFalseNine)})`);
   }
 
   console.log(

@@ -666,12 +666,14 @@
     return 'Heavy';
   }
 
+  const F9_ELIGIBLE_POS_MC = new Set(['MA', 'MO', 'ATA', 'A', 'SA']);
+
   function getEligibleFalseNineListMC(xi) {
     const items = (xi && Array.isArray(xi.xi)) ? xi.xi : [];
     const atkItems = items.filter(it => it && it.player && !it.droppedByBug && it.sectorCode === 'A');
     if (atkItems.length <= 1) return [null];
     const elig = atkItems
-      .filter(it => it.slot === 'CA' || it.slot === 'SA' || it.slot === 'MO')
+      .filter(it => F9_ELIGIBLE_POS_MC.has(String(it.player.pos || '').toUpperCase()))
       .map(it => ({ id: it.player.id, name: it.player.name, pos: it.player.pos }));
     const seen = new Set();
     const out = [null];
@@ -707,7 +709,7 @@
     }
     byStyle.sort((a, b) => (b.xPts - a.xPts) || (b.winPct - a.winPct));
 
-    // Refine top-3 styles across 3 Marking × False Nine (when eligible)
+    // Refine top-3 styles across 3 Marking × False Nine (when eligible) × Attack Focus
     const refined = [];
     for (let i = 0; i < byStyle.length; i++) {
       const base = byStyle[i];
@@ -720,14 +722,17 @@
               defenseLine: base.line, passStyle: base.pass,
               falseNineId: f9 ? f9.id : null, ...uCondOpts,
             });
-            const sim = T.simulateMatchExpectation(uP, oppPow, {
-              isHome, neutral, focus: base.focus, oppFocus, style: base.st, oppStyle, missMul,
-            });
-            if (!bestRef || sim.xPts > bestRef.xPts || (sim.xPts === bestRef.xPts && sim.winPct > bestRef.winPct)) {
-              bestRef = {
-                fk, xi, st: base.st, line: base.line, pass: base.pass, focus: base.focus,
-                marking: mk, falseNine: f9, uPow: uP, xPts: sim.xPts, winPct: sim.winPct,
-              };
+            for (const focus of ['Center', 'Wings']) {
+              const sim = T.simulateMatchExpectation(uP, oppPow, {
+                isHome, neutral, focus, oppFocus, style: base.st, oppStyle, missMul,
+              });
+              const minGain = f9 && (!bestRef || !bestRef.falseNine) ? 0.005 : 0;
+              if (!bestRef || sim.xPts > bestRef.xPts + minGain || (sim.xPts === bestRef.xPts && !f9 && bestRef.falseNine) || (sim.xPts === bestRef.xPts && Boolean(f9) === Boolean(bestRef.falseNine) && sim.winPct > bestRef.winPct)) {
+                bestRef = {
+                  fk, xi, st: base.st, line: base.line, pass: base.pass, focus,
+                  marking: mk, falseNine: f9, uPow: uP, xPts: sim.xPts, winPct: sim.winPct,
+                };
+              }
             }
           }
         }
