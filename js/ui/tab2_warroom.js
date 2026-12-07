@@ -1624,9 +1624,9 @@ function renderTab2() {
   // 3. Render Halftime Talk & Pelacak 3 Shout
   const htEl = document.getElementById('t2-halftime');
   const htPlan = (activeFx && activeFx.matchup && activeFx.matchup.halftimePlan) || {
-    win: "Unggul di HT (#4437): Pilih 'Calm' (+2% DEF sepanjang Babak 2) atau 'Encourage' (+2% MID).",
-    draw: "Seri di HT (#4437): Pilih 'Encourage' (+2% MID sepanjang Babak 2) atau 'Demand More' (+2% ATK).",
-    lose: "Tertinggal di HT (#4437): Pilih 'Fire up' / 'Demand More' (+2% ATK sepanjang Babak 2) + masukkan supersub PAC/FIN.",
+    win: "Unggul di HT: Pilih 'Calm' (+3% DEF, +1% MID sepanjang Babak 2) untuk mengunci skor.",
+    draw: "Seri di HT: Pilih 'Motivate' (+1% DEF, +2% MID, +2% ATK) atau 'Demand' (-2% DEF, +1% MID, +3% ATK).",
+    lose: "Tertinggal di HT: Pilih 'Demand' (-2% DEF, +1% MID, +3% ATK — EV tertinggi!) + masukkan supersub PAC/FIN.",
   };
   if (htEl) {
     htEl.innerHTML = `

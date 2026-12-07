@@ -2969,9 +2969,9 @@
     };
 
     const halftimePlan = {
-      win: "Unggul di HT (#4437): Pilih 'Calm' (+2% DEF sepanjang Babak 2) atau 'Encourage' (+2% MID sepanjang Babak 2) — efek berlaku penuh di 1 sektor.",
-      draw: "Seri di HT (#4437): Pilih 'Encourage' (+2% MID sepanjang Babak 2) atau 'Demand More' (+2% ATK sepanjang Babak 2).",
-      lose: "Tertinggal di HT (#4437): Pilih 'Fire up' / 'Demand More' (+2% ATK sepanjang Babak 2) atau 'Encourage' (+2% MID) + pakai hingga 5 kuota sub!",
+      win: "Unggul di HT: Pilih 'Calm' (+3% DEF, +1% MID sepanjang Babak 2) untuk mengunci skor, atau 'Motivate' (+1% DEF, +2% MID, +2% ATK).",
+      draw: "Seri di HT: Pilih 'Motivate' (+1% DEF, +2% MID, +2% ATK) untuk dorongan merata, atau 'Demand' (-2% DEF, +1% MID, +3% ATK) jika mengincar gol.",
+      lose: "Tertinggal di HT: Pilih 'Demand' (-2% DEF, +1% MID, +3% ATK — terbaik untuk kejar gol!) atau 'Motivate' (+1% DEF, +2% MID, +2% ATK) + manfaatkan 5 sub.",
     };
 
     const top3List = candidates.slice(0, 3).map(c => ({
