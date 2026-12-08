@@ -288,11 +288,25 @@ def run_desktop_checks(browser, url, save_path, expected_ver):
       setBpFoot('A');
       const bpTxt = (document.getElementById('t7-blueprint') || {}).textContent || '';
       const bpBar = (document.getElementById('t7-bp-foot-bar') || {}).textContent || '';
+      toggleBpSkill('PAS');
+      const bpSkBar = (document.getElementById('t7-bp-skill-bar') || {}).textContent || '';
+      const bpSkTxt = (document.getElementById('t7-blueprint') || {}).textContent || '';
+      toggleBpSkill('');
       setBpFoot('');
-      return { ok: true, mobVal, count: items.length, allBoth, hasBar: bpBar.includes('Both'), hasBp: bpTxt.length > 0 };
+      goToView('t4', 't4-exp');
+      toggleScoutSkill('PAS');
+      toggleScoutSkill('CRS');
+      const skItems = getFilteredScout();
+      const allPasCrs = skItems.every(it => {
+        const s = [fmtSkill(it.r[8]), fmtSkill(it.r[9])];
+        return s.includes('PAS') && s.includes('CRS');
+      });
+      toggleScoutSkill('');
+      return { ok: true, mobVal, count: items.length, allBoth, hasBar: bpBar.includes('Both'), hasBp: bpTxt.length > 0, hasSkBar: bpSkBar.includes('PAS'), hasBpSk: bpSkTxt.length > 0, skCnt: skItems.length, allPasCrs };
     }""")
     assert foot_res.get('ok') and foot_res.get('mobVal') == 'A' and foot_res.get('count', 0) > 0 and foot_res.get('allBoth'), f'Filter Kaki Both (A) gagal di Pasar Global: {foot_res}'
     assert foot_res.get('hasBar') and foot_res.get('hasBp'), f'Filter Kaki di Belanja Pintar gagal tampil: {foot_res}'
+    assert foot_res.get('hasSkBar') and foot_res.get('skCnt', 0) > 0 and foot_res.get('allPasCrs'), f'Filter Skill PAS+CRS gagal: {foot_res}'
 
     page.evaluate("() => { goToView('t3', 't3-acad'); }")
     if page.locator('#t5-yscout-box table').count() > 0:

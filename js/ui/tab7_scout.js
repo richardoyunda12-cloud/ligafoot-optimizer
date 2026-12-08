@@ -551,6 +551,38 @@ function renderDealCard(it, badgeTitle, badgeCls) {
 
 let bargainOriginFilter = 'ALL'; // 'ALL' | 'LOCAL' | 'FOREIGN'
 let bpFootFilter = ''; // '' | 'D' | 'E' | 'A'
+let bpSkillSet = new Set();
+
+const SKILL_FILTER_CHIPS = [
+  ['', 'Semua Skill'],
+  ['FIN', 'FIN'], ['PAS', 'PAS'], ['PLY', 'PLY'], ['DRI', 'DRI'], ['CRS', 'CRS'],
+  ['PAC', 'PAC'], ['STA', 'STA'], ['HDG', 'HDG'], ['TCK', 'TCK'], ['MRK', 'MRK'],
+  ['REF', 'REF'], ['POS', 'POS'], ['RUS', 'RUS'], ['PEN', 'PEN'],
+];
+
+function toggleSkillInSet(setObj, code) {
+  if (!code) {
+    setObj.clear();
+  } else if (setObj.has(code)) {
+    setObj.delete(code);
+  } else {
+    if (setObj.size >= 2) {
+      const oldest = setObj.values().next().value;
+      if (oldest !== undefined) setObj.delete(oldest);
+    }
+    setObj.add(code);
+  }
+}
+
+function matchesSkillSet(s1, s2, skillSet) {
+  if (!skillSet || skillSet.size === 0) return true;
+  const k1 = fmtSkill(s1);
+  const k2 = fmtSkill(s2);
+  for (const want of skillSet) {
+    if (k1 !== want && k2 !== want) return false;
+  }
+  return true;
+}
 
 function matchesFootFilter(val, want) {
   if (!want) return true;
@@ -564,25 +596,41 @@ function setBpFoot(foot) {
   renderScoutBlueprint();
 }
 
+function toggleBpSkill(code) {
+  toggleSkillInSet(bpSkillSet, code);
+  bpShowAll = false;
+  renderScoutBlueprint();
+}
+
 function renderBpFootBar() {
   const el = document.getElementById('t7-bp-foot-bar');
-  if (!el) return;
-  if (scoutBlueprintTab === 'SELL') {
-    el.style.display = 'none';
-    el.innerHTML = '';
-    return;
+  const skEl = document.getElementById('t7-bp-skill-bar');
+  if (el) {
+    if (scoutBlueprintTab === 'SELL') {
+      el.style.display = 'none';
+      el.innerHTML = '';
+    } else {
+      el.style.display = 'flex';
+      const opts = [['', 'Semua'], ['D', 'Right (R)'], ['E', 'Left (L)'], ['A', 'Both']];
+      el.innerHTML = '<span class="c-muted" style="font-size:11px;font-weight:700">🦶 Filter Kaki:</span>' +
+        opts.map(([k, lbl]) =>
+          `<button type="button" class="qchip ${bpFootFilter === k ? 'active' : ''}" onclick="setBpFoot('${k}')">${lbl}</button>`
+        ).join('');
+    }
   }
-  el.style.display = 'flex';
-  const opts = [
-    ['', 'Semua'],
-    ['D', 'Right (R)'],
-    ['E', 'Left (L)'],
-    ['A', 'Both'],
-  ];
-  el.innerHTML = '<span class="c-muted" style="font-size:11px;font-weight:700">🦶 Filter Kaki:</span>' +
-    opts.map(([k, lbl]) =>
-      `<button type="button" class="qchip ${bpFootFilter === k ? 'active' : ''}" onclick="setBpFoot('${k}')">${lbl}</button>`
-    ).join('');
+  if (skEl) {
+    if (scoutBlueprintTab === 'SELL') {
+      skEl.style.display = 'none';
+      skEl.innerHTML = '';
+    } else {
+      skEl.style.display = 'flex';
+      skEl.innerHTML = '<span class="c-muted" style="font-size:11px;font-weight:700">⚡ Skill (maks 2):</span>' +
+        SKILL_FILTER_CHIPS.map(([k, lbl]) => {
+          const act = k === '' ? bpSkillSet.size === 0 : bpSkillSet.has(k);
+          return `<button type="button" class="qchip ${act ? 'active' : ''}" onclick="toggleBpSkill('${k}')">${lbl}</button>`;
+        }).join('');
+    }
+  }
 }
 
 function setBargainOrigin(mode) {
@@ -689,7 +737,8 @@ function renderScoutBlueprint() {
           <input type="checkbox" ${bundleInst ? 'checked' : ''} onchange="toggleBundleInst(this.checked)" /> 💳 Gunakan Cicilan DP 25% (Plafon ${fmtM(D.meta.transferDebtRoom || 0)})
         </label>
       </div>`;
-    const cKey = `${bundleMode}_${bundleInst ? '1' : '0'}_${bpFootFilter || 'ALL'}`;
+    const bpSkKey = Array.from(bpSkillSet).sort().join(',') || 'ALL';
+    const cKey = `${bundleMode}_${bundleInst ? '1' : '0'}_${bpFootFilter || 'ALL'}_${bpSkKey}`;
     const drawBundles = (list) => {
       lastBundleList = Array.isArray(list) ? list : [];
       if (!lastBundleList.length) {
@@ -725,7 +774,7 @@ function renderScoutBlueprint() {
     // Trim ke kandidat reachable non-trap teratas agar postMessage ke Worker instan
     const trimmedScout = (D.scoutPool || []).filter(r => {
       const fl = String(r[18] || '');
-      return matchesFootFilter(r[3], bpFootFilter) && !fl.includes('REFUSE') && !fl.includes('TRAP') && !fl.includes('INJ') && !fl.includes('KEY_LOCK');
+      return matchesFootFilter(r[3], bpFootFilter) && matchesSkillSet(r[8], r[9], bpSkillSet) && !fl.includes('REFUSE') && !fl.includes('TRAP') && !fl.includes('INJ') && !fl.includes('KEY_LOCK');
     }).slice(0, 600);
     runner.run('runTransferPortfolioOpt', { roster: D.roster || [], scoutPool: trimmedScout, meta: D.meta || {}, holePositions: D.holePositions || [] }, { mode: bundleMode, maxBuys: 2, maxSells: 2, includeInstallments: bundleInst })
       .then(res => {
@@ -739,7 +788,7 @@ function renderScoutBlueprint() {
   if (scoutBlueprintTab === 'LOAN') {
     const lm = D.loanMarket || { loanedOut: [], loanIn: [] };
     const outList = Array.isArray(lm.loanedOut) ? lm.loanedOut : [];
-    const inList = (Array.isArray(lm.loanIn) ? lm.loanIn : []).filter(x => matchesFootFilter(x.foot, bpFootFilter));
+    const inList = (Array.isArray(lm.loanIn) ? lm.loanIn : []).filter(x => matchesFootFilter(x.foot, bpFootFilter) && matchesSkillSet(x.s1, x.s2, bpSkillSet));
     const outHtml = outList.length
       ? `<div class="tbl-wrap mb-12"><table><thead><tr><th>Pemain Dipinjamkan</th><th>Klub Tujuan</th><th>Main</th><th>Opsi Tebus</th><th>Peluang Ditebus</th></tr></thead><tbody>` +
         outList.map(x => `<tr>
@@ -771,7 +820,7 @@ function renderScoutBlueprint() {
 
   // v8.3: Saring target yang menolak pindah (#23840 refusesDistance / #23919 KEY_LOCK) dari Belanja Pintar!
   const cleanPool = D.scoutPool
-    .filter(r => matchesFootFilter(r[3], bpFootFilter) && !(r[18] || '').includes('TRAP') && !(r[18] || '').includes('INJ') && !isBlockedTransfer(r))
+    .filter(r => matchesFootFilter(r[3], bpFootFilter) && matchesSkillSet(r[8], r[9], bpSkillSet) && !(r[18] || '').includes('TRAP') && !(r[18] || '').includes('INJ') && !isBlockedTransfer(r))
     .map(r => enrichScoutRow(r, cm));
 
   let picks = [];
@@ -1160,6 +1209,23 @@ function renderShortlistTab() {
 
 // ==================== SINKRONISASI 2 ARAH FILTER MOBILE <-> DESKTOP ====================
 let scoutPosSet = new Set();
+let scoutSkillSet = new Set();
+
+function renderScoutSkillChips() {
+  const el = document.getElementById('s-skill-chips');
+  if (!el) return;
+  el.innerHTML = '<span class="c-muted" style="font-size:11px;font-weight:700">⚡ Skill (maks 2):</span>' +
+    SKILL_FILTER_CHIPS.map(([k, lbl]) => {
+      const act = k === '' ? scoutSkillSet.size === 0 : scoutSkillSet.has(k);
+      return `<button type="button" class="qchip ${act ? 'active' : ''}" onclick="toggleScoutSkill('${k}')">${lbl}</button>`;
+    }).join('');
+}
+
+function toggleScoutSkill(code) {
+  toggleSkillInSet(scoutSkillSet, code);
+  scoutPageLimit = 30;
+  renderScout();
+}
 
 function renderScoutPosChips() {
   const el = document.getElementById('s-pos-chips');
@@ -1299,6 +1365,7 @@ function updateScoutFilterSummary() {
   const tags = [];
   if (scoutPreset !== 'ALL') tags.push(scoutPreset);
   if (scoutPosSet.size > 0) tags.push('Pos ' + Array.from(scoutPosSet).map(fmtPos).join('+'));
+  if (scoutSkillSet.size > 0) tags.push('Skill ' + Array.from(scoutSkillSet).join('+'));
   const foot = (document.getElementById('s-foot') || {}).value;
   if (foot) tags.push('Kaki ' + fmtFoot(foot));
   const ma = (document.getElementById('s-max-age') || {}).value;
@@ -1327,6 +1394,7 @@ function applyScoutPreset(preset) {
   setVal('s-q', '');
   setVal('s-pos', '');
   scoutPosSet.clear();
+  scoutSkillSet.clear();
   setVal('s-foot', '');
   setVal('s-max-age', preset === 'FLIP' ? '21' : (preset === 'POT60' ? '23' : (preset === 'SGEM' ? '22' : '')));
   setVal('s-min-f', '');
@@ -1372,6 +1440,7 @@ function getFilteredScout() {
     if (scoutPosSet.size > 0 && !scoutPosSet.has(r[1])) continue;
     else if (scoutPosSet.size === 0 && pos && r[1] !== pos) continue;
     if (!matchesFootFilter(r[3], foot)) continue;
+    if (!matchesSkillSet(r[8], r[9], scoutSkillSet)) continue;
     if (!isNaN(maxAge) && r[2] > maxAge) continue;
     if (!isNaN(minF) && r[5] < minF) continue;
     const effPriceFilter = isBosmanTarget(r) ? 0 : r[14];
@@ -1432,6 +1501,7 @@ function renderScout() {
   syncScoutDesktopToMob();
   renderScoutPresetChips();
   renderScoutPosChips();
+  renderScoutSkillChips();
   updateScoutFilterSummary();
 
   const items = getFilteredScout();
