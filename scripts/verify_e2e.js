@@ -342,6 +342,22 @@ function runStage2Engine(savePath) {
   }
 }
 
+  // Regresi v8.21.0 (OTA 3.0.2 Contracts, Ending Sale, Coach Bond, SAF Deal, Sponsor Renew)
+  const U2 = global.LFEngine.utils;
+  assert.strictEqual(U2.renewalSalaryDelta(5, 3), 0.20, 'Kontrak <=10d harus +20% (RENEWAL_LAST_RAISE)');
+  assert.strictEqual(U2.renewalSalaryDelta(30, 3), -0.12, 'Kontrak 11-59d (<60d) harus -12% (Golden Window)');
+  assert.strictEqual(U2.renewalSalaryDelta(90, 3), 0.05, 'Kontrak >=60d harus +5% (RENEWAL_RAISE_MID)');
+  assert.strictEqual(U2.endingSaleFactor(90), 0.45, 'Ending sale <=90d harus 0.45x');
+  assert.strictEqual(U2.endingSaleFactor(180), 0.6, 'Ending sale <=180d harus 0.60x');
+  assert.strictEqual(U2.endingSaleFactor(365), 0.8, 'Ending sale <=365d harus 0.80x');
+  assert.strictEqual(U2.endingSaleFactor(400), 1.0, 'Ending sale >365d harus 1.00x');
+  assert.strictEqual(U2.bondWageMul('i'), 0.85, 'COACH_BOND Idol harus 0.85x');
+  assert.strictEqual(U2.bondWageMul('d'), 1.3, 'COACH_BOND Foe harus 1.30x');
+  const rwbTest = U2.renewalWithBonus(100000, 30, 3, 3);
+  assert.strictEqual(rwbTest.baseMin, 88000, 'renewalWithBonus baseMin 30d 3th harus 88000');
+  assert.strictEqual(rwbTest.minimum, 61600, 'renewalWithBonus opt3 (-30%) harus 61600');
+  assert.strictEqual(rwbTest.cut, 0.3, 'renewalWithBonus opt3 cut harus 0.3');
+
 // Regresi v8.10.5 (Batch 1 Bytecode Parity): saleFeeRate vs 0% incoming/Arab, 1.25x counter, loanBuyPrice, stadium tier single-rate, shop clubHistory[0], kindScale=1.0, loanLimit repLvl=0, installment ceil/floor
   assert.strictEqual(global.LFEngine.roster.calcNetSaleProceeds(1000000, 365, false), 700000, 'Jual manual >180d harus kena 30% fee (#25088)');
   assert.strictEqual(global.LFEngine.roster.calcNetSaleProceeds(1000000, 365, true), 1000000, 'Incoming/Arab offer harus 0% fee (#25025)');
@@ -365,6 +381,7 @@ function runStage2Engine(savePath) {
     assert(Array.isArray(D.shop.hype_events), 'shop.hype_events harus array');
   }
   assert.ok(D.staffAudit && Array.isArray(D.staffAudit.roles) && D.staffAudit.roles.length === 5, 'D.staffAudit harus memiliki 5 peran staf');
+  assert.ok(D.safDeal && typeof D.safDeal.seasons === 'number' && typeof D.safDeal.needHits === 'number', 'D.safDeal harus tersedia dengan skema OTA 3.0.2');
   assert.ok(D.meta.preContractStatus && typeof D.meta.preContractStatus.open === 'boolean', 'D.meta.preContractStatus harus ada');
   const bosRows = (D.scoutPool || []).filter(r => String(r[18] || '').includes('BOSMAN'));
   assert.strictEqual(bosRows.filter(r => String(r[18] || '').split(',').includes('KEY_LOCK')).length, 0, 'Target BOSMAN tidak boleh bercampur KEY_LOCK');

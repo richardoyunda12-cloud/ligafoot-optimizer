@@ -94,23 +94,38 @@ function calcAll() {
     <div class="c-muted">Jurang batal AI (1.43x): ${fmtU(raw * 1.43)} — jangan lewati ${ctrMax.toFixed(2)}x!</div>
     <div style="margin-top:5px;padding-top:5px;border-top:1px solid var(--border);font-size:11px">${arabNote}</div>`;
 
-  // 2. Golden Window Renew (#24161 >=60d = -12%) + Loophole Auto-Renew 0% + Trik Bangku Cadangan (#24160)
+  // 2. Golden Window Renew (11–59d = -12%) + Loophole Auto-Renew 0% + RENEW_BONUS (DP cut -10/-20/-30%) + Coach Bond
   const days = parseInt((document.getElementById('c-days') || {}).value, 10);
   const sal = parseFloat((document.getElementById('c-sal') || {}).value) || 0;
+  const renewLastDays = CFG.RENEWAL_LAST_DAYS || 10;
+  const effDays = isNaN(days) ? 30 : days;
+  const selBond = calcSelectedRenewPlayer ? calcSelectedRenewPlayer.coachBond : null;
+  const bondMul = (typeof LFEngine !== 'undefined' && LFEngine.utils && LFEngine.utils.bondWageMul)
+    ? LFEngine.utils.bondWageMul(selBond) : 1;
   let muls, msg, cls, extraNote = '';
-  if (!isNaN(days) && days >= renewDiscDays) {
-    muls = (CFG.RENEWAL_DISCOUNT || [-0.01, -0.03, -0.05, -0.12]).map(d => 1 + d);
-    msg = `✅ DISKON KONTRAK AKTIF (>=${renewDiscDays} hari, #24161) — RENEW 3 TAHUN (${Math.round((CFG.RENEWAL_DISCOUNT ? CFG.RENEWAL_DISCOUNT[3] : -0.12) * 100)}% GAJI GRATIS!)`;
-    cls = 'c-green';
-  } else if (!isNaN(days) && days <= 10) {
-    muls = (CFG.RENEWAL_RAISE_LAST || [0.25, 0.30, 0.35, 0.20]).map(d => 1 + d);
-    msg = '🚨 ZONA JEBAKAN (<=10 hari) — Manual naik +20% s.d. +35%!';
+  if (effDays <= renewLastDays) {
+    muls = (CFG.RENEWAL_RAISE_LAST || [0.25, 0.30, 0.35, 0.20]).map(d => (1 + d) * bondMul);
+    msg = `🚨 ZONA TERLAMBAT (<=${renewLastDays} hari) — Manual naik +20% s.d. +35%!`;
     cls = 'c-red';
     extraNote = `<div class="c-sky" style="margin-top:4px">💎 <b>Loophole Auto-Renew 0% (#37498):</b> Nyalakan Auto-Renew sementara (tandai <code>noAutoRenew</code> di cadangan) → saat 0 hari otomatis diperpanjang <b>+180 hari dengan gaji lama (${sal.toFixed(1)}K, 0% naik)</b>!</div>`;
+  } else if (effDays < renewDiscDays) {
+    muls = (CFG.RENEWAL_DISCOUNT || [-0.01, -0.03, -0.05, -0.12]).map(d => (1 + d) * bondMul);
+    msg = `✅ GOLDEN WINDOW AKTIF (${renewLastDays + 1}–${renewDiscDays - 1} hari) — RENEW 3 TAHUN (${Math.round((CFG.RENEWAL_DISCOUNT ? CFG.RENEWAL_DISCOUNT[3] : -0.12) * 100)}% GAJI GRATIS!)`;
+    cls = 'c-green';
   } else {
-    muls = (CFG.RENEWAL_RAISE_MID || [0.10, 0.12, 0.15, 0.05]).map(d => 1 + d);
-    msg = `⚠ ZONA MINTA NAIK (11–${renewDiscDays - 1} hari, #24161) — Renew manual sekarang menaikkan gaji +5% s.d. +15%! Tunggu <=10 hari (Loophole 0%).`;
+    muls = (CFG.RENEWAL_RAISE_MID || [0.10, 0.12, 0.15, 0.05]).map(d => (1 + d) * bondMul);
+    msg = `⚠ ZONA REGULER (>=${renewDiscDays} hari) — Renew sekarang naik +5% s.d. +15%! Tunggu <${renewDiscDays} hari (Golden 11–59h) atau <=10h (Loophole 0%).`;
     cls = 'c-amber';
+  }
+  const rwbFn = (typeof LFEngine !== 'undefined' && LFEngine.utils && LFEngine.utils.renewalWithBonus)
+    ? LFEngine.utils.renewalWithBonus : null;
+  if (rwbFn && sal > 0) {
+    const bOpts = [1, 2, 3].map(idx => {
+      const r = rwbFn(sal * 1000, effDays, 3, idx, selBond);
+      return `-${Math.round(r.cut * 100)}% → <b>${(r.minimum / 1000).toFixed(1)}K</b> (DP ${fmtM(r.bonusCost)})`;
+    });
+    const bondTag = selBond === 'i' ? ' · <b class="c-green">IDOL 0.85×</b>' : (selBond === 'd' ? ' · <b class="c-red">FOE 1.30×</b>' : '');
+    extraNote += `<div class="c-muted" style="margin-top:4px">💸 <b>Opsi Bonus DP 3Th (1.2×)${bondTag}:</b> ${bOpts.join(' · ')}</div>`;
   }
   const pAge = calcSelectedRenewPlayer ? calcSelectedRenewPlayer.age : 25;
   const pCuts = calcSelectedRenewPlayer ? calcSelectedRenewPlayer.salaryCuts : 0;
@@ -263,7 +278,7 @@ async function renderPwaManager() {
   } catch (_) {}
 
   const shortCnt = (typeof shortlistMap === 'object' && shortlistMap) ? Object.keys(shortlistMap).length : 0;
-  const verTxt = (D.meta && D.meta.version) || 'v8.20.0 PWA';
+  const verTxt = (D.meta && D.meta.version) || 'v8.21.0 PWA';
   const gd = window.LFGDrive;
   const gdCfg = gd ? gd.loadConfig() : null;
   const gdReady = Boolean(gd && gd.isConfigured(gdCfg));
@@ -1179,13 +1194,13 @@ window.LFInitDashboard = function () {
   calcSelectedRenewPlayer = null;
   calcSelectedOfferPlayer = null;
 
-  document.title = `${D.meta.teamName} — LigaFoot Optimizer v8.20.0`;
-  document.getElementById('hdr-title').innerHTML = `${esc(D.meta.teamName)} <span class="hdr-app-suffix">— LigaFoot Optimizer v8.20.0</span>`;
+  document.title = `${D.meta.teamName} — LigaFoot Optimizer v8.21.0`;
+  document.getElementById('hdr-title').innerHTML = `${esc(D.meta.teamName)} <span class="hdr-app-suffix">— LigaFoot Optimizer v8.21.0</span>`;
   const rsTag = D.meta.realScale ? ' • 📏 Real 0–100' : '';
   document.getElementById('hdr-sub').innerHTML =
     `<span class="hdr-sub-mob">${esc(D.meta.currentDate)} • M${D.meta.season} P${D.meta.week}${rsTag}</span>` +
     `<span class="hdr-sub-desk">${esc(D.meta.currentDate)} • Musim ${D.meta.season} Pekan ${D.meta.week} • Div ${D.meta.division} (${esc(D.meta.country)})${rsTag} • ${esc(D.meta.version)}</span>`;
-  document.getElementById('hdr-badge').textContent = `v8.20.0 • ${D.meta.parseSec}s • ${D.meta.scoutPoolCount} Scout`;
+  document.getElementById('hdr-badge').textContent = `v8.21.0 • ${D.meta.parseSec}s • ${D.meta.scoutPoolCount} Scout`;
 
   const _steps = [
     ['Tab1', renderTab1],

@@ -471,6 +471,24 @@ def run_checks(hasm_path):
     if ahead_val is not None:
         chk("AHEAD_OF_AGE_RATE", ahead_val, js_cfg.get("AHEAD_OF_AGE_RATE"))
 
+    # 8. OTA 3.0.2 Economy Constants (Renewal windows, Sponsor Renew, SAF Deal)
+    for bc_k, js_k in [
+        ("RENEWAL_LAST_DAYS", "RENEWAL_LAST_DAYS"),
+        ("RENEWAL_ALERT_DAYS", "RENEWAL_ALERT_DAYS"),
+        ("RENEWAL_LAST_RAISE", "RENEWAL_RAISE_LAST"),
+        ("SPONSOR_RENEW_WINDOW", "SPONSOR_RENEW_WINDOW"),
+        ("SPONSOR_RENEW_GEN", "SPONSOR_RENEW_GEN"),
+        ("SPONSOR_GOAL_RENEW_MIN", "SPONSOR_GOAL_RENEW_MIN"),
+    ]:
+        if bc_k in m_econ:
+            chk(js_k, m_econ.get(bc_k), js_cfg.get(js_k))
+    bc_saf = m_econ.get("SAF_DEAL")
+    js_saf = js_cfg.get("SAF_DEAL") or {}
+    if isinstance(bc_saf, dict):
+        for sk in ("seasons", "share", "needHits"):
+            if sk in bc_saf:
+                chk(f"SAF_DEAL.{sk}", bc_saf.get(sk), js_saf.get(sk))
+
     return mismatches, len(m_econ)
 
 

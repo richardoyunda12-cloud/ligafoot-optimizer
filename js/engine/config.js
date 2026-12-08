@@ -744,20 +744,61 @@
   };
 
   // Kontrak, Ruang Ganti, & Arbitrase Transfer
-  // #24161 renewalMinimumSalary (diverifikasi langsung di bytecode):
-  //   sisa kontrak <= 10 hari  -> minta NAIK  [+25%, +30%, +35%, +20%]  (6bln, 1th, 2th, 3th)
-  //   11..59 hari              -> minta NAIK  [+10%, +12%, +15%, +5%]
-  //   >= 60 hari               -> DISKON      [-1%, -3%, -5%, -12%]
-  // Jadi diskon -12% (3 tahun) hanya didapat jika sisa kontrak >= 60 hari.
+  // #22387 renewalMinimumSalary & #22388 renewalWithBonus (diverifikasi langsung di disasm_v9.hasm):
+  //   sisa kontrak <= 10 hari (RENEWAL_LAST_DAYS) -> minta NAIK [+25%, +30%, +35%, +20%]
+  //   11..59 hari (< 60 hari)                      -> DISKON     [-1%, -3%, -5%, -12%] (Golden Window!)
+  //   >= 60 hari                                   -> minta NAIK [+10%, +12%, +15%, +5%]
+  // Plus RENEW_BONUS (#1903): bayar signing bonus upfront (1.2× selisih/bln × durasi bln) untuk potong gaji -10%/-20%/-30%.
+  const RENEWAL_LAST_DAYS = 10;
+  const RENEWAL_ALERT_DAYS = 90;
   const RENEWAL_TERMS_DAYS = [180, 365, 730, 1095];
   const RENEWAL_RAISE_LAST = [0.25, 0.30, 0.35, 0.20];
   const RENEWAL_RAISE_MID = [0.10, 0.12, 0.15, 0.05];
   const RENEWAL_DISCOUNT = [-0.01, -0.03, -0.05, -0.12];
   const RENEWAL_DISCOUNT_FROM_DAYS = 60;
-  // Jendela saran aplikasi (heuristik): perpanjang 3 th selagi sisa 60..120 hari sebelum turun < 60.
-  const RENEW_GOLDEN_MIN = 60;
-  const RENEW_GOLDEN_MAX = 120;
+  const RENEW_GOLDEN_MIN = 11;
+  const RENEW_GOLDEN_MAX = 59;
   const RENEW_DISCOUNT_3YR = 0.12;
+  const RENEW_BONUS = {
+    cuts: [0, 0.1, 0.2, 0.3],
+    premium: 1.2,
+    daysPerMonth: 30.4,
+  };
+  // #21355..#21358 COACH_BOND (OTA 3.0.2): >=15 laga/musim selama 2 musim -> Idol (-15% gaji), konflik -> Foe (+30% gaji)
+  const COACH_BOND = {
+    minGames: 15,
+    idolSeasons: 2,
+    idolWage: 0.85,
+    foeWage: 1.3,
+  };
+  // #22261/#22262 ENDING_SALE (OTA 3.0.2): potongan userSaleValue / SellDialog saat kontrak <= 90 / 180 / 365 hari
+  const ENDING_SALE = [
+    { days: 90, mul: 0.45 },
+    { days: 180, mul: 0.6 },
+    { days: 365, mul: 0.8 },
+  ];
+  // #23667..#23675 SAF_DEAL & SPONSOR_RENEW (OTA 3.0.2)
+  const SAF_DEAL = {
+    seasons: 3,
+    share: 0.5,
+    needHits: 2,
+    caps: {
+      BR: { 1: 41000000, 2: 24000000, 3: 14900000, 4: 8000000 },
+      ES: { 1: 40900000, 2: 22800000, 3: 12400000, 4: 6800000 },
+      EN: { 1: 46600000, 2: 26000000, 3: 15500000, 4: 8000000 },
+      GB: { 1: 46600000, 2: 26000000, 3: 15500000, 4: 8000000 },
+      IT: { 1: 44100000, 2: 24700000, 3: 15000000, 4: 7800000 },
+      DE: { 1: 44500000, 2: 24000000, 3: 15000000, 4: 7800000 },
+      FR: { 1: 42300000, 2: 21700000, 3: 13200000, 4: 6900000 },
+      AR: { 1: 32700000, 2: 19500000, 3: 10700000, 4: 5600000 },
+      PT: { 1: 34900000, 2: 21600000, 3: 13500000, 4: 7000000 },
+      OTHER: { 1: 28500000, 2: 18700000, 3: 11300000, 4: 5900000 },
+    },
+  };
+  const SPONSOR_RENEW_WINDOW = 6;
+  const SPONSOR_RENEW_GEN = [0.98, 1.08];
+  const SPONSOR_GOAL_RENEW_MIN = 3;
+  const FRIENDLY_BIG_VISIT_MUL = 2;
   const PRECONTRACT_DAYS = 180;
   // Bytecode #1649 env[247..249] & #22773 isKeyPlayerOf: kuota pra-kontrak + kunci top-5 pemain usia <=23
   const PRECONTRACT_MAX = 3;
@@ -1286,6 +1327,8 @@
       REP_CEILING,
       DIV_CEILING,
       FX,
+      RENEWAL_LAST_DAYS,
+      RENEWAL_ALERT_DAYS,
       RENEWAL_TERMS_DAYS,
       RENEWAL_RAISE_LAST,
       RENEWAL_RAISE_MID,
@@ -1294,6 +1337,14 @@
       RENEW_GOLDEN_MIN,
       RENEW_GOLDEN_MAX,
       RENEW_DISCOUNT_3YR,
+      RENEW_BONUS,
+      COACH_BOND,
+      ENDING_SALE,
+      SAF_DEAL,
+      SPONSOR_RENEW_WINDOW,
+      SPONSOR_RENEW_GEN,
+      SPONSOR_GOAL_RENEW_MIN,
+      FRIENDLY_BIG_VISIT_MUL,
       PRECONTRACT_DAYS,
       PRECONTRACT_MAX,
       PRECONTRACT_MAX_OFFLINE,

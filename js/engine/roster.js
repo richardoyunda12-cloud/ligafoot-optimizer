@@ -142,12 +142,16 @@
     let ent = null, integration = 100, rx = 7, rhythm = 1.0;
     let ap = null, apv = 0, adaptedPos = null, adaptingPos = null, adaptStage = null;
     let seasonMinutes = 0, paidIn = null;
+    let coachBond = null, coachBondSeasons = 0;
 
     if (hasDyn) {
       injured = Boolean(dyn.injured);
       injuryDays = injured ? U.safeInt(dyn.injuryDays, U.safeInt(dyn.injuryWeeks, 0) * 7) : 0;
       injurySaleMul = injured ? U.injurySaleFactor(injuryDays) : 1.0;
       suspended = Boolean(dyn.suspended);
+      const rawCb = dyn.cb ? String(dyn.cb).trim().toLowerCase() : '';
+      coachBond = (rawCb === 'i' || rawCb === 'idol') ? 'idol' : ((rawCb === 'd' || rawCb === 'foe') ? 'foe' : null);
+      coachBondSeasons = U.safeInt(dyn.cbn, 0);
       starAwarded = Boolean(dyn.starAwarded);
       star = Boolean(starIn || starAwarded);
       top = Boolean(dyn.top);
@@ -340,8 +344,20 @@
     const estIncomingBase = Math.round(effMV * aiOfferMul);
 
     const estTerminationCost = Math.round(salary * (Math.max(0, contractDays) / 30.0) * termFeeRate);
+    const endingSaleMul = loanedFrom ? 1.0 : U.endingSaleFactor(contractDays);
+    const effSellDialogMV = Math.round(effMV * endingSaleMul);
+    const estSellDialogNet = calcNetSaleProceeds(effSellDialogMV, contractDays, false);
+    const endingSaleLossGross = Math.max(0, effMV - effSellDialogMV);
+    const bondWageMul = U.bondWageMul(coachBond);
+    const idolMinGames = (C.COACH_BOND && C.COACH_BOND.minGames) || 15;
+    const idolSeasonsNeed = (C.COACH_BOND && C.COACH_BOND.idolSeasons) || 2;
+    const nearIdolGamesLeft = (!coachBond && !loanedFrom && coachBondSeasons >= (idolSeasonsNeed - 1) && gamesPlayed < idolMinGames)
+      ? Math.max(0, idolMinGames - gamesPlayed)
+      : 0;
     const renew3yrDelta = U.renewalSalaryDelta(contractDays, 3);
     const renew3yrSaveMonth = Math.round(salary * -renew3yrDelta);
+    const renew3yrWinEst = U.renewalWithBonus(salary, Math.min(59, Math.max(11, contractDays < 60 ? contractDays : 55)), 3, 0);
+    const renewBonus30Est = U.renewalWithBonus(salary, contractDays, 3, 3);
     const doubleDipSaveYear = Math.round(salary * (1.0 - 0.88 * 0.88) * 12);
 
     const youthScoutGap = potential - force;
@@ -417,6 +433,14 @@
       injuryDays,
       injuryTier: injTier,
       injurySaleMul,
+      endingSaleMul,
+      effSellDialogMV,
+      estSellDialogNet,
+      endingSaleLossGross,
+      coachBond,
+      coachBondSeasons,
+      bondWageMul,
+      nearIdolGamesLeft,
       suspended,
       star,
       starAwarded,
@@ -491,6 +515,8 @@
       termFeeRate,
       estTerminationCost,
       renew3yrSaveMonth,
+      renew3yrWinEst,
+      renewBonus30Est,
       doubleDipSaveYear,
       youthScoutGap,
       youthScoutEligible,
@@ -509,19 +535,22 @@
     if (p.injured && p.forSale) {
       return { action: 'TARIK DARI JUAL (PENALTI CEDERA!)', cls: 'b-red' };
     }
+    if (p.forSale && (p.endingSaleMul || 1) < 1.0 && !p.loanedFrom) {
+      const cutPct = Math.round((1 - (p.endingSaleMul || 1)) * 100);
+      return { action: `PERPANJANG DULU! (SELL -${cutPct}%)`, cls: 'b-red' };
+    }
 
     if (p.contractDays >= C.RENEW_GOLDEN_MIN && p.contractDays <= C.RENEW_GOLDEN_MAX) {
       if (rankIdx < 16 || p.isGem || p.force >= 38) {
-        return { action: 'RENEW 3TH SEKARANG (-12% GAJI, sisa ≥60h)', cls: 'b-gold' };
+        return { action: 'RENEW 3TH SEKARANG (-12% GAJI, 11–59h)', cls: 'b-gold' };
       }
       return { action: 'LEPAS GRATIS (HEMAT GAJI)', cls: 'b-muted' };
     }
 
-    if (p.contractDays > 10 && p.contractDays < C.RENEWAL_DISCOUNT_FROM_DAYS) {
+    if (p.contractDays >= (C.RENEWAL_DISCOUNT_FROM_DAYS || 60) && p.contractDays <= (C.RENEWAL_ALERT_DAYS || 90)) {
       if ((rankIdx < 14 || p.isGem || p.force >= 40) && !p.loanedFrom) {
-        return { action: 'JANGAN RENEW (minta +5–15%) — tunggu ≤10h loophole', cls: 'b-amber' };
+        return { action: 'TUNGGU 11–59h (-12% GAJI · skrg +5–15%)', cls: 'b-amber' };
       }
-      return { action: 'BIARKAN HABIS (JANGAN RENEW)', cls: 'b-muted' };
     }
 
     if (p.contractDays <= 10) {

@@ -284,8 +284,9 @@ function buildBadgeTips() {
   const arabLo = C.ARAB_OFFER_MIN_MUL || 2.5;
   const arabHi = C.ARAB_OFFER_MAX_MUL || 3.0;
   const renewMin = C.RENEWAL_DISCOUNT_FROM_DAYS || 60;
-  const renewGoldLo = C.RENEW_GOLDEN_MIN || 60;
-  const renewGoldHi = C.RENEW_GOLDEN_MAX || 120;
+  const renewLast = C.RENEWAL_LAST_DAYS || 10;
+  const renewGoldLo = C.RENEW_GOLDEN_MIN || 11;
+  const renewGoldHi = C.RENEW_GOLDEN_MAX || 59;
   const pctOff = (f) => Math.round((1 - (f || 1)) * 100);
 
   return {
@@ -306,7 +307,9 @@ function buildBadgeTips() {
     SLUMP: 'Fine Slump: penurunan performa dinamis -(3 + 0.05×pct)% (mis. -4.1% @21%, -5.5% @50%, -8.0% @100%; total cap -20%) selama 30 hari karena denda kartu merah >20%.',
     NONSTACK: 'Skill tidak menumpuk (TCK+MRK di bek cuma +5% sekali; PAS+PLY di gelandang cuma +3% sekali).',
     ARAB: `Arab Watch: pemain Top-5 skuad usia ≥26 thn punya peluang harian 0.33%/hari (sekitar 10% per bulan) ditawar klub Arab ${arabLo}x–${arabHi}x Market Value!`,
-    GOLDEN: `Golden Window (${renewGoldLo}–${renewGoldHi} hari, syarat >=${renewMin} hari di #24161): perpanjang kontrak 3 tahun di jendela ini untuk potong gaji -12% GRATIS! Di 11–${renewMin - 1} hari mereka justru minta naik +5–15%.`,
+    GOLDEN: `Golden Window (${renewGoldLo}–${renewGoldHi} hari, syarat >${renewLast} & <${renewMin} hari): perpanjang kontrak 3 tahun di jendela ini untuk potong gaji -12% GRATIS (+ opsi DP potong hingga -30% ekstra)! Di <=${renewLast}h naik +20–35%, di >=${renewMin}h naik +5–15%.`,
+    ENDSALE: `Jebakan Jual Kontrak Pendek (Ending Sale): pemain dengan sisa kontrak <=365h otomatis kena penalti nilai jual AI (<=90h: 0.45x, <=180h: 0.60x, <=365h: 0.80x). Perpanjang >365h dulu sebelum masuk bursa jual!`,
+    BOND: `Coach Bond (Idol/Foe): mainkan >=15 laga selama 2 musim untuk status IDOL (diskon tuntutan gaji -15% tiap renew), atau waspadai FOE (+30% lebih mahal jika dijadwalkan/dikonflikkan).`,
     LOOPHOLE: 'Loophole Auto-Renew 0%: nyalakan Auto-Renew sementara untuk pemain inti ≤10 hari agar diperpanjang +180 hari dengan gaji lama (0% naik).',
     SWAP: 'Rekomendasi tukar beli target + jual pemain skuad lama (hitung net kas, selisih gaji & upgrade performa Eff).',
     FLIP: `Strategi beli pemain muda (17–21 thn) murah, latih 1–2 musim, lalu jual mahal (+${ctrPct}% counter) untuk cetak kas!`,
@@ -725,7 +728,7 @@ function openPlayerDrawer(kind, id) {
     const gap = Math.max(0, p.potCap - p.force);
     const inSell = !!cartOut[p.id];
     const inXi = (D.bestXi && D.bestXi.xi || []).some(a => a.id === p.id);
-    const toGolden = p.contractDays > 120 ? (p.contractDays - 120) : 0;
+    const toGolden = p.contractDays >= 60 ? (p.contractDays - 59) : 0;
     const actB = { crit: 'b-crit', warn: 'b-warn', good: 'b-good', accent: 'b-accent', info: 'b-info', muted: 'b-muted' }[p.actionCls] || 'b-muted';
     const cardsList = Object.entries(p.cardsByComp || {})
       .filter(([, v]) => v && ((v.y || 0) > 0 || (v.s || 0) > 0))
@@ -753,6 +756,8 @@ function openPlayerDrawer(kind, id) {
       </div>
       <div class="pill-row">
         <span class="badge ${actB}">${esc(p.action)}</span>
+        ${p.coachBond === 'i' ? `<span class="badge b-ok">💚 IDOL (−15% Gaji)</span>` : (p.coachBond === 'd' ? `<span class="badge b-crit">💔 FOE (+30% Gaji)</span>` : (p.nearIdolGamesLeft > 0 ? `<span class="badge b-sky">💚 ${15 - p.nearIdolGamesLeft}/15 laga → Idol</span>` : ''))}
+        ${(p.endingSaleMul && p.endingSaleMul < 1) ? `<span class="badge b-warn">⏳ EndSale ${Math.round(p.endingSaleMul * 100)}%</span>` : ''}
         ${p.injured ? `<span class="badge b-crit">🏥 Cedera ${p.injuryDays}d</span>` : ''}
         ${p.fineSlump > 0 ? `<span class="badge b-crit">SLUMP -${p.fineSlumpPct}% (${p.fineSlumpDays}d)</span>` : ''}
         ${p.isTrap ? `<span class="badge b-crit" title="${esc(tipFor('TRAP'))}">TRAP</span>` : ''}
@@ -834,16 +839,18 @@ function openPlayerDrawer(kind, id) {
 
       <div class="drawer-sec">
         <h3>💰 Kontrak, Jual &amp; Mini Kalkulator Counter</h3>
-        <div class="drawer-kv"><span>Sisa Kontrak</span><b class="mono ${p.contractDays <= 10 ? 'c-red' : (p.contractDays < 60 ? 'c-amber' : (p.contractDays <= 120 ? 'c-green' : ''))}">${p.contractDays} hari</b></div>
-        <div class="drawer-kv"><span>Aksi Kontrak Instan</span><span class="mono">${p.contractDays <= 10
-          ? `<b class="c-red">Loophole 0% → gaji tetap ${fmtM(p.salary)}/bln</b>`
+        <div class="drawer-kv"><span>Sisa Kontrak</span><b class="mono ${p.contractDays <= 10 ? 'c-red' : (p.contractDays < 60 ? 'c-green' : (p.contractDays <= 90 ? 'c-amber' : ''))}">${p.contractDays} hari${toGolden > 0 ? ` <span class="c-muted">(Golden dlm ${toGolden}h)</span>` : ''}</b></div>
+        <div class="drawer-kv"><span>Aksi Kontrak Instan (3Th)</span><span class="mono">${p.contractDays <= 10
+          ? `<b class="c-red">Zona Terlambat (+20%) → pakai Loophole Auto-Renew 0% (${fmtM(p.salary)}/bln)</b>`
           : (p.contractDays < 60
-            ? `<b class="c-amber">Tunggu ≤10h (Renew skrg naik ke ~${fmtM(Math.round(p.salary * 1.05))})</b>`
-            : `<b class="c-green">Renew 3Th → ${fmtM(Math.round(p.salary * 0.88))}/bln (hemat ${fmtM(Math.round(p.salary * 0.12))})</b>`)}</span></div>
+            ? `<b class="c-green">GOLDEN 11–59h → ~${fmtM(p.renew3yrWinEst || Math.round(p.salary * 0.88 * (p.bondWageMul || 1)))}/bln (−12%${p.coachBond === 'i' ? ' · Idol -15%' : ''})</b>`
+            : `<b class="c-amber">Renew ≥60h (+5% = ${fmtM(p.renew3yrWinEst || Math.round(p.salary * 1.05 * (p.bondWageMul || 1)))}/bln)${p.contractDays <= 90 ? ' — tunggu 59h' : ''}</b>`)}</span></div>
+        ${p.renewBonus30Est ? `<div class="drawer-kv"><span>Opsi DP Bonus −30% Gaji (1.2×)</span><span class="mono c-sky">Gaji jadi <b>${fmtM(p.renewBonus30Est.minimum)}/bln</b> (DP ${fmtM(p.renewBonus30Est.bonusCost)})</span></div>` : ''}
+        <div class="drawer-kv"><span>Coach Bond &amp; Kuota Gaji</span><span class="mono">${p.coachBond === 'i' ? '<b class="c-green">IDOL (0.85× gaji)</b>' : (p.coachBond === 'd' ? '<b class="c-red">FOE (1.30× gaji)</b>' : `<span class="c-muted">Netral (${p.coachBondSeasons || 0}/2 msm)</span>`)} · <span class="${p.salaryCutLocked ? 'c-red' : 'c-green'}">Potong ${p.salaryCuts || 0}/1</span></span></div>
         <div class="drawer-kv"><span>Gaji Bulanan (Lantai ${Math.round((p.salaryFloorFactor || 0.90) * 100)}%)</span><b class="mono">${fmtM(p.salary)}/bln</b></div>
-        <div class="drawer-kv"><span>Kuota Potong Gaji</span><span class="mono ${p.salaryCutLocked ? 'c-red' : 'c-green'}"><b>${p.salaryCuts || 0}/1</b> dipakai ${p.salaryCutLocked ? '(Terkunci — maks 1x)' : '(Bisa potong 1x)'}</span></div>
         ${p.benchCutSave ? `<div class="drawer-kv"><span>Trik Bangku Cadangan</span><b class="mono c-sky">Cadangan -12% floor → Hemat -${fmtM(p.benchCutSave)}/bln</b></div>` : ''}
-        <div class="drawer-kv"><span>Market Value</span><span class="mono">${fmtM(p.marketValue)} ${p.injured ? `<b class="c-red">(Diskon cedera ${Math.round((p.injurySaleMul || 1) * 100)}%)</b>` : ''}</span></div>
+        <div class="drawer-kv"><span>Market Value &amp; Ending Sale</span><span class="mono">${fmtM(p.marketValue)}${(p.endingSaleMul && p.endingSaleMul < 1) ? ` <b class="c-amber">(≤365h: ${Math.round(p.endingSaleMul * 100)}% → ${fmtM(p.effSellDialogMV)})</b>` : ''}${p.injured ? ` <b class="c-red">(Cedera ${Math.round((p.injurySaleMul || 1) * 100)}%)</b>` : ''}</span></div>
+        ${(p.endingSaleLossGross > 0) ? `<div class="drawer-kv"><span>Tip Nilai Jual (SellDialog)</span><b class="mono c-amber">Renew >365h dulu sebelum jual → selamatkan +${fmtM(p.endingSaleLossGross)} MV!</b></div>` : ''}
         <div class="drawer-kv"><span>Minat Pasar (Peminat AI)</span><span id="drw-buyer-demand">${buyerDemandBadgeHtml(p)}${p.estBuyersCount > 0 && p.offerSlotsRange ? ` <span class="c-muted mono" style="font-size:10.5px">(${esc(p.offerSlotsRange)} klub/roll)</span>` : ''}</span></div>
         <div class="drawer-kv"><span>Fixed/Offer (−${Math.round((p.termFeeRate ?? 0) * 100)}% fee) vs Ctr Masuk (0%)</span><b class="mono c-green">Net ${fmtM(p.estDirectSaleNet)} <span class="c-muted">· Ctr 1.25x: ${fmtM(p.estRealSale)}</span></b></div>
         ${(() => {
@@ -1022,7 +1029,7 @@ function openPlayerDrawer(kind, id) {
     if (!p) return;
     const gap = Math.max(0, (p.potCap || p.force) - p.force);
     const curFill = Math.min(100, Math.round((p.force / Math.max(1, p.potCap || p.force)) * 100));
-    const toGolden = Math.max(0, (p.contractDays || 0) - 120);
+    const toGolden = Math.max(0, (p.contractDays || 0) - 59);
     body.innerHTML = `
       <div class="flex-between mb-8">
         <div style="display:flex;gap:5px;flex-wrap:wrap">
@@ -1060,8 +1067,8 @@ function openPlayerDrawer(kind, id) {
       </div>
       <div class="drawer-sec">
         <h3>💰 Kontrak &amp; Nilai Transfer</h3>
-        <div class="drawer-kv"><span>Sisa Kontrak</span><b class="mono ${p.contractDays <= 10 ? 'c-red' : (p.contractDays < 60 ? 'c-amber' : (p.contractDays <= 120 ? 'c-green' : ''))}">${p.contractDays} hari</b></div>
-        <div class="drawer-kv"><span>Status Diskon 3Th (-12%)</span><span class="mono">${p.contractDays <= 10 ? '<b class="c-red">Zona Jebakan ≤10d</b>' : (p.contractDays < 60 ? '<b class="c-amber">Minta naik +5–15%</b>' : (p.contractDays <= 120 ? '<b class="c-green">GOLDEN WINDOW AKTIF!</b>' : `Bisa diskon (Golden dlm ~${toGolden}d)`))}</span></div>
+        <div class="drawer-kv"><span>Sisa Kontrak</span><b class="mono ${p.contractDays <= 10 ? 'c-red' : (p.contractDays < 60 ? 'c-green' : (p.contractDays <= 90 ? 'c-amber' : ''))}">${p.contractDays} hari</b></div>
+        <div class="drawer-kv"><span>Status Diskon 3Th (−12%)</span><span class="mono">${p.contractDays <= 10 ? '<b class="c-red">Zona Terlambat ≤10h (+20%)</b>' : (p.contractDays < 60 ? '<b class="c-green">GOLDEN WINDOW 11–59h AKTIF!</b>' : (p.contractDays <= 90 ? `<b class="c-amber">Minta naik +5% (Golden dlm ~${toGolden}h)</b>` : `Normal +5% (Golden dlm ~${toGolden}h)`))}</span></div>
         <div class="drawer-kv"><span>Gaji Bulanan</span><b class="mono">${fmtM(p.salary)}/bln</b></div>
         <div class="drawer-kv"><span>Market Value</span><span class="mono">${fmtM(p.marketValue)}</span></div>
         <div class="drawer-kv"><span>Fixed/Offer (−${Math.round((p.termFeeRate ?? 0) * 100)}% fee) vs Ctr Masuk (0%)</span><b class="mono c-green">Net ${fmtM(p.estDirectSaleNet)} <span class="c-muted">· Ctr 1.25x: ${fmtM(p.estRealSale)}</span></b></div>

@@ -126,7 +126,7 @@ function setRosterQuickFilter(val) {
 function matchRosterFilter(p, flt) {
   if (flt === 'FOREIGN') return isRosterForeign(p);
   if (flt === 'LOCAL') return !isRosterForeign(p);
-  if (flt === 'GOLDEN') return p.contractDays >= 60 && p.contractDays <= 120;
+  if (flt === 'GOLDEN') return p.contractDays >= 11 && p.contractDays <= 59;
   if (flt === 'DECLINE') return p.isDeclining || p.age >= p.sellWarnAge;
   if (flt === 'GOD') return !p.nonStack && p.stackGrade === 'GOD';
   if (flt === 'NONSTACK') return p.nonStack;
@@ -163,9 +163,9 @@ function renderContractTimeline() {
   if (!el) return;
   const roster = D.roster || [];
   const bTrap = roster.filter(p => p.contractDays <= 10).sort((a, b) => a.contractDays - b.contractDays);
-  const bSoon = roster.filter(p => p.contractDays >= 11 && p.contractDays <= 59).sort((a, b) => a.contractDays - b.contractDays);
-  const bGold = roster.filter(p => p.contractDays >= 60 && p.contractDays <= 120).sort((a, b) => a.contractDays - b.contractDays);
-  const bMid  = roster.filter(p => p.contractDays >= 121 && p.contractDays <= 180).sort((a, b) => a.contractDays - b.contractDays);
+  const bGold = roster.filter(p => p.contractDays >= 11 && p.contractDays <= 59).sort((a, b) => a.contractDays - b.contractDays);
+  const bWait = roster.filter(p => p.contractDays >= 60 && p.contractDays <= 90).sort((a, b) => a.contractDays - b.contractDays);
+  const bMid  = roster.filter(p => p.contractDays >= 91 && p.contractDays <= 180).sort((a, b) => a.contractDays - b.contractDays);
 
   const pills = (arr, extraFn) => arr.length
     ? arr.map(p => `<span class="tl-pill" onclick="openPlayerDrawer('roster','${escJs(p.id)}')"><b>${esc(p.name)}</b> <span class="mono c-muted">${p.contractDays}d${extraFn ? extraFn(p) : ''}</span></span>`).join('')
@@ -173,30 +173,30 @@ function renderContractTimeline() {
 
   // Auto-collapse di layar HP (<=768px) agar tabel skuad langsung terlihat di layar pertama!
   const isMobile = typeof window !== 'undefined' && window.innerWidth <= 768;
-  const openAttr = (!isMobile && (bTrap.length || bGold.length || bSoon.length)) ? 'open' : '';
+  const openAttr = (!isMobile && (bTrap.length || bGold.length || bWait.length)) ? 'open' : '';
 
   el.innerHTML = `
     <details class="glossary-inline" ${openAttr} style="padding:8px 11px;margin-bottom:6px">
-      <summary>📅 Kontrak 6 Bln: 🚨 ${bTrap.length} Jebakan · ⚠ ${bSoon.length} Naik +5–15% · ✅ ${bGold.length} Golden (-12%)</summary>
+      <summary>📅 Kontrak 6 Bln: 🚨 ${bTrap.length} Jebakan · ✅ ${bGold.length} Golden (-12% @11–59h) · ⏳ ${bWait.length} Tunggu 60–90h</summary>
       <div class="timeline-grid mt-12">
         <div class="tl-bucket ${bTrap.length ? 'crit' : ''}">
           <div style="font-size:11px;font-weight:800" class="${bTrap.length ? 'c-red' : 'c-muted'}">🚨 Zona Jebakan ≤10d (${bTrap.length})</div>
-          <div class="c-muted" style="font-size:10px;margin-bottom:4px">Pakai Loophole Auto-Renew 0% / Lepas Gratis</div>
+          <div class="c-muted" style="font-size:10px;margin-bottom:4px">Manual +20–35%! Pakai Auto-Renew 0% / Lepas Gratis</div>
           <div>${pills(bTrap)}</div>
         </div>
-        <div class="tl-bucket ${bSoon.length ? 'warn' : ''}">
-          <div style="font-size:11px;font-weight:800" class="${bSoon.length ? 'c-amber' : 'c-muted'}">⚠ Zona Minta Naik 11–59d (${bSoon.length})</div>
-          <div class="c-muted" style="font-size:10px;margin-bottom:4px">Jangan renew (+5–15%)! Tunggu ≤10d Loophole 0%</div>
-          <div>${pills(bSoon)}</div>
-        </div>
         <div class="tl-bucket ${bGold.length ? 'good' : ''}">
-          <div style="font-size:11px;font-weight:800" class="${bGold.length ? 'c-green' : 'c-muted'}">✅ Golden Window 60–120d (${bGold.length})</div>
-          <div class="c-muted" style="font-size:10px;margin-bottom:4px">Renew 3 Tahun = Potong Gaji -12% Gratis (#24161)!</div>
-          <div>${pills(bGold, p => ` (${p.contractDays - 59}d lg)`)}</div>
+          <div style="font-size:11px;font-weight:800" class="${bGold.length ? 'c-green' : 'c-muted'}">✅ Golden Window 11–59d (${bGold.length})</div>
+          <div class="c-muted" style="font-size:10px;margin-bottom:4px">Renew 3Th = Diskon -12% Gaji (#22388 OTA 3.0.2)!</div>
+          <div>${pills(bGold, p => ` (${p.contractDays - 10}d lg)`)}</div>
+        </div>
+        <div class="tl-bucket ${bWait.length ? 'warn' : ''}">
+          <div style="font-size:11px;font-weight:800" class="${bWait.length ? 'c-amber' : 'c-muted'}">⏳ Zona Tunggu 60–90d (${bWait.length})</div>
+          <div class="c-muted" style="font-size:10px;margin-bottom:4px">Renew skrg minta +5–15% — tunggu turun ke 11–59d</div>
+          <div>${pills(bWait, p => ` (-${p.contractDays - 59}d)`)}</div>
         </div>
         <div class="tl-bucket">
-          <div style="font-size:11px;font-weight:800" class="c-sky">📆 Diskon Aktif 121–180d (${bMid.length})</div>
-          <div class="c-muted" style="font-size:10px;margin-bottom:4px">Sudah bisa renew 3Th (-12%) atau pantau</div>
+          <div style="font-size:11px;font-weight:800" class="c-sky">📆 Pantau 91–180d (${bMid.length})</div>
+          <div class="c-muted" style="font-size:10px;margin-bottom:4px">Jual di SellDialog kena potongan ENDING_SALE (-40%)</div>
           <div>${pills(bMid)}</div>
         </div>
       </div>
@@ -392,19 +392,27 @@ function renderRosterTable() {
     ${thSort('estBuyersCount', 'Peminat', 'col-hide-mob')}
     ${thSort('action', 'Rekomendasi Aksi', 'col-desk-only')}
   </tr></thead><tbody>` + (rows.length ? rows.map(p => {
-    const cB = p.contractDays <= 10 ? 'b-crit' : (p.contractDays < 60 ? 'b-warn' : (p.contractDays <= 120 ? 'b-good' : 'b-muted'));
+    const cB = p.contractDays <= 10 ? 'b-crit' : (p.contractDays < 60 ? 'b-good' : (p.contractDays <= 90 ? 'b-warn' : 'b-muted'));
     const actB = { crit: 'b-crit', warn: 'b-warn', good: 'b-good', accent: 'b-accent', info: 'b-info', muted: 'b-muted' }[p.actionCls] || 'b-muted';
+    const bondBadge = p.coachBond === 'idol'
+      ? ' <span class="badge b-good" title="Coach Bond IDOL (#21358): gaji kontrak -15%">💚 IDOL</span>'
+      : (p.coachBond === 'foe'
+        ? ' <span class="badge b-crit" title="Coach Bond FOE (#21358): gaji kontrak +30%">💔 FOE</span>'
+        : ((p.nearIdolGamesLeft || 0) > 0 && p.gamesPlayed >= 10 ? ` <span class="badge b-sky" title="Main ${p.nearIdolGamesLeft} laga lagi tahun ke-2 → Idol (-15% gaji)">💚 ${p.gamesPlayed}/15</span>` : ''));
     const slumpBadge = (p.fineSlump > 0) ? ` <span class="badge b-crit" title="${esc(tipFor('SLUMP'))}">SLUMP -${p.fineSlumpPct}%</span>` : '';
     const soreBadge = p.raiseSore ? ' <span class="badge b-crit" title="Kecewa permintaan naik gaji ditolak (UNHAPPY)">raiseSore</span>' : (p.openRaiseAsk ? ` <span class="badge b-warn" title="Minta naik gaji +${p.openRaiseAsk.increasePct}% (status open — 0 unhappy)">💼 +${p.openRaiseAsk.increasePct}%</span>` : '');
     const narTag = p.noAutoRenew ? '<div class="c-muted" style="font-size:10px">noAutoRenew ✓</div>' : '';
     const loopTag = p.autoRenewLoophole ? `<div class="c-sky" style="font-size:10px" title="${esc(tipFor('LOOPHOLE'))}">💎 Auto-Renew 0%</div>` : '';
+    const endSaleTag = (p.endingSaleMul && p.endingSaleMul < 1.0 && !p.loanedFrom)
+      ? `<div class="c-amber" style="font-size:10px" title="Potongan ENDING_SALE saat jual cepat di SellDialog (#22262) — perpanjang >365h dulu jika mau dijual">Sell -${Math.round((1 - p.endingSaleMul) * 100)}% (${fmtM(p.effSellDialogMV)})</div>`
+      : '';
     const isF = isRosterForeign(p);
     const gap = Math.max(0, (p.potCap || p.force) - p.force);
     const demCompact = typeof buyerDemandBadgeHtml === 'function' ? buyerDemandBadgeHtml(p, true) : '';
     const demFull = typeof buyerDemandBadgeHtml === 'function' ? buyerDemandBadgeHtml(p, false) : '-';
     return `<tr data-force="${p.force}" data-potcap="${p.potCap}" data-foreign="${isF ? '1' : '0'}">
       <td>
-        <div><a class="clickable-name" onclick="openPlayerDrawer('roster','${escJs(p.id)}')"><b>${esc(p.name)}</b></a> ${p.top ? '👑' : (p.star ? '⭐' : '')} ${p.injured ? `<span class="badge b-crit">🏥${p.injuryDays}d</span>` : ''}${slumpBadge}${soreBadge}</div>
+        <div><a class="clickable-name" onclick="openPlayerDrawer('roster','${escJs(p.id)}')"><b>${esc(p.name)}</b></a> ${p.top ? '👑' : (p.star ? '⭐' : '')}${bondBadge} ${p.injured ? `<span class="badge b-crit">🏥${p.injuryDays}d</span>` : ''}${slumpBadge}${soreBadge}</div>
         <div class="origin-meta">
           ${originNoteHtml(p)}
           ${p.isTrap ? `<span class="badge b-crit origin-note" title="${esc(tipFor('TRAP'))}">TRAP</span>` : (p.isSuperGem ? `<span class="badge b-accent origin-note" title="${esc(tipFor('SGEM'))}">⭐ SUPER GEM</span>` : (p.isGem ? `<span class="badge b-good origin-note" title="${esc(tipFor('GEM'))}">GEM</span>` : ''))}
@@ -426,7 +434,7 @@ function renderRosterTable() {
       <td class="col-hide-mob">${energyPillHtml(p.energy)}</td>
       <td class="mono col-hide-mob ${p.age >= p.sellWarnAge ? 'c-amber' : ''}">${p.age} <span class="c-muted">(@${p.declineAge})</span></td>
       <td class="col-hide-mob">${growthBarHtml(p.growthFrac, p.nearDrop, p.nextStepGf, p.aheadOfAge)}</td>
-      <td class="mono col-hide-mob">${fmtM(p.marketValue)} <div class="c-muted" style="font-size:10px">Real ~${fmtM(p.estRealSale)}</div></td>
+      <td class="mono col-hide-mob">${fmtM(p.marketValue)} <div class="c-muted" style="font-size:10px">Real ~${fmtM(p.estRealSale)}</div>${endSaleTag}</td>
       <td class="col-hide-mob">${demFull}</td>
       <td class="col-desk-only"><span class="badge ${actB}">${esc(p.action)}</span></td>
     </tr>`;

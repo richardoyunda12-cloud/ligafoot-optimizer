@@ -97,10 +97,10 @@
         advice: (autoRenew && hasTrapCore)
           ? 'Aktif taktis ✓ — Siap menangkap Loophole 0% (+180d) untuk pemain inti <=10 hari (pastikan !noAutoRenew pada inti & noAutoRenew pada cadangan!).'
           : (autoRenew
-            ? 'MATIKAN saat normal! Auto-Renew bikin kamu kehilangan diskon -12% (sisa >=60 hari, ideal 60–120 hari).'
+            ? 'MATIKAN saat normal! Auto-Renew bikin kamu kehilangan Golden Window 11–59 hari (diskon gaji -12% 3 Tahun).'
             : (hasTrapCore
               ? 'OFF — Ada pemain inti <=10 hari! Pertimbangkan nyalakan sementara untuk Loophole 0% (+180d).'
-              : 'OFF ✓ — Renew manual 3 tahun saat sisa >=60 hari (60–120h) untuk potong gaji -12% gratis.')),
+              : 'OFF ✓ — Renew manual 3 tahun saat sisa 11–59 hari (Window Emas #22388) untuk potong gaji -12% gratis.')),
       },
       {
         key: 'ctMaint',
@@ -921,12 +921,76 @@
     };
   }
 
+  function buildSafDealAudit(save, userId, userCountry, userDiv) {
+    const cfg = C.SAF_DEAL || { seasons: 3, share: 0.5, needHits: 2, caps: {} };
+    const capsMap = (cfg.caps && (cfg.caps[userCountry] || cfg.caps.OTHER)) || { 1: 28500000, 2: 18700000, 3: 11300000, 4: 5900000 };
+    const divKey = String(Math.max(1, Math.min(4, U.safeInt(userDiv, 1))));
+    const capDiv = U.safeNum(capsMap[divKey] ?? capsMap[1], 0);
+    const divCap1 = U.safeNum(capsMap['1'] ?? capsMap[1], capDiv);
+    const raw = (save && save.safDeal && typeof save.safDeal === 'object') ? save.safDeal : null;
+    const standings = (save && Array.isArray(save.standings)) ? save.standings : [];
+    const divSize = standings.length;
+    const uIdx = standings.findIndex(r => r && (r.teamId || r.id) === userId);
+    const curPos = uIdx >= 0 ? (uIdx + 1) : null;
+    const targetPos = divSize > 0 ? Math.ceil(divSize / 2) : null;
+    const onTrack = (curPos !== null && targetPos !== null) ? (curPos <= targetPos) : null;
+
+    if (!raw || (raw.teamId && String(raw.teamId) !== String(userId))) {
+      return {
+        active: false,
+        open: false,
+        renewable: false,
+        capDiv,
+        divCap1,
+        annualCapEst: Math.round((capDiv * (cfg.share || 0.5)) / 1000) * 1000,
+        seasons: cfg.seasons || 3,
+        needHits: cfg.needHits || 2,
+        share: cfg.share || 0.5,
+        curPos,
+        divSize,
+        targetPos,
+        onTrack,
+      };
+    }
+
+    const amount = Math.round(U.safeNum(raw.amount, 0));
+    const share = cfg.share || 0.5;
+    const annualPay = Math.max(0, Math.round((amount * share) / 1000) * 1000);
+    const turns = U.safeInt(raw.turns, 0);
+    const hits = U.safeInt(raw.hits, 0);
+    const seasons = cfg.seasons || 3;
+    const needHits = cfg.needHits || 2;
+    const open = Boolean(raw.open);
+    const renewable = Boolean(!open && raw.renewable);
+    return {
+      active: Boolean(open || renewable || amount > 0),
+      open,
+      renewable,
+      teamId: raw.teamId || userId,
+      amount,
+      annualPay,
+      turns,
+      turnsLeft: Math.max(0, seasons - turns),
+      hits,
+      hitsNeededMore: Math.max(0, needHits - hits),
+      seasons,
+      needHits,
+      share,
+      capDiv,
+      divCap1,
+      curPos,
+      divSize,
+      targetPos,
+      onTrack,
+    };
+  }
+
   function buildPriorityAlerts(
     userRoster, youthRanked, moodsMap, unhappyCnt, lockerHit,
     namingObj, sponsorsObj, ticketMul, shopAudit, memberAudit,
     holes, upcomingMatches, trainAudit, preContracts, userDiv,
     autoGuard = null, bestXi = null, optLigaPrices = null, activeFormation = '4-3-3',
-    bTeamInfo = null, presetAudit = null, raiseAsksAudit = null, staffAudit = null
+    bTeamInfo = null, presetAudit = null, raiseAsksAudit = null, staffAudit = null, safAudit = null
   ) {
     const alerts = [];
     const add = (sev, cat, title, action) => alerts.push({ sev, cat, title, action });
@@ -951,7 +1015,7 @@
       }
       if (autoGuard.autoRenew && !autoGuard.hasTrapCore) {
         add('MEDIUM', 'Auto-Guard', 'Auto-Renew Kontrak sedang ON!',
-          'Matikan saat normal agar kamu bisa mengincar diskon gaji -12% saat sisa kontrak >=60 hari (ideal 60–120 hari).');
+          'Matikan saat normal agar kamu bisa mengincar diskon gaji -12% di Golden Window 11–59 hari (#22388).');
       }
     }
 
@@ -1004,11 +1068,41 @@
         `${sTxt}. Performa mereka terpotong di lapangan sampai durasi habis. Ke depan gunakan denda maksimal 20% (0% risiko).`);
     }
 
+    const endSaleRisks = userRoster.filter(
+      p => !p.loanedFrom && (p.endingSaleMul || 1) < 1.0
+        && (p.forSale || (p.endingSaleLossGross >= 500000 && (p.isDeclining || (p.squadRank || 99) >= 12)))
+    );
+    if (endSaleRisks.length) {
+      const topLoss = endSaleRisks.slice(0, 4).map(p => `${p.name} (-${Math.round((1 - p.endingSaleMul) * 100)}% / rugi ~${U.fmtMoney(p.endingSaleLossGross)})`).join(', ');
+      const hasForSale = endSaleRisks.some(p => p.forSale);
+      add(hasForSale ? 'CRITICAL' : 'HIGH', 'Ending Sale', `${endSaleRisks.length} pemain terkena potongan ENDING_SALE (kontrak <=365h)!`,
+        `${topLoss}. Di SellDialog (#22262), kontrak <=90h/180h/365h dipotong jadi 45%/60%/80% MV! Perpanjang dulu >365h sebelum jual jika ingin harga 100%.`);
+    }
+
+    const nearIdols = userRoster.filter(p => (p.nearIdolGamesLeft || 0) > 0 && p.gamesPlayed >= 10);
+    if (nearIdols.length) {
+      const iTxt = nearIdols.slice(0, 4).map(p => `${p.name} (${p.gamesPlayed}/15 laga)`).join(', ');
+      add('MEDIUM', 'Coach Bond', `${nearIdols.length} pemain tinggal sedikit laga lagi menuju IDOL (-15% gaji permanen)!`,
+        `${iTxt}. Penuhi 15 laga musim ini (tahun ke-2) untuk mengunci status Idol (#21356: gaji 0.85×).`);
+    }
+
     const goldC = userRoster.filter(p => p.contractDays >= C.RENEW_GOLDEN_MIN && p.contractDays <= C.RENEW_GOLDEN_MAX && !p.loanedFrom);
     if (goldC.length) {
       const names = goldC.slice(0, 5).map(p => `${p.name} (${p.contractDays}d)`).join(', ');
-      add('HIGH', 'Kontrak -12%', `${goldC.length} pemain di GOLDEN WINDOW (60–120 hari)!`,
-        `${names}. Di bytecode #24161, diskon 3 Tahun (-12% gaji) hanya berlaku saat sisa >=60 hari (di 11–59 hari mereka minta naik +5–15%!). Perpanjang sekarang sebelum turun ke <60 hari!`);
+      add('HIGH', 'Kontrak -12%', `${goldC.length} pemain di GOLDEN WINDOW (11–59 hari)!`,
+        `${names}. Di bytecode #22388 OTA 3.0.2, diskon 3 Tahun (-12% gaji) berlaku di 11–59 hari (di >=60 hari minta +5–15%, di <=10 hari +20–35%). Perpanjang sekarang sebelum turun <=10 hari!`);
+    }
+
+    if (safAudit && safAudit.renewable) {
+      add('HIGH', 'SAF Deal', `SAF Deal siap DIPERPANJANG (${safAudit.hits}/${safAudit.seasons} target tercapai)!`,
+        `Segera buka menu Keuangan di game dan perpanjang SAF Deal untuk siklus ${safAudit.seasons} musim berikutnya.`);
+    } else if (safAudit && safAudit.open) {
+      const posTxt = (safAudit.curPos !== null && safAudit.targetPos !== null)
+        ? `Posisi #${safAudit.curPos}/${safAudit.divSize} vs target paruh atas <=#${safAudit.targetPos} (${safAudit.onTrack ? 'ON TRACK ✓' : 'BELUM MASUK ⚠'})`
+        : 'Target paruh atas klasemen / promosi';
+      add(safAudit.onTrack === false ? 'HIGH' : 'INFO', 'SAF Deal',
+        `SAF Deal Musim ${safAudit.turns + 1}/${safAudit.seasons} (Pencapaian ${safAudit.hits}/${safAudit.needHits}): Cair +${U.fmtMoney(safAudit.annualPay)}/musim`,
+        `${posTxt}. Capai ${safAudit.needHits}/${safAudit.seasons} musim paruh atas/promosi agar SAF bisa diperpanjang terus!`);
     }
 
     const bpDiv = C.TICKETS_BASE[userDiv] || C.TICKETS_BASE[1];
@@ -1061,6 +1155,17 @@
       add('HIGH', 'Sponsor', `Baru ${sContracts.length}/3 slot Sponsor Jersey terisi!`,
         'Negosiasikan slot kosong dengan perusahaan Tier 3 (minta +7% s.d. +12% sesuai performa klasemen & fanConfidence di percobaan 1, lalu terima counter di percobaan 2).');
     } else {
+      const renewWin = C.SPONSOR_RENEW_WINDOW || 6;
+      const renewSp = sContracts.filter(c => {
+        if (!c || typeof c !== 'object') return false;
+        const left = c.paymentsLeft !== undefined ? U.safeInt(c.paymentsLeft, 99) : U.safeInt(c.monthsLeft, 99);
+        return left >= 1 && left <= renewWin && !c.renewal && !c.noRenew;
+      });
+      if (renewSp.length) {
+        const spNames = renewSp.map(c => `${c.name || c.company || 'Sponsor'} (${c.paymentsLeft ?? c.monthsLeft} bln)`).join(', ');
+        add('MEDIUM', 'Sponsor', `${renewSp.length} sponsor masuk Window Perpanjangan <=${renewWin} bln: ${spNames}!`,
+          'Perpanjang di menu Sponsor (0.98–1.08× base + bonus rep/peringkat/gelar) saat klub sedang di puncak performa.');
+      }
       // #19870: save v9 memakai `paymentsLeft` (atau fallback `monthsLeft`)
       const expSp = sContracts.filter(c => {
         if (!c || typeof c !== 'object') return false;
@@ -2480,12 +2585,13 @@
     };
 
     const raiseAsksAudit = buildRaiseAsksAudit(save, userRoster);
+    const safAudit = buildSafDealAudit(save, userId, userCountry, userDiv);
 
     const alerts = buildPriorityAlerts(
       userRoster, youthRanked, moodsMap, unhappyCnt, lockerHit,
       uTeam.naming, uTeam.sponsors, ticketMul, shopAudit, memberAudit,
       holes, upcomingMatches, trainAudit, preContracts, userDiv,
-      autoGuard, bestXi, optLiga.prices, activeFormation, bTeamInfo, presetAudit, raiseAsksAudit, staffAudit
+      autoGuard, bestXi, optLiga.prices, activeFormation, bTeamInfo, presetAudit, raiseAsksAudit, staffAudit, safAudit
     );
 
     const rawLastLineup = (save.lastLineup && typeof save.lastLineup === 'object') ? save.lastLineup : null;
@@ -2958,7 +3064,7 @@
     const data = {
       cfg: C.getClientConfig(),
       meta: {
-        version: 'v8.20.0 Web PWA (Engine v1.2.0 • OTA 3.0.2 Verified)',
+        version: 'v8.21.0 Web PWA (Engine v1.2.0 • OTA 3.0.2 Verified)',
         realScale: isRealScale,
         avgTop11Force: U.roundTo(avg11Senior, 2),
         generatedAt,
@@ -3064,6 +3170,7 @@
       naming: uTeam.naming || null,
       fixedSponsor,
       sponsors: spContracts,
+      safDeal: safAudit,
       presGoals: cleanPresGoals(uTeam.presGoals, worldComps),
       preContracts,
       ctMilestones: C.CT_MILESTONES,

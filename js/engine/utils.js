@@ -307,14 +307,59 @@
     return 0.30;
   }
 
-  // Bytecode #24161 renewalMinimumSalary: persentase perubahan gaji minimum saat perpanjang.
-  // termIdx: 0=6bln, 1=1th, 2=2th, 3=3th. Negatif = diskon, positif = kenaikan.
+  // Bytecode #22387 renewalMinimumSalary (#22388 renewalWithBonus):
+  //   <=10d -> [+25%, +30%, +35%, +20%]; 11..59d -> [-1%, -3%, -5%, -12%]; >=60d -> [+10%, +12%, +15%, +5%].
+  // termIdx: 0=6bln (180d), 1=1th (365d), 2=2th (730d), 3=3th (1095d).
   function renewalSalaryDelta(contractDays, termIdx = 3) {
     const d = safeInt(contractDays, 0);
     const i = Math.max(0, Math.min(3, safeInt(termIdx, 3)));
-    if (d <= 10) return C.RENEWAL_RAISE_LAST[i];
-    if (d < C.RENEWAL_DISCOUNT_FROM_DAYS) return C.RENEWAL_RAISE_MID[i];
-    return C.RENEWAL_DISCOUNT[i];
+    const lastDays = C.RENEWAL_LAST_DAYS !== undefined ? C.RENEWAL_LAST_DAYS : 10;
+    const discBelow = C.RENEWAL_DISCOUNT_FROM_DAYS !== undefined ? C.RENEWAL_DISCOUNT_FROM_DAYS : 60;
+    if (d <= lastDays) return C.RENEWAL_RAISE_LAST[i];
+    if (d < discBelow) return C.RENEWAL_DISCOUNT[i];
+    return C.RENEWAL_RAISE_MID[i];
+  }
+
+  // Bytecode #22388 renewalWithBonus: hitung gaji minimum & signing bonus (luvas) upfront
+  function renewalWithBonus(salary, contractDays, termIdx = 3, bonusIdx = 0) {
+    const baseSal = Math.max(0, safeNum(salary, 0));
+    const tIdx = Math.max(0, Math.min(3, safeInt(termIdx, 3)));
+    const terms = C.RENEWAL_TERMS_DAYS || [180, 365, 730, 1095];
+    const termDays = terms[tIdx] || 1095;
+    const rb = C.RENEW_BONUS || { cuts: [0, 0.1, 0.2, 0.3], premium: 1.2, daysPerMonth: 30.4 };
+    const cuts = Array.isArray(rb.cuts) ? rb.cuts : [0, 0.1, 0.2, 0.3];
+    const bIdx = Math.max(0, Math.min(cuts.length - 1, Math.round(safeNum(bonusIdx, 0))));
+    const baseMin = Math.round(baseSal * (1 + renewalSalaryDelta(contractDays, tIdx)));
+    const cut = cuts[bIdx] || 0;
+    const minimum = Math.round(baseMin * (1 - cut));
+    const months = termDays / (rb.daysPerMonth || 30.4);
+    const bonus = Math.round((baseMin - minimum) * months * (rb.premium || 1.2));
+    return { baseMin, minimum, bonus, cut, termDays };
+  }
+
+  // Bytecode #22261 endingSaleFactor: potongan valuasi jual saat sisa kontrak 1..365 hari
+  function endingSaleFactor(contractDays) {
+    const d = safeInt(contractDays, 0);
+    if (d <= 0) return 1.0;
+    const tiers = Array.isArray(C.ENDING_SALE) ? C.ENDING_SALE : [
+      { days: 90, mul: 0.45 },
+      { days: 180, mul: 0.6 },
+      { days: 365, mul: 0.8 },
+    ];
+    for (let i = 0; i < tiers.length; i++) {
+      if (d <= tiers[i].days) return tiers[i].mul;
+    }
+    return 1.0;
+  }
+
+  // Bytecode #21358 bondWageMul: Idol ('i'/'idol') -> 0.85 (-15% gaji), Foe ('d'/'foe') -> 1.30 (+30% gaji)
+  function bondWageMul(bondOrDyn) {
+    const cb = (bondOrDyn && typeof bondOrDyn === 'object') ? (bondOrDyn.cb || bondOrDyn.coachBond || bondOrDyn.bond || '') : bondOrDyn;
+    const s = String(cb || '').toLowerCase();
+    const cfg = C.COACH_BOND || { idolWage: 0.85, foeWage: 1.3 };
+    if (s === 'i' || s === 'idol') return cfg.idolWage || 0.85;
+    if (s === 'd' || s === 'foe') return cfg.foeWage || 1.3;
+    return 1.0;
   }
 
   // Bytecode #24160 salaryFloorFactor + #24162 salaryCutMinimum
@@ -1121,6 +1166,9 @@
     getForeignLimit,
     terminationFeeRate,
   renewalSalaryDelta,
+  renewalWithBonus,
+  endingSaleFactor,
+  bondWageMul,
   salaryCutFloorMul,
     injuryTier,
     injurySaleFactor,

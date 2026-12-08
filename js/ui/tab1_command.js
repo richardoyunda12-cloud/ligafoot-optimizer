@@ -154,6 +154,12 @@ function getAlertActionSpec(a) {
   if (c.includes('kontrak -12%') || t.includes('golden window')) {
     return { lbl: 'Filter Golden →', act: "openSquadWithFilter('GOLDEN')" };
   }
+  if (c.includes('ending sale') || c.includes('coach bond')) {
+    return { lbl: 'Cek di Skuad →', act: "openSquadWithFilter('ALL')" };
+  }
+  if (c.includes('saf deal')) {
+    return { lbl: 'Cek Keuangan →', act: "goToView('t5','t5-ov')" };
+  }
   if (c.includes('loophole')) {
     return { lbl: 'Filter Loophole →', act: "openSquadWithFilter('LOOPHOLE')" };
   }
@@ -358,7 +364,7 @@ function renderTab1() {
       .filter(p => !p.salaryCutLocked && p.contractDays >= 60 && p.salary > 0)
       .reduce((s, p) => s + Math.round(p.salary * Math.max(0, 1 - (p.salaryFloorFactor || 0.90))), 0);
     const goldSaveMo = roster
-      .filter(p => p.contractDays >= 60 && p.contractDays <= 120 && !p.loanedFrom && p.salary > 0)
+      .filter(p => p.contractDays >= 11 && p.contractDays <= 59 && !p.loanedFrom && p.salary > 0)
       .reduce((s, p) => s + Math.round(p.salary * 0.12), 0);
     const btLeakMo = (D.bTeamInfo && D.bTeamInfo.hasBTeam && D.bTeamInfo.seasonStarted && D.bTeamInfo.zeroMinPayrollLeak > 0)
       ? D.bTeamInfo.zeroMinPayrollLeak
@@ -373,7 +379,7 @@ function renderTab1() {
         chips.push(`<button type="button" class="badge b-good mono" style="cursor:pointer" onclick="goToView('t3','t3-squad')" title="Pemain kuota 0/1 siap Potong Gaji (termasuk yg reset pasca naik gaji)">✂️ Potong Gaji +${fmtM(cutSaveMo)}/bln</button>`);
       }
       if (goldSaveMo > 0) {
-        chips.push(`<button type="button" class="badge b-good mono" style="cursor:pointer" onclick="openSquadWithFilter('GOLDEN')" title="Perpanjang 3 tahun di Golden Window (60-120h) hemat -12%">💎 Golden -12% +${fmtM(goldSaveMo)}/bln</button>`);
+        chips.push(`<button type="button" class="badge b-good mono" style="cursor:pointer" onclick="openSquadWithFilter('GOLDEN')" title="Perpanjang 3 tahun di Golden Window (11-59h) hemat -12%">💎 Golden -12% +${fmtM(goldSaveMo)}/bln</button>`);
       }
       if (btLeakMo > 0) {
         chips.push(`<button type="button" class="badge b-crit mono" style="cursor:pointer" onclick="goToView('t3','t3-bteam')" title="Gaji pemain Tim B dengan 0 menit bermain">🅱️ Tim B 0-mnt +${fmtM(btLeakMo)}/bln</button>`);
@@ -582,8 +588,8 @@ function renderActionPlaybook() {
   const needSwapTrain = idealTop.filter(x => !curIdSet.has(x.id));
   const wastedTrain = ta.wastedNames || [];
 
-  // 3. Kontrak (Golden 60-120d & Loophole <=10d) + Rotasi / Kartu Kuning
-  const goldList = roster.filter(p => p.contractDays >= 60 && p.contractDays <= 120 && !p.loanedFrom);
+  // 3. Kontrak (Golden 11-59d & Loophole <=10d) + Rotasi / Kartu Kuning
+  const goldList = roster.filter(p => p.contractDays >= 11 && p.contractDays <= 59 && !p.loanedFrom);
   const loopList = roster.filter(p => p.autoRenewLoophole);
   const nextFx = (D.upcoming && D.upcoming[0]) || null;
   const yRisks = (nextFx && nextFx.yellowRisks) || [];

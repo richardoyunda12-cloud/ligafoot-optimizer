@@ -154,18 +154,21 @@ function renderTab6() {
   const nmHtml = nm
     ? `<div><b>Naming Rights:</b> ${esc(nm.name)} (${fmtM(nm.yearly)}/thn, sisa <b class="${nm.monthsLeft <= 3 ? 'c-red' : 'c-green'}">${nm.monthsLeft} bln</b>) — <i>Wajib 1 Thn (1.15x)</i></div>`
     : `<div class="c-red"><b>Naming Rights:</b> KOSONG — segera kontrak 1 Tahun (1.15x)!</div>`;
+  const spRenewWin = (typeof LFEngine !== 'undefined' && LFEngine.CFG && LFEngine.CFG.SPONSOR_RENEW_WINDOW) || 6;
   const slotMap = { master: 'Utama', material: 'Apparel', secundario: 'Sekunder', secondary: 'Sekunder' };
   const spHtml = (D.sponsors && D.sponsors.length)
     ? D.sponsors.map(s => {
         const sLbl = slotMap[(s.slot || '').toLowerCase()] || s.slot || 'Sponsor';
         const rem = (s.monthsLeft ?? s.paymentsLeft ?? s.months ?? '?');
+        const remNum = Number(rem);
+        const canRenew = Number.isFinite(remNum) && remNum >= 0 && remNum <= spRenewWin;
         const mo = Number(s.monthly) || 0;
         const luv = Number(s.luvas) || 0;
         const dur = Math.max(1, Number(s.months) || 12);
         const valTxt = (mo > 0)
           ? `${fmtM(mo)}/bln${luv > 0 ? ' + DP ' + fmtM(luv) : ''}`
           : (luv > 0 ? `Dimuka ${fmtM(luv)} (~${fmtM(luv / dur)}/bln)` : 'Aktif');
-        return `<div>• <b>${esc(sLbl)}:</b> ${esc(s.company || '-')} (${valTxt}, ${rem} bln)</div>`;
+        return `<div>• <b>${esc(sLbl)}:</b> ${esc(s.company || '-')} (${valTxt}, ${rem} bln)${canRenew ? ' <span class="badge b-sky">Siap Renew (0.98–1.08×)</span>' : ''}</div>`;
       }).join('')
     : '<div class="c-amber">Belum ada sponsor aktif terbaca.</div>';
 
@@ -190,10 +193,16 @@ function renderTab6() {
     const softBadge = pg.soft ? ' <span class="badge b-info">🛡️ Musim Adaptasi</span>' : '';
     if (items.length) pgHtml = '<div class="mt-12"><b>🎯 Target Presiden (M' + (pg.season || D.meta.season) + '):</b>' + softBadge + items.join('') + '</div>';
   }
+  const sd = D.safDeal;
+  const friendlyMul = (typeof LFEngine !== 'undefined' && LFEngine.CFG && LFEngine.CFG.FRIENDLY_BIG_VISIT_MUL) || 2;
+  const safHtml = sd ? (sd.active
+    ? `<div class="mt-12"><b>🏛️ SAF Deal (Karier):</b> +${fmtM(sd.annualPay)}/msm (+50% hit) · Turn <b>${sd.turns}/${sd.seasons}</b> · Target Top-${sd.targetPos} (kini #${sd.curPos}/${sd.divSize} ${sd.onTrack ? '<span class="c-green">ON TRACK</span>' : '<span class="c-red">AT RISK</span>'}) · Hit <b>${sd.hits}/${sd.needHits}</b>${sd.renewable ? ' <span class="badge b-ok">Siap Renew!</span>' : ''}</div>`
+    : `<div class="mt-12"><b>🏛️ SAF Deal (Karier):</b> ${sd.open ? `<span class="c-green">Bisa dibuka</span> (plafon divisi ${fmtM(sd.capDiv)}, est +${fmtM(sd.annualCapEst)}/thn · ${sd.seasons} msm, min ${sd.needHits}× Top-${sd.targetPos})` : '<span class="c-muted">Mode Non-Karier / Belum Aktif</span>'}</div>`) : '';
+  const friendlyTipHtml = `<div class="c-muted" style="font-size:11.5px;margin-top:6px">🤝 Friendly kandang vs klub rep 4–5 (saat rep kamu lebih rendah) kena biaya undangan <b>${friendlyMul}× lipat</b>.</div>`;
   const calcBtnHtml = needSponsorCalc
     ? `<div class="mt-12"><button type="button" class="btn btn-sm btn-green" onclick="goToView('t6','t6-calc')">🤝 Buka Kalkulator Sponsor →</button></div>`
     : '';
-  document.getElementById('t6-commercial').innerHTML = nmHtml + '<div class="mt-12"><b>Sponsor Jersey (' + (D.sponsors || []).length + '/3):</b>' + spHtml + '</div>' + pgHtml + calcBtnHtml;
+  document.getElementById('t6-commercial').innerHTML = nmHtml + '<div class="mt-12"><b>Sponsor Jersey (' + (D.sponsors || []).length + '/3):</b>' + spHtml + '</div>' + safHtml + pgHtml + friendlyTipHtml + calcBtnHtml;
 
   renderTicketSim();
   renderTicketPresetAudit();

@@ -1502,9 +1502,11 @@
     }
 
     let commercialEventsCount = 0;
+    const spRenewWin = C.SPONSOR_RENEW_WINDOW || 6;
     for (const c of (Array.isArray(sponsors) ? sponsors : [])) {
       if (!c || typeof c !== 'object') continue;
       const rem = c.paymentsLeft !== undefined ? U.safeInt(c.paymentsLeft, 99) : U.safeInt(c.monthsLeft, 99);
+      const canRenewEarly = Boolean(rem >= 1 && rem <= spRenewWin && !c.renewal && !c.noRenew);
       if (rem >= 1 && rem <= 12) {
         commercialEventsCount++;
         const mBucket = months[Math.min(11, rem - 1)];
@@ -1512,9 +1514,9 @@
         const moK = Math.round(U.safeNum(c.monthly, 0) / 1000);
         mBucket.events.push({
           type: 'SPONSOR',
-          sev: rem <= 2 ? 'HIGH' : 'INFO',
-          title: `Sponsor ${c.company || c.slot || ''} Habis`,
-          detail: `Slot ${c.slot || '-'} · ${luvK > 0 ? `Luvas ${luvK}K` : `${moK}K/bln`} — negosiasi Tier 3 (+7..12%)!`,
+          sev: rem <= 2 ? 'HIGH' : (canRenewEarly ? 'GOOD' : 'INFO'),
+          title: `Sponsor ${c.company || c.slot || ''} ${rem <= 2 ? 'Hampir Habis' : (canRenewEarly ? 'Siap Renew' : 'Berjalan')}`,
+          detail: `Slot ${c.slot || '-'} · ${luvK > 0 ? `Luvas ${luvK}K` : `${moK}K/bln`}${canRenewEarly ? ' · Window Renew ≤6 bln aktif (0.98–1.08× + bonus rep/rank)!' : ' — negosiasi Tier 3 (+7..12%)!'}`,
         });
       }
     }
@@ -1574,8 +1576,8 @@
           salary: p.salary || 0,
           kind,
         };
-        if (cd >= 60 && cd <= 480) {
-          const gIdx = cd <= 120 ? 0 : Math.min(11, Math.floor((cd - 120) / 30));
+        if (cd >= 11 && cd <= 390) {
+          const gIdx = cd <= 59 ? 0 : Math.min(11, Math.floor((cd - 59) / 30) + 1);
           months[gIdx].goldenPlayers.push(item);
           goldenQueueCount++;
         }
@@ -1596,7 +1598,7 @@
         m.events.push({
           type: 'GOLDEN',
           sev: m.offset === 0 ? 'GOOD' : 'INFO',
-          title: `${m.goldenPlayers.length} Kontrak di Golden Window (-12%)`,
+          title: `${m.goldenPlayers.length} Kontrak Masuk Golden 11–59h (-12%)`,
           detail: `Diskon 3 Tahun (-12% gaji): ${m.goldenPlayers.slice(0, 3).map(x => `${x.name} (${x.contractDays}d)`).join(', ')}`,
         });
       }
