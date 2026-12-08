@@ -550,6 +550,40 @@ function renderDealCard(it, badgeTitle, badgeCls) {
 }
 
 let bargainOriginFilter = 'ALL'; // 'ALL' | 'LOCAL' | 'FOREIGN'
+let bpFootFilter = ''; // '' | 'D' | 'E' | 'A'
+
+function matchesFootFilter(val, want) {
+  if (!want) return true;
+  const f = String(val || 'D').toUpperCase();
+  return want === 'A' ? (f === 'A' || f === 'B') : (f === want);
+}
+
+function setBpFoot(foot) {
+  bpFootFilter = (foot === 'D' || foot === 'E' || foot === 'A') ? foot : '';
+  bpShowAll = false;
+  renderScoutBlueprint();
+}
+
+function renderBpFootBar() {
+  const el = document.getElementById('t7-bp-foot-bar');
+  if (!el) return;
+  if (scoutBlueprintTab === 'SELL') {
+    el.style.display = 'none';
+    el.innerHTML = '';
+    return;
+  }
+  el.style.display = 'flex';
+  const opts = [
+    ['', 'Semua'],
+    ['D', 'Right (R)'],
+    ['E', 'Left (L)'],
+    ['A', 'Both'],
+  ];
+  el.innerHTML = '<span class="c-muted" style="font-size:11px;font-weight:700">🦶 Filter Kaki:</span>' +
+    opts.map(([k, lbl]) =>
+      `<button type="button" class="qchip ${bpFootFilter === k ? 'active' : ''}" onclick="setBpFoot('${k}')">${lbl}</button>`
+    ).join('');
+}
 
 function setBargainOrigin(mode) {
   bargainOriginFilter = (mode === 'LOCAL' || mode === 'FOREIGN') ? mode : 'ALL';
@@ -557,6 +591,7 @@ function setBargainOrigin(mode) {
 }
 
 function renderScoutBlueprint() {
+  renderBpFootBar();
   const cm = getCartMetrics();
   const sellable = D.roster.filter(isRecommendedSell);
   const potentialSellCash = sellable.reduce((s, p) => s + p.estRealSale, 0);
@@ -654,7 +689,7 @@ function renderScoutBlueprint() {
           <input type="checkbox" ${bundleInst ? 'checked' : ''} onchange="toggleBundleInst(this.checked)" /> 💳 Gunakan Cicilan DP 25% (Plafon ${fmtM(D.meta.transferDebtRoom || 0)})
         </label>
       </div>`;
-    const cKey = `${bundleMode}_${bundleInst ? '1' : '0'}`;
+    const cKey = `${bundleMode}_${bundleInst ? '1' : '0'}_${bpFootFilter || 'ALL'}`;
     const drawBundles = (list) => {
       lastBundleList = Array.isArray(list) ? list : [];
       if (!lastBundleList.length) {
@@ -690,7 +725,7 @@ function renderScoutBlueprint() {
     // Trim ke kandidat reachable non-trap teratas agar postMessage ke Worker instan
     const trimmedScout = (D.scoutPool || []).filter(r => {
       const fl = String(r[18] || '');
-      return !fl.includes('REFUSE') && !fl.includes('TRAP') && !fl.includes('INJ') && !fl.includes('KEY_LOCK');
+      return matchesFootFilter(r[3], bpFootFilter) && !fl.includes('REFUSE') && !fl.includes('TRAP') && !fl.includes('INJ') && !fl.includes('KEY_LOCK');
     }).slice(0, 600);
     runner.run('runTransferPortfolioOpt', { roster: D.roster || [], scoutPool: trimmedScout, meta: D.meta || {}, holePositions: D.holePositions || [] }, { mode: bundleMode, maxBuys: 2, maxSells: 2, includeInstallments: bundleInst })
       .then(res => {
@@ -704,7 +739,7 @@ function renderScoutBlueprint() {
   if (scoutBlueprintTab === 'LOAN') {
     const lm = D.loanMarket || { loanedOut: [], loanIn: [] };
     const outList = Array.isArray(lm.loanedOut) ? lm.loanedOut : [];
-    const inList = Array.isArray(lm.loanIn) ? lm.loanIn : [];
+    const inList = (Array.isArray(lm.loanIn) ? lm.loanIn : []).filter(x => matchesFootFilter(x.foot, bpFootFilter));
     const outHtml = outList.length
       ? `<div class="tbl-wrap mb-12"><table><thead><tr><th>Pemain Dipinjamkan</th><th>Klub Tujuan</th><th>Main</th><th>Opsi Tebus</th><th>Peluang Ditebus</th></tr></thead><tbody>` +
         outList.map(x => `<tr>
@@ -736,7 +771,7 @@ function renderScoutBlueprint() {
 
   // v8.3: Saring target yang menolak pindah (#23840 refusesDistance / #23919 KEY_LOCK) dari Belanja Pintar!
   const cleanPool = D.scoutPool
-    .filter(r => !(r[18] || '').includes('TRAP') && !(r[18] || '').includes('INJ') && !isBlockedTransfer(r))
+    .filter(r => matchesFootFilter(r[3], bpFootFilter) && !(r[18] || '').includes('TRAP') && !(r[18] || '').includes('INJ') && !isBlockedTransfer(r))
     .map(r => enrichScoutRow(r, cm));
 
   let picks = [];
@@ -1180,6 +1215,9 @@ function syncScoutQuick(kind, val, useDebounce = false) {
     if (val) scoutPosSet.add(val);
     const el = document.getElementById('s-pos');
     if (el) el.value = val;
+  } else if (kind === 'foot') {
+    const el = document.getElementById('s-foot');
+    if (el) el.value = val;
   } else if (kind === 'sort') {
     const el = document.getElementById('s-sort');
     if (el) el.value = val;
@@ -1193,6 +1231,8 @@ function syncScoutDesktopToMob() {
   if (sq && sqm && sqm.value !== sq.value) sqm.value = sq.value;
   const sp = document.getElementById('s-pos'), spm = document.getElementById('s-pos-mob');
   if (sp && spm && spm.value !== sp.value) spm.value = sp.value;
+  const sf = document.getElementById('s-foot'), sfm = document.getElementById('s-foot-mob');
+  if (sf && sfm && sfm.value !== sf.value) sfm.value = sf.value;
   const ss = document.getElementById('s-sort'), ssm = document.getElementById('s-sort-mob');
   if (ss && ssm && ssm.value !== ss.value) ssm.value = ss.value;
 }
@@ -1331,7 +1371,7 @@ function getFilteredScout() {
     if (onlyReach && isBlockedTransfer(r) && scoutPreset !== 'SHORTLIST') continue;
     if (scoutPosSet.size > 0 && !scoutPosSet.has(r[1])) continue;
     else if (scoutPosSet.size === 0 && pos && r[1] !== pos) continue;
-    if (foot && r[3] !== foot) continue;
+    if (!matchesFootFilter(r[3], foot)) continue;
     if (!isNaN(maxAge) && r[2] > maxAge) continue;
     if (!isNaN(minF) && r[5] < minF) continue;
     const effPriceFilter = isBosmanTarget(r) ? 0 : r[14];

@@ -272,6 +272,28 @@ def run_desktop_checks(browser, url, save_path, expected_ver):
         assert not bos_check['hasSatpaev'], f"Dastan Satpaev tidak boleh tampil di filter Bosman (window EN belum buka): {bos_check}"
     page.evaluate("() => { applyScoutPreset('ALL'); }")
 
+    # Regresi Filter Kaki Both (A) di Pasar Global (#s-foot & #s-foot-mob) + Belanja Pintar (setBpFoot)
+    foot_res = page.evaluate("""() => {
+      const sel = document.getElementById('s-foot');
+      if (!sel) return { ok: false, reason: 'no #s-foot' };
+      sel.value = 'A';
+      syncScoutDesktopToMob();
+      const mobVal = (document.getElementById('s-foot-mob') || {}).value;
+      const items = getFilteredScout();
+      const allBoth = items.every(it => it && it.r && (it.r[3] === 'A' || it.r[3] === 'B'));
+      sel.value = '';
+      syncScoutDesktopToMob();
+      renderScout();
+      goToView('t4', 't4-bp');
+      setBpFoot('A');
+      const bpTxt = (document.getElementById('t7-blueprint') || {}).textContent || '';
+      const bpBar = (document.getElementById('t7-bp-foot-bar') || {}).textContent || '';
+      setBpFoot('');
+      return { ok: true, mobVal, count: items.length, allBoth, hasBar: bpBar.includes('Both'), hasBp: bpTxt.length > 0 };
+    }""")
+    assert foot_res.get('ok') and foot_res.get('mobVal') == 'A' and foot_res.get('count', 0) > 0 and foot_res.get('allBoth'), f'Filter Kaki Both (A) gagal di Pasar Global: {foot_res}'
+    assert foot_res.get('hasBar') and foot_res.get('hasBp'), f'Filter Kaki di Belanja Pintar gagal tampil: {foot_res}'
+
     page.evaluate("() => { goToView('t3', 't3-acad'); }")
     if page.locator('#t5-yscout-box table').count() > 0:
         ys_txt = (page.text_content('#t5-yscout-box') or '')

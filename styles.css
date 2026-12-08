@@ -1528,11 +1528,11 @@ th.sort-active { color: #6ee7b7 !important; }
 
   .scout-quick-bar {
     display: grid !important;
-    grid-template-columns: minmax(0, 1fr) 86px 96px;
+    grid-template-columns: minmax(0, 1fr) 68px 66px 76px;
     gap: 5px;
     margin-bottom: 6px;
   }
-  .scout-quick-bar select { width: 100%; padding: 5px 4px; font-size: 11px; }
+  .scout-quick-bar select { width: 100%; min-width: 0; padding: 5px 4px; font-size: 11px; }
 
   /* 4 KPI Cart jadi 2x2 di layar HP */
   #t7-cart-kpis {

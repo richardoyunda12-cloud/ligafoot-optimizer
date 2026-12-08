@@ -490,6 +490,7 @@
             <button type="button" id="bp-tab-LOAN" class="btn btn-sm" onclick="setBlueprintTab('LOAN')">🤝 Pinjaman</button>
           </div>
         </div>
+        <div id="t7-bp-foot-bar" class="pill-row" style="margin-bottom:8px;gap:5px;align-items:center"></div>
         <div id="t7-blueprint"></div>
       </div>
     </div>
@@ -515,6 +516,9 @@
             <option value="MC">CM</option><option value="MD">RM</option><option value="ME">LM</option>
             <option value="MA">CAM</option><option value="PD">RW</option>
             <option value="PE">LW</option><option value="SA">SS</option><option value="ATA">ST</option>
+          </select>
+          <select id="s-foot-mob" onchange="syncScoutQuick('foot', this.value)">
+            <option value="">Kaki: All</option><option value="D">R</option><option value="E">L</option><option value="A">Both</option>
           </select>
           <select id="s-sort-mob" onchange="syncScoutQuick('sort', this.value)">
             <option value="SMART">Urut: Pintar</option>
@@ -543,8 +547,8 @@
                 <option value="MA">CAM — Gelandang Serang</option><option value="PD">RW — Sayap Kanan</option>
                 <option value="PE">LW — Sayap Kiri</option><option value="SA">SS — Second Striker</option><option value="ATA">ST — Striker</option>
               </select>
-              <select id="s-foot" onchange="resetScoutLimitAndRender()">
-                <option value="">Semua Kaki</option><option value="D">Kanan (R)</option><option value="E">Kiri (L)</option>
+              <select id="s-foot" onchange="syncScoutDesktopToMob();resetScoutLimitAndRender()">
+                <option value="">Semua Kaki</option><option value="D">Right (R)</option><option value="E">Left (L)</option><option value="A">Both (A)</option>
               </select>
               <input id="s-max-age" class="input" type="number" style="width:82px" placeholder="Max Usia" oninput="debouncedResetScout()" />
               <input id="s-min-f" class="input" type="number" style="width:82px" placeholder="Min Force" oninput="debouncedResetScout()" />
