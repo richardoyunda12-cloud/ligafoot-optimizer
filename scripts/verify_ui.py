@@ -70,6 +70,15 @@ def run_desktop_checks(browser, url, save_path, expected_ver):
     # 0. Tab 2 Desktop: Tabel Top 3 Formasi bebas horizontal scroll + Monte Carlo War Room render
     page.evaluate("() => { goToView('t2'); }")
     page.wait_for_selector('#wr-mc-body .tbl-wrap', timeout=30000)
+    preview = page.evaluate("""() => {
+      const el = document.getElementById('coach-effect-result');
+      const before = el.textContent;
+      document.getElementById('coach-effect-order').value = 'allOut';
+      document.getElementById('coach-effect-shout').value = 'encourage';
+      updateCoachEffectPreview();
+      return {before, after: el.textContent};
+    }""")
+    assert preview['before'] and preview['before'] != preview['after'], 'Preview shout dan order harus memperbarui sektor'
     top3_hscroll = page.evaluate("""() => {
       const t = document.querySelector('#panel-t2 .wr-top3-tbl');
       const w = t && t.closest('.tbl-wrap');
@@ -84,6 +93,16 @@ def run_desktop_checks(browser, url, save_path, expected_ver):
       return { expected: candidate.simulatedXi.xi.map(x => x.player.id), shown };
     }""")
     assert war_xi_check['expected'] == war_xi_check['shown'], 'XI War Room harus sama dengan yang disimulasikan'
+
+    analytic_xi_check = page.evaluate("""() => {
+      goToView('t2');
+      const rec = warActiveFx.matchup.recommended;
+      const expected = rec.xi.map(x => x.id);
+      openWarAnalyticRec();
+      const shown = solveBestXiJS(rec.formation, Boolean(warActiveFx.safeRotate), tab3SimXi.xi).xi.map(x => x.p.id);
+      return { expected, shown };
+    }""")
+    assert analytic_xi_check['expected'] == analytic_xi_check['shown'], 'XI rekomendasi awal harus sama saat dibuka di pitch'
 
 
     # 0b. Tab 3A Desktop: Universal Monte Carlo + Great/Good Fit badges

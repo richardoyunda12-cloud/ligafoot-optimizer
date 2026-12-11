@@ -444,6 +444,7 @@ function runStage2Engine(savePath) {
       excludeIds: (fx0.safeRotate && Array.isArray(fx0.yellowRisks) && fx0.yellowRisks.length) ? fx0.yellowRisks.map(y => y.id) : null,
       activeFormationRaw: D.meta.activeFormationRaw,
       recFormation: m0.recommended.formation,
+      recXi: m0.recommended.simulatedXi,
       recStyle: m0.playStyle,
       recLine: m0.defenseLine,
       recPass: m0.passStyle,
@@ -456,6 +457,7 @@ function runStage2Engine(savePath) {
     assert.ok(wMc.best && Array.isArray(wMc.candidates) && wMc.candidates.length >= 1 && Array.isArray(wMc.best.topScores), 'War Room Matchup MC harus mengembalikan kandidat & topScores');
     assert.strictEqual(wMc.markingCompare.length, 3, 'War Room MC harus mengembalikan markingCompare 3 tier');
     assert.ok(wMc.warRecMc, 'War Room MC harus mengembalikan warRecMc untuk sinkronisasi Markov 1:1');
+    assert.deepStrictEqual(wMc.warRecMc.simulatedXi.xi.map(x => x.player.id), m0.recommended.xi.map(x => x.id), 'MC harus menguji XI yang digunakan rekomendasi War Room');
     const parityDiff = Math.abs(wMc.warRecMc.winPct - m0.recommended.winPct);
     assert.ok(parityDiff <= 4.0, `Sinkronisasi War Room MC (${wMc.warRecMc.winPct}%) vs Markov (${m0.recommended.winPct}%) terlalu jauh: diff=${parityDiff.toFixed(1)}%`);
   }

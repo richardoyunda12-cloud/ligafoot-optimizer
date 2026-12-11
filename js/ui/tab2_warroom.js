@@ -12,10 +12,12 @@ let warMcCache = {};
 let warMcIter = 1000;
 let warMcRunId = 0;
 let warMcLastResult = null;
+let warActiveFx = null;
 
 function resetWarMcCache() {
   warMcCache = {};
   warMcLastResult = null;
+  warActiveFx = null;
   warMcRunId++;
 }
 
@@ -173,6 +175,7 @@ function triggerWarRoomMatchMC(fx, optsState = {}) {
     excludeIds: (fx.safeRotate && Array.isArray(fx.yellowRisks) && fx.yellowRisks.length) ? fx.yellowRisks.map(y => y.id) : null,
     activeFormationRaw: (D.meta && (D.meta.activeFormationRaw || D.meta.activeFormation)) || '4-3-3',
     recFormation: rec.formation || '3-2-2-3 WM',
+    recXi: rec.simulatedXi || null,
     recStyle: m.playStyle || 'Balanced',
     recLine: m.defenseLine || 'normal',
     recPass: m.passStyle || 'mixed',
@@ -337,6 +340,12 @@ function resetWarShouts() {
 function openWarMcCandidate(index, useRot) {
   const candidate = warMcLastResult && warMcLastResult.candidates && warMcLastResult.candidates[index];
   if (candidate) openFormInTab3(candidate.formation, useRot, candidate.simulatedXi);
+}
+
+function openWarAnalyticRec() {
+  const fx = warActiveFx;
+  const rec = fx?.matchup?.recommended;
+  if (rec) openFormInTab3(rec.formation, Boolean(fx.safeRotate), rec.simulatedXi);
 }
 
 function openFormInTab3(formKey, useRot, simulatedXi = null) {
@@ -1220,7 +1229,7 @@ function renderWarRoomMatchCard(fx, isFirstOfficial) {
             ${m.falseNine && m.falseNineTarget ? `<span class="badge b-accent">⚡ F9: ${esc(m.falseNineTarget.name)}</span>` : ''}
           </div>
         </div>
-        <button type="button" class="btn btn-sm btn-green" onclick="openFormInTab3('${escJs(rec.formation)}', ${fx.safeRotate ? 'true' : 'false'})">⚽ Lihat XI</button>
+        <button type="button" class="btn btn-sm btn-green" onclick="openWarAnalyticRec()">⚽ Lihat XI</button>
       </div>
       <div style="font-size:11px;margin-bottom:8px">${(m.reasons || []).map(r => `<div>• ${esc(r)}</div>`).join('')}</div>
       ${customRecHtml}
@@ -1441,6 +1450,26 @@ function renderWarRoomMatchCard(fx, isFirstOfficial) {
     </div>`;
 }
 
+function updateCoachEffectPreview() {
+  const fx = warActiveFx, rec = fx?.matchup?.recommended;
+  const result = document.getElementById('coach-effect-result');
+  if (!result || !rec?.simulatedXi) return;
+  const state = document.getElementById('coach-effect-state').value;
+  const shout = document.getElementById('coach-effect-shout').value;
+  const order = document.getElementById('coach-effect-order').value;
+  const talk = document.getElementById('coach-effect-talk').value;
+  const htState = document.getElementById('coach-effect-ht-state').value;
+  const cond = fx.matchup.condFactors || {};
+  const opts = { isHome: Boolean(fx.isHome), neutral: Boolean(fx.neutral), style: fx.matchup.playStyle, marking: fx.matchup.markingKey || fx.matchup.marking,
+    defenseLine: fx.matchup.defenseLine, passStyle: fx.matchup.passStyle, falseNineId: fx.matchup.falseNine ? fx.matchup.falseNineTarget?.id : null,
+    altHit: cond.altHit, energyMul: cond.userEnergyMul, cardMul: cond.userCardMul,
+    leading: state === 'leading', losing: state === 'losing', secondHalf: Boolean(talk), captainId: D.lastLineup?.captainId || null };
+  const base = LFEngine.tactics.computeEngineSectorPower(rec.simulatedXi, rec.formation, opts);
+  const after = LFEngine.tactics.computeEngineSectorPower(rec.simulatedXi, rec.formation, { ...opts, shout, order,
+    halftimeTalk: talk ? { kind: talk, diff: htState === 'leading' ? 1 : htState === 'losing' ? -1 : 0 } : null });
+  result.textContent = ['DEF','MID','ATK'].map(k => `${k}: ${base[k]} → ${after[k]}`).join(' · ');
+}
+
 function renderWarLiveShouts(activeFx = null) {
   const lc = D.liveCoach || { shouts: [], orders: [] };
   const shEl = document.getElementById('t2-shouts');
@@ -1519,11 +1548,21 @@ function renderWarLiveShouts(activeFx = null) {
           <div class="c-muted" style="font-size:10.5px">${esc(pr.why)}</div>
         </div>`).join('')}
       </div>`;
-    orEl.innerHTML = auditStrip + presetsHtml + (lc.orders || []).map(o => `
+    const coachPreview = activeFx?.matchup?.recommended?.simulatedXi ? `<div class="alert-item" style="display:block;margin-bottom:8px">
+      <b>Efek halftime talk, shout &amp; order pada XI rekomendasi</b>
+      <div style="display:flex;gap:6px;flex-wrap:wrap;margin:6px 0">
+        <select id="coach-effect-state" onchange="updateCoachEffectPreview()"><option value="drawing">Seri</option><option value="leading">Unggul</option><option value="losing">Tertinggal</option></select>
+        <select id="coach-effect-shout" onchange="updateCoachEffectPreview()"><option value="">Tanpa shout</option><option value="encourage">Encourage</option><option value="focus">Focus</option><option value="calm">Calm</option><option value="praise">Praise</option><option value="demand">Demand</option><option value="fireUp">Fire Up</option></select>
+        <select id="coach-effect-order" onchange="updateCoachEffectPreview()"><option value="">Tanpa order</option><option value="lockDoor">Lock the Door</option><option value="timeWaste">Time-Wasting</option><option value="passing">Pass and Move</option><option value="longBall">Long Ball</option><option value="crosses">Crosses</option><option value="allOut">All-Out Attack</option><option value="clearIt">Clear It</option></select>
+        <select id="coach-effect-ht-state" onchange="updateCoachEffectPreview()"><option value="drawing">HT seri</option><option value="leading">HT unggul</option><option value="losing">HT tertinggal</option></select>
+        <select id="coach-effect-talk" onchange="updateCoachEffectPreview()"><option value="">Tanpa halftime talk</option><option value="praise">HT Praise</option><option value="demand">HT Demand</option><option value="calm">HT Calm</option><option value="motivate">HT Motivate</option></select>
+      </div><div id="coach-effect-result" class="mono"></div><div class="c-muted" style="font-size:11px">Perbandingan sektor sesaat, dengan batas sektor dan skill XI; bukan perubahan peluang menang atau simulasi sisa laga. Shout diasumsikan pemakaian pertama.</div></div>` : '';
+    orEl.innerHTML = coachPreview + auditStrip + presetsHtml + (lc.orders || []).map(o => `
       <div class="alert-item">
         <span class="badge b-info">LIVE RULE</span>
         <div><b>${esc(o.cond)}</b> → <span class="c-green">${esc(o.order)}</span><div class="c-muted" style="font-size:11px">${esc(o.note)}</div></div>
       </div>`).join('');
+    updateCoachEffectPreview();
   }
 }
 
@@ -1633,15 +1672,16 @@ function renderTab2() {
   }
 
   syncWarCondButtons(activeFx);
+  warActiveFx = activeFx;
   mainEl.innerHTML = (D.meta?.xiForeignRule ? '' : '<div class="alert-item mb-8"><span class="badge b-warn">KUOTA ASING PERLU DICEK</span><div>Rekomendasi memakai perkiraan karena aturan edisi atau divisi belum terverifikasi.</div></div>') + simControlsHtml + renderWarRoomMatchCard(activeFx, !warSimMode && activeMatchIdx === 0);
   if (activeFx) triggerWarRoomMatchMC(activeFx);
 
   // 3. Render Halftime Talk & Pelacak 3 Shout
   const htEl = document.getElementById('t2-halftime');
   const htPlan = (activeFx && activeFx.matchup && activeFx.matchup.halftimePlan) || {
-    win: "Unggul di HT: Pilih 'Calm' (+3% DEF, +1% MID sepanjang Babak 2) untuk mengunci skor.",
-    draw: "Seri di HT: Pilih 'Motivate' (+1% DEF, +2% MID, +2% ATK) atau 'Demand' (-2% DEF, +1% MID, +3% ATK).",
-    lose: "Tertinggal di HT: Pilih 'Demand' (-2% DEF, +1% MID, +3% ATK — EV tertinggi!) + masukkan supersub PAC/FIN.",
+    win: "Unggul di HT: Calm +3% DEF; Praise +3% MID; Motivate +1% ATK. Demand -2% MID.",
+    draw: "Seri di HT: Calm +1% DEF; Praise atau Demand +1% MID; Motivate +2% ATK.",
+    lose: "Tertinggal di HT: Demand +3% MID; Motivate +2% ATK; Praise -2% MID. Calm tidak mengubah sektor.",
   };
   if (htEl) {
     htEl.innerHTML = `

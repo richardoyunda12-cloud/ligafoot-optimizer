@@ -1260,8 +1260,15 @@
     // Pastikan kombinasi persis War Room Markov ikut disimulasikan untuk 1:1 parity
     const recForm = opts.recFormation && xiAll[opts.recFormation] ? opts.recFormation : null;
     if (recForm) {
-      // Preserve the War Room's own XI for a fair comparison against its recommendation.
-      const rXi = T.solveBestXi(list, recForm, foreignCap, userCountry, excludeIds, safeRotate, repLevel, true);
+      // Reuse the actual analytic XI; recomputing it can change exclusions or quota.
+      const recXi = opts.recXi;
+      const byId = new Map(list.map(p => [String(p.id), p]));
+      const recItems = Array.isArray(recXi?.xi) ? recXi.xi : [];
+      const ids = recItems.map(item => String(item?.player?.id));
+      const reusable = recXi?.formation === recForm && recItems.length === 11 && new Set(ids).size === 11
+        && ids.every(id => { const p = byId.get(id); return p && !p.injured && !p.suspended && !p.natDuty; });
+      const rXi = reusable ? { ...recXi, xi: recItems.map(item => ({ ...item, player: byId.get(String(item.player.id)) })) }
+        : T.solveBestXi(list, recForm, foreignCap, userCountry, excludeIds, safeRotate, repLevel, true);
       const rSt = opts.recStyle || 'Balanced';
       const rLine = (typeof T.normalizeDefenseLine === 'function') ? T.normalizeDefenseLine(opts.recLine) : (opts.recLine || 'normal');
       const rPass = (typeof T.normalizePassStyle === 'function') ? T.normalizePassStyle(opts.recPass) : (opts.recPass || 'mixed');

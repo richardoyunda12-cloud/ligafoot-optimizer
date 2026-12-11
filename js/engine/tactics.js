@@ -114,7 +114,7 @@
         bonus *= 1.02;
         notes.push('PAC+2%');
       }
-      if (skills.has('RES')) notes.push('STA(-40% lelah)');
+      if (skills.has('RES')) notes.push('STA(kurangi kuras energi)');
       if (skills.has('CRU') && cat === 1) notes.push('CRS(Corner)');
       const pct = U.roundTo((bonus - 1.0) * 100, 2);
       if (nonStack) {
@@ -136,7 +136,7 @@
         notes.push('DRI+2%');
       }
       // #35011: DES/MAR di MID tidak menambah sector power +2%
-      if (skills.has('RES')) notes.push('STA(-40% lelah)');
+      if (skills.has('RES')) notes.push('STA(kurangi kuras energi)');
       if (skills.has('FIN')) notes.push('FIN(+5% konv)');
       const pct = U.roundTo((bonus - 1.0) * 100, 2);
       if (nonStack) {
@@ -155,7 +155,7 @@
       if (skills.has('CAB')) { bonus *= 1.03; notes.push('HDG+3%'); }
       if (skills.has('VEL')) { bonus *= 1.02; notes.push('PAC+2%'); }
       if (skills.has('FIN')) { notes.push('FIN(+5% konv & +4 tembak)'); }
-      if (skills.has('RES')) notes.push('STA(-40% lelah)');
+      if (skills.has('RES')) notes.push('STA(kurangi kuras energi)');
       if (skills.has('CRU')) notes.push('CRS(Corner)');
       const pct = U.roundTo((bonus - 1.0) * 100, 2);
       const grade = nonStack ? 'NON-STACK' : ((pct >= 5.0 || (pct >= 3.0 && skills.has('FIN'))) ? 'GOD' : (pct >= 3.0 ? 'GOOD' : 'STD'));
@@ -723,12 +723,12 @@
     // #22444: fineSlump dibatasi maksimal 0.20 (lantai 0.80)
     const slumpVal = U.safeNum(p.fineSlump, 0.0);
 
-    // #22444: Continuous energyFactor = max(0.92, 1 - 0.001 * deficit), RES memotong deficit 40%
+    // Native energyFactor depends on current energy; RES reduces future drain,
+    // not the effect of an already depleted energy value.
     let energyMul = 1.00;
     if (includeEnergy) {
       const en = U.clamp(U.safeNum(p.energy, 100), 0, 100);
-      const hasRes = (p.s1 === 'RES' || p.s2 === 'RES');
-      const deficit = (100.0 - en) * (hasRes ? 0.6 : 1.0);
+      const deficit = 100.0 - en;
       energyMul = Math.max(0.92, 1.0 - 0.001 * deficit);
     }
 
@@ -1084,6 +1084,24 @@
     return rule;
   }
 
+  // Native energyPerDraw (#21313). This primitive does not imply that the
+  // approximate match simulator has reproduced the native draw schedule.
+  function energyPerDraw(age, player, options = {}) {
+    if (options.noDrain) return 0;
+    const a = Number(age) || 25;
+    const base = a <= 21 ? 1.9 : a <= 26 ? 2.4 : a <= 32 ? 3 : a <= 36 ? 4 : 4.8;
+    const pos = player && (player.position || player.pos);
+    if (pos === 'G') return Math.round(base * 0.35 * 100) / 100;
+    if (options.enabled === false || !player) return base;
+    const weights = { ZD:0.88, ZE:0.88, LD:1.12, LE:1.12, VOL:1.06, MC:1.08, MD:1.12, ME:1.12, MA:1, PD:1.12, PE:1.12, SA:0.96, ATA:0.94 };
+    const id = String(player.id ?? '');
+    let hash = 0;
+    for (let i = 0; i < id.length; i++) hash = ((hash << 5) - hash + id.charCodeAt(i)) | 0;
+    const idFactor = 0.88 + (Math.abs(hash) % 1000) / 1000 * 0.24;
+    const hasRes = (player.skill1 || player.s1) === 'RES' || (player.skill2 || player.s2) === 'RES';
+    return Math.round(Math.max(0.6, (base - (hasRes ? 1 : 0)) * (weights[pos] ?? 1) * idFactor) * 100) / 100;
+  }
+
   function solveBestXi(
     roster, formationKey = '4-3-3', foreignCap = 7, userCountry = '',
     excludeIds = null, rotationMode = false, repLevel = 3, isHuman = true, sectorMultipliers = null
@@ -1290,6 +1308,24 @@
    * Denominator sektor tetap: DEF = sum(D)/5, MID = sum(M)/5, ATK = sum(A)/3 (tanpa atkMod/defMod).
    * Pada 3-4-3, slot ke-11 (rule 18) jatuh ke sektor 'X' sehingga tidak terhitung di ATK.
    */
+  function coachOrderEffects(kind, entries, leading) {
+    const effects = { lockDoor:[.015,0,-.015], timeWaste:[.01,.005,-.015], longBall:[0,-.012,.012], crosses:[0,-.01,.01], passing:[0,.012,-.006], allOut:[-.015,0,.015], clearIt:[.012,-.012,0] };
+    const vals = effects[kind];
+    if (!vals) return { DEF:0, MID:0, ATK:0, fit:1 };
+    let [def,mid,atk] = vals, fit = 1;
+    const list = Array.isArray(entries) ? entries : [];
+    const attackers = list.filter(e => e.sectorCode === 'A' && !e.droppedByBug);
+    const has = (item, skill) => { const p = item.player || item; return p.s1 === skill || p.s2 === skill || p.skill1 === skill || p.skill2 === skill; };
+    if (kind === 'timeWaste' && !leading) { def = 0; mid = 0; }
+    if (kind === 'longBall') fit = attackers.some(e => has(e,'CAB') || has(e,'VEL')) ? 1 : .3;
+    if (kind === 'crosses') {
+      const header = attackers.some(e => has(e,'CAB'));
+      const crosser = list.some(e => { const p=e.player || e; const pos=p.pos || p.position; return e.sectorCode !== 'G' && (['PD','PE','LD','LE'].includes(pos)) && has(e,'CRU'); });
+      fit = .3 + .7 * ((header ? .5 : 0) + (crosser ? .5 : 0));
+    }
+    return { DEF:def, MID:mid, ATK:atk*fit, fit };
+  }
+
   function computeEngineSectorPower(xiObj, formationKey = null, opts = {}) {
     const spec = resolveFormationSpec(formationKey || (xiObj && xiObj.formation) || '4-3-3');
     const fk = spec.key;
@@ -1471,6 +1507,17 @@
     const shoutIndex = opts.losing ? 2 : (opts.leading ? 0 : 1);
     const shoutRaw = shoutValues[shoutIndex];
     const shoutDelta = shoutRaw > 0 ? shoutRaw * shoutRep : shoutRaw;
+    // FX.talk arrays are indexed by the halftime score, not by sector.
+    const talkDefs = {
+      praise: { sector: 'M', values: [0.03, 0.01, -0.02] },
+      demand: { sector: 'M', values: [-0.02, 0.01, 0.03] },
+      calm: { sector: 'D', values: [0.03, 0.01, 0] },
+      motivate: { sector: 'A', values: [0.01, 0.02, 0.02] },
+    };
+    const talkInput = opts.halftimeTalk;
+    const talk = opts.secondHalf && talkInput && talkDefs[String(talkInput.kind || '').toLowerCase()];
+    const talkDiff = U.safeNum(talkInput && talkInput.diff, 0);
+    const talkDelta = talk ? talk.values[talkDiff > 0 ? 0 : talkDiff === 0 ? 1 : 2] : 0;
 
     // #22450 & #22453: Kapten TIDAK memberi +3% MID pasif; hanya aktif Babak 2 saat kalah (+6% >=28th, +3% <28th)
     const captainComebackPct = captainAge >= 28 ? 6 : 3;
@@ -1629,9 +1676,14 @@
         rDef *= redMul; rMid *= redMul; rAtk *= redMul;
       }
 
+      if (talk && talk.sector === 'D') rDef *= 1.0 + talkDelta;
+      else if (talk && talk.sector === 'M') rMid *= 1.0 + talkDelta;
+      else if (talk && talk.sector === 'A') rAtk *= 1.0 + talkDelta;
       if (shoutSector === 'D') rDef *= (1.0 + shoutDelta);
       else if (shoutSector === 'M') rMid *= (1.0 + shoutDelta);
       else if (shoutSector === 'A') rAtk *= (1.0 + shoutDelta);
+      const order = coachOrderEffects(opts.order, xiList, Boolean(opts.leading));
+      rDef *= 1 + order.DEF; rMid *= 1 + order.MID; rAtk *= 1 + order.ATK;
 
       const mAvgW = midWeightDen > 0 ? (mWNum / midWeightDen) : 0;
       const aAvgP = cntA > 0 ? (aRawS / cntA) : 0;
@@ -2547,6 +2599,7 @@
         formationBugInfo: res.formationBugInfo,
         setPieces: res.setPieces,
         xiSummary,
+        simulatedXi: res,
         xi: res.xi.map(a => ({
           slot: a.slot,
           ruleId: a.ruleId,
@@ -2928,8 +2981,8 @@
       `Peluang Simulasi (#22476): ${best.winPct}% Menang · ${best.drawPct}% Seri · ${best.lossPct}% Kalah (xG ${best.xGF}–${best.xGA} · Ball ${best.possPct}%)`,
       `Duel Sektor Engine (#22453): MID ${best.midVsMid >= 0 ? '+' : ''}${best.midVsMid} (Penentu Ball/Shot!) · ATK vs DEF ${best.atkVsDef >= 0 ? '+' : ''}${best.atkVsDef} · DEF vs ATK ${best.defVsAtk >= 0 ? '+' : ''}${best.defVsAtk}`,
       best.wrongFootCount === 0
-        ? `Bebas penalti salah kaki Fullback (-5%) · Chemistry ${best.chemistry}/100`
-        : `Terdapat ${best.wrongFootCount} slot Fullback salah kaki (-5%) · Chemistry ${best.chemistry}/100`,
+        ? `Bebas penalti salah kaki Fullback · Chemistry ${best.chemistry}/100`
+        : `Terdapat ${best.wrongFootCount} slot Fullback salah kaki (nilai lapangan ×0,95 lalu dibulatkan) · Chemistry ${best.chemistry}/100`,
     ];
 
     const refereePlan = {
@@ -2985,9 +3038,9 @@
     };
 
     const halftimePlan = {
-      win: "Unggul di HT: Pilih 'Calm' (+3% DEF, +1% MID sepanjang Babak 2) untuk mengunci skor, atau 'Motivate' (+1% DEF, +2% MID, +2% ATK).",
-      draw: "Seri di HT: Pilih 'Motivate' (+1% DEF, +2% MID, +2% ATK) untuk dorongan merata, atau 'Demand' (-2% DEF, +1% MID, +3% ATK) jika mengincar gol.",
-      lose: "Tertinggal di HT: Pilih 'Demand' (-2% DEF, +1% MID, +3% ATK — terbaik untuk kejar gol!) atau 'Motivate' (+1% DEF, +2% MID, +2% ATK) + manfaatkan 5 sub.",
+      win: "Unggul di HT: Calm memberi +3% DEF; Praise memberi +3% MID; Motivate memberi +1% ATK. Demand mengurangi MID 2%.",
+      draw: "Seri di HT: Calm memberi +1% DEF; Praise atau Demand memberi +1% MID; Motivate memberi +2% ATK.",
+      lose: "Tertinggal di HT: Demand memberi +3% MID; Motivate memberi +2% ATK; Praise mengurangi MID 2%. Calm tidak mengubah sektor.",
     };
 
     const top3List = candidates.slice(0, 3).map(c => ({
@@ -3158,7 +3211,7 @@
           count: footValid.length,
           needed: minStarter,
           bestForce,
-          desc: `Tidak ada ${U.posEn(posCode)} berkaki ${reqFoot} — terkena penalti wrongFoot -5%!`,
+          desc: `Tidak ada ${U.posEn(posCode)} berkaki ${reqFoot} — jika dipasang di slot fullback yang sesuai, nilai salah kaki dikali 0,95 lalu dibulatkan.`,
         });
         holePositions.add(posCode);
       } else if (bestForce < avgForce - 4.0) {
@@ -3891,6 +3944,8 @@
     simulateMatchExpectation,
     optimizeCustomSlots,
     aiTopPlayers,
+    energyPerDraw,
+    coachOrderEffects,
     aiTopFieldAverage,
     predictAiTacticsDetail,
     predictAiTactics,

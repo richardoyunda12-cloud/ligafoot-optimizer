@@ -13,6 +13,8 @@ for(const cv of [1,2]) { execute(18194,[cv],[env]); for(let f=1;f<=100;f+=.5)ass
 C._activeRealScale=true;C._activeFieldCurve=2;
 const score=(force,pos,foot,slot,rule,extra={},human=false)=>T.evalPlayerForSlot({force,pos,foot,energy:100,s1:'',s2:'',...extra},slot,true,3,rule,human).engineScore;
 assert.strictEqual(score(80,'ZD','D','ZD',2),36);
+assert.strictEqual(score(80,'LD','D','LD',1),36);
+assert.strictEqual(score(80,'LD','E','LD',1),34, 'Wrong-foot penalty is multiplied and rounded, not always an exact 5% final reduction');
 assert.strictEqual(score(90,'ZD','E','ZD',2),53);
 assert.strictEqual(score(90,'MC','E','PD',10),53);
 assert(Math.abs(score(90,'ZD','D','ZD',2,{s1:'DES',s2:'VEL'})-56.763)<1e-8);
@@ -20,6 +22,14 @@ assert.strictEqual(score(94,'ZD','D','ZD',2),63);
 assert.strictEqual(score(90,'MC','D','MC',8,{top:true},true),57);
 assert.strictEqual(score(90,'MC','D','MC',8,{coachBond:'idol'},true),58);
 const constants=require(path.join(root,'match_constants.json'));
+// RES affects energy drain, not the current-energy multiplier (#21300).
+const energyEnv=[]; energyEnv[8]=true; energyEnv[10]=constants.exports.FX;
+for(const energy of [0,20,50,80,100])for(const skill of ['', 'RES']) {
+  const native=execute(21300,[energy,false],[energyEnv]);
+  const full=score(80,'MC','D','MC',8,{energy:100,s1:skill});
+  const actual=score(80,'MC','D','MC',8,{energy,s1:skill});
+  assert(Math.abs(actual/full-native)<1e-9,`energy ${energy} skill ${skill}`);
+}
 const forms=require(path.join(root,'formation_constants.json'));
 const fenv=[];fenv[11]=forms.slots[11];fenv[13]=new Set([10,17]);
 const imported=[];imported[0]=x=>x;imported[1]=[{}, {ruleSlotInfo:r=>execute(21234,[r],[fenv]),ruleFootSide:r=>execute(21235,[r],[fenv])},

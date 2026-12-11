@@ -1081,7 +1081,7 @@
       {
         cond: 'Unggul di Menit Akhir (75+)',
         order: 'Time-Wasting (+1.0% DEF, +0.5% MID, -1.5% ATK, -10% Lelah, +30% Kartu)',
-        note: 'Efek DEF/MID/ATK HANYA aktif saat sedang memimpin! Hindari jika wasit ketat (+30% risiko kartu kuning).',
+        note: 'Bonus DEF dan MID hanya aktif saat memimpin; penalti ATK tetap berlaku pada skor lain. Perhatikan risiko kartu.',
       },
       {
         cond: 'Kontrol Bola & Hemat Stamina',

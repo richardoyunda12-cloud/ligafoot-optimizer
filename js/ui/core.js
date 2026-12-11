@@ -338,7 +338,7 @@ function buildBadgeTips() {
     ADAPT: 'Adaptasi Posisi (OTA 3.0.0): capai ≥34% untuk penalti ringan 0.85x OOP (bukan 0.70x) & 100% untuk natural penuh 1.00x! CT Lv <5 = 1 slot, CT Lv ≥5 = 2 slot.',
     STYLEFIT: 'Style Fit (OTA 3.0.0): gaya baru hanya memberi bonus sektor penuh (+50% s.d. 120%) jika minimal 40–50% pemain XI punya skill yang cocok!',
     ADS: 'Papan Iklan Stadion (Ads OTA 3.0.0): pendapatan bulanan dari sponsor papan stadion berdasarkan divisi, reputasi, kapasitas, & tingkat keterisian stadion.',
-    FOOTA: 'Ambidextrous / Kedua Kaki (Both · OTA 3.0.0): bisa main di sisi kiri & kanan (LB/RB) tanpa penalti salah kaki -5%!',
+    FOOTA: 'Ambidextrous / Kedua Kaki (Both): bisa bermain di slot LB/RB tanpa pengali salah kaki 0,95 dan pembulatannya.',
     FORMFIT: 'Great Fit (≥98.5% skor XI terbaik) & Good Fit (≥96.0%) adalah label kecocokan pemain terhadap slot formasi di UI game (#23991/#62454) — TIDAK memberi bonus ekstra di Match Engine. Pakai Monte Carlo Win% untuk hasil laga sesungguhnya!',
     STAFF: 'Coaching Staff (Comissão Técnica · OTA 3.0.1 #25396): 5 pos pribadi manajer (Fisik, Dokter, Pelatih Kiper, Scout, Marketing). Kosong = penalti -1.25 (lebih buruk dari 1★!), 3★ = netral 1.00×, 5★ = puncak bonus. Gaji tiap tgl 2, pesangon 3× gaji.',
     AHEADAGE: 'Ahead of Age (#19413/#19414/#21528): Force pemain sudah melampaui plafon sementara untuk usianya (66% @≤17th, 72% @18th, 78% @19th, 83% @20th, 88% @21th, 93% @22th, 97% @23th dari legacy PotCap) — laju pertumbuhan mingguan dipotong ×0.5 hingga usia/plafon menyusul. PotCap asli TIDAK berubah!',
