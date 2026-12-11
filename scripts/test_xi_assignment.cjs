@@ -19,8 +19,12 @@ dual[0].nationality='BR';
 assert.equal(T.solveBestXi(dual,'4-3-3',{country:'IT',field:11},'IT').foreignCount,1);
 const european=roster.map(x=>({...x,nationality:'FR'}));
 assert(T.solveBestXi(european,'4-3-3',{country:'ES',field:0,nonEU:true},'ES').valid);
-assert(!T.solveBestXi(european,'4-3-3',{country:'ES',field:0,nonEU:false},'ES').valid);
-assert(T.solveBestXi(foreign,'4-3-3',{country:'ID',max:3,regOnly:true},'ID').valid);
+assert(T.solveBestXi(european,'4-3-3',{country:'ES',field:0,nonEU:false},'ES').valid); // game relaxes cap when no domestic players available
+const mixed=roster.map((p,i)=>({...p,nationality:i<5?'BR':'ID'}));
+const withDomesticBench=[...mixed,...Array.from({length:5},(_,i)=>({...make('MC',50+i),nationality:'ID'}))];
+assert(T.solveBestXi(withDomesticBench,'4-3-3',{country:'ID',max:3,regOnly:true},'ID').foreignCount<=3);
+assert(T.solveBestXi(foreign,'4-3-3',{country:'ID',max:3,regOnly:true},'ID').valid); // relaxed to 11
+assert(!T.solveBestXi(roster.map((p,i)=>({...p,natDuty:i===1})),'4-3-3',7,'ID').valid);
 assert.deepStrictEqual(T.resolveFormationSpec('4-4-2 ofe.').shape.D,4);
 assert.equal(T.resolveFormationSpec('4-4-2 ofe.').shape.M,4);assert.equal(T.resolveFormationSpec('4-4-2 ofe.').shape.A,2);
 assert.equal(T.resolveFormationSpec('4-2-3-1 Alas').shape.M,5);assert.equal(T.resolveFormationSpec('4-2-3-1 Alas').shape.A,1);
@@ -44,4 +48,40 @@ tricky.push({...make('ATA',31),id:'foreignATA',nationality:'BR',force:99});
 const result=T.solveBestXi(tricky,'4-3-3',1,'ID');assert(result.valid);assert(!result.xi.some(x=>x.player.id==='foreignGK'));assert(result.xi.some(x=>x.player.id==='foreignATA'));
 require('../js/engine/economy');require('../js/engine/quant');
 assert.throws(()=>global.LFEngine.quant.runUniversalFormationMonteCarlo(injured,{foreignCap:7,userCountry:'ID',iterationsPerForm:50}),/XI lengkap/);
+// Compare starterCap with the extracted OTA bytecode, including absences.
+const {execute}=require('./fixtures/ota-3.1.0/bytecode_vm.cjs');
+const env=[]; env[3]=11; env[8]=(p,rule)=>T.isForeignForRule(p,rule);
+for (const rule of [{country:'ID',max:3,field:7},{country:'ID',max:5},{country:'ID',field:0},{country:'ES',max:3,nonEU:true}]) {
+  for(let locals=0;locals<=11;locals++) {
+    const pool=Array.from({length:17},(_,i)=>({...make(i===0?'G':'MC',i),nationality:i<locals?'ID':'BR',injured:i===2,suspended:i===3,natDuty:i===4}));
+    const nativeCap=execute(21392,[rule,pool],[env]);
+    assert.equal(T.solveBestXi(pool,'4-3-3',rule,rule.country).starterForeignCap,nativeCap,JSON.stringify({rule,locals}));
+  }
+}
+const nativeLimits=require('./fixtures/ota-3.1.0/foreign_constants.json');
+for(const [type,table] of Object.entries(nativeLimits))for(const [country,entry] of Object.entries(table))for(const tier of [1,2,3])for(const year of [2026,2028,2031]) {
+  const got=T.resolveForeignRule({country,tier,year,euRules:type==='FOREIGN_LIMITS_EU'});
+  if(tier>entry.tiers) { assert.equal(got,null,`${country}/${tier}`); continue; }
+  const override=entry.divs?.[tier];
+  if(override===null) { assert.equal(got,null,`${country}/${tier}`); continue; }
+  const expected=override ? {...entry,max:undefined,field:undefined,squadMax:undefined,regOnly:undefined,...override} : {...entry};
+  if(!override && entry.maxFrom) for(const y of Object.keys(entry.maxFrom).map(Number).sort((a,b)=>a-b)) if(year>=y) expected.max=entry.maxFrom[y];
+  for(const key of ['max','field','squadMax','regOnly','nonEU','euPlus','exempt']) assert.deepStrictEqual(got[key],expected[key],`${country}/${tier}/${year}/${key}`);
+}
+const resolve=T.resolveForeignRule;
+assert.equal(resolve({country:'ID',tier:1,year:2031}).field,7);
+assert.equal(resolve({country:'ID',tier:2,year:2031}).max,3);
+assert.equal(resolve({country:'ID',tier:2,year:2031}).field,undefined);
+assert.equal(resolve({country:'BR',tier:1,year:2031}).max,5);
+assert.equal(resolve({country:'BR',tier:1,year:2026}).max,9);
+assert.equal(resolve({country:'EN',tier:1,year:2031}),null);
+assert.equal(resolve({country:'ID',tier:3,year:2031}),null);
+assert.equal(resolve({country:'ES',tier:2,year:2031,euRules:true}).max,2);
+assert.equal(resolve({country:'ID',tier:1,year:2031,modForeign:-1}),null);
+assert.equal(resolve({country:'ID',tier:1,year:2031,modForeign:4}).max,4);
+assert.equal(resolve({country:'ID',tier:2,year:2031,modForeign:4}).squadMax,undefined);
+assert.equal(T.foreignRuleForMatch({country:'ID',max:3,field:2},'continental','acl','ID').max,undefined);
+assert.equal(T.foreignRuleForMatch({country:'ID',max:3,field:2},'cup','cup:asean:clubes','ID').field,2);
+assert.equal(T.foreignRuleForMatch({country:'ID',max:3,field:2},'cup','cup:asean:clubes','ID').max,undefined);
+assert.equal(resolve({country:'ID',tier:1,year:2031,foreignLimitsOff:true}),null);
 console.log('PASS: legal/partial XI, quota assignment, goalkeeper and formation mappings');

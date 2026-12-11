@@ -26,4 +26,12 @@ ctx.LFEngine.config._activeRealScale=false;ctx.LFEngine.config._activeFieldCurve
 ctx.onmessage({data:{reqId:'a',cmd:'runWonderkidFarmSim',args:[league,roster,[gem],meta,{iterations:200}]}});
 assert(posted.ok,posted.error);assert.strictEqual(posted.result.fullXiAvg,main.fullXiAvg);assert.strictEqual(posted.result.farmXiAvg,main.farmXiAvg);
 assert.strictEqual(ctx.LFEngine.config._activeFieldCurve,2);assert.strictEqual(ctx.LFEngine.config._activeRealScale,true);
-console.log('PASS: farming replacement score and main/worker scale context');
+// The worker must receive the full rule, not just the legacy numeric cap.
+const abroad=roster.map(p=>({...p,nationality:'BR'}));
+const opts={iterationsPerForm:50,foreignCap:0,foreignRule:{country:'ID',max:0},userCountry:'ID',seed:123,realScale:true,fieldCurve:2};
+const mainForms=Q.runUniversalFormationMonteCarlo(abroad,opts);
+ctx.onmessage({data:{reqId:'foreign',cmd:'runUniversalFormationMonteCarlo',args:[abroad,opts]}});
+assert(posted.ok,posted.error);
+assert.strictEqual(posted.result.rows.length,mainForms.rows.length);
+assert.deepStrictEqual(JSON.parse(JSON.stringify(posted.result.rows.map(x=>[x.formation,x.winPct]))),mainForms.rows.map(x=>[x.formation,x.winPct]));
+console.log('PASS: farming score, scale context and foreign-rule worker parity');

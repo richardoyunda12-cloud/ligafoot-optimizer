@@ -160,6 +160,12 @@ def parse_module_exports_and_slots(lines, fn_prefix, getters):
                     while len(arr) <= idx:
                         arr.append(None)
                     arr[idx] = val
+        elif "<DefineOwnByIndex>:" in s:
+            m = re.search(r"<Reg8:\s*(\d+),\s*Reg8:\s*(\d+),\s*UInt8:\s*(\d+)>", s)
+            if m:
+                obj = regs.get(int(m.group(1)))
+                if isinstance(obj, dict):
+                    obj[int(m.group(3))] = regs.get(int(m.group(2)))
         elif "<PutOwnBySlotIdx>:" in s:
             m = re.search(r"<Reg8:\s*(\d+),\s*Reg8:\s*(\d+),\s*UInt8:\s*(\d+)>", s)
             if m:

@@ -246,7 +246,7 @@
     const fk = (meta && meta.activeFormation) || '4-3-3';
     const fCap = U.safeInt(meta && meta.foreignCap, 7);
     const country = (meta && meta.country) || '';
-    const fullXi = T.solveBestXi(userRoster, fk, fCap, country);
+    const fullXi = T.solveBestXi(userRoster, fk, meta.xiForeignRule || fCap, country);
 
     const eligibleFilter = p => p && !p.isTrap && !p.injured && U.safeInt(p.age, 25) <= 22 && (U.safeInt(p.potCap, 0) - U.safeInt(p.force, 0)) >= 10;
     const scoreGem = (a, b) => ((b.isSuperGem ? 1 : 0) - (a.isSuperGem ? 1 : 0))
@@ -392,7 +392,7 @@
 
     if (!roster.length || !scoutPool.length) return [];
 
-    const baseXi = T.solveBestXi(roster, fk, fCap, hc);
+    const baseXi = T.solveBestXi(roster, fk, meta.xiForeignRule || fCap, hc);
     if (!baseXi.valid) return [];
     const starterIds = new Set((baseXi.xi || []).map(s => s.player && s.player.id).filter(Boolean));
     const curForeign = roster.filter(p => Boolean(hc && p.nationality && !U.sameCountry(p.nationality, hc))).length;
@@ -525,7 +525,7 @@
 
         const sellIds = new Set(sells.map(x => x.p.id));
         const trialRoster = rosterClean.filter(p => !sellIds.has(p.id)).concat(buys.map(b => b.simPlayer));
-        const newXi = T.solveBestXi(trialRoster, fk, fCap, hc);
+        const newXi = T.solveBestXi(trialRoster, fk, meta.xiForeignRule || fCap, hc);
         if (!newXi.valid) continue;
         const deltaXi = U.roundTo(newXi.avgScore - baseXi.avgScore, 2);
 
@@ -905,7 +905,7 @@
     try {
 
     const iterationsPerForm = U.clamp(U.safeInt(opts.iterationsPerForm, 400), 50, 3000);
-    const foreignCap = U.safeInt(opts.foreignCap, 7);
+    const foreignCap = opts.foreignRule || U.safeInt(opts.foreignCap, 7);
     const userCountry = String(opts.userCountry || '');
     const repLevel = U.safeInt(opts.repLevel, 3);
     const rotationMode = Boolean(opts.rotationMode);
@@ -1120,7 +1120,7 @@
     const iterations = U.clamp(U.safeInt(opts.iterations, 1000), 200, 5000);
     const isHome = opts.isHome !== undefined ? Boolean(opts.isHome) : true;
     const neutral = Boolean(opts.neutral);
-    const foreignCap = U.safeInt(opts.foreignCap, 7);
+    const foreignCap = opts.foreignRule || U.safeInt(opts.foreignCap, 7);
     const userCountry = String(opts.userCountry || '');
     const repLevel = U.safeInt(opts.repLevel, 3);
     const safeRotate = Boolean(opts.safeRotate);

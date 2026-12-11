@@ -382,7 +382,7 @@
       const safeRotatePrelim = (activeEdge >= 4.0) && !isKo && !isBig;
       const matchup = T.recommendMatchupForOpponent(
         userRoster, oppXi, fx.isHome, isKo, isBig,
-        foreignCap, userCountry, activeFormation,
+        T.foreignRuleForMatch(foreignCap, fx.compKind, fx.compId, userCountry), userCountry, activeFormation,
         yellowIds, safeRotatePrelim, userRepLv,
         autoCond, activeFormationRaw, Boolean(fx.neutral)
       );

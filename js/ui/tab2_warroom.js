@@ -155,7 +155,7 @@ function triggerWarRoomMatchMC(fx, optsState = {}) {
 
   const slimRoster = (typeof slimRosterForMc === 'function')
     ? slimRosterForMc()
-    : (D.roster || []).map(p => ({ id: p.id, name: p.name, pos: p.pos, force: p.force, effForce: p.effForce, age: p.age, foot: p.foot, nationality: p.nationality, s1: p.s1, s2: p.s2, energy: p.energy, injured: Boolean(p.injured), suspended: Boolean(p.suspended), star: Boolean(p.star), top: Boolean(p.top), starAwarded: Boolean(p.starAwarded), mood: p.mood, moodTier: p.moodTier, minPct: p.minPct, potCap: p.potCap, yellowRisk: p.yellowRisk, fineSlump: p.fineSlump, coachBond: p.coachBond, cb: p.cb, ent: p.ent, integration: p.integration, rx: p.rx, ap: p.ap, apv: p.apv, mp: p.mp || null, swappedMain: Boolean(p.swappedMain), adaptedPos: p.adaptedPos, adaptingPos: p.adaptingPos, adaptStage: p.adaptStage }));
+    : (D.roster || []).map(p => ({ id: p.id, name: p.name, pos: p.pos, force: p.force, effForce: p.effForce, age: p.age, foot: p.foot, nationality: p.nationality, s1: p.s1, s2: p.s2, energy: p.energy, injured: Boolean(p.injured), suspended: Boolean(p.suspended), natDuty: Boolean(p.natDuty), star: Boolean(p.star), top: Boolean(p.top), starAwarded: Boolean(p.starAwarded), mood: p.mood, moodTier: p.moodTier, minPct: p.minPct, potCap: p.potCap, yellowRisk: p.yellowRisk, fineSlump: p.fineSlump, coachBond: p.coachBond, cb: p.cb, ent: p.ent, integration: p.integration, rx: p.rx, ap: p.ap, apv: p.apv, mp: p.mp || null, swappedMain: Boolean(p.swappedMain), adaptedPos: p.adaptedPos, adaptingPos: p.adaptingPos, adaptStage: p.adaptStage }));
   const oppXi = getWarOppXiForMc(fx);
   const myId = ++warMcRunId;
   runner.run('runMatchupMonteCarlo', slimRoster, oppXi, {
@@ -163,6 +163,7 @@ function triggerWarRoomMatchMC(fx, optsState = {}) {
     isHome: Boolean(fx.isHome),
     neutral: Boolean(fx.neutral),
     foreignCap: D.meta?.foreignCap ?? 7,
+    foreignRule: D.meta?.xiForeignRule ? LFEngine.tactics.foreignRuleForMatch(D.meta.xiForeignRule, fx.compKind, fx.compId, D.meta.country) : null,
     userCountry: (D.meta && D.meta.country) || '',
     repLevel: (D.meta && D.meta.repLevel) !== undefined ? D.meta.repLevel : 3,
     safeRotate: Boolean(fx.safeRotate),
@@ -472,7 +473,7 @@ function buildSimulatedFixture(opp, isHome, isKo, compKind = warSimCompKind) {
   const Eng = window.LFEngine;
   const userRoster = D.roster || [];
   const fkActive = (D.meta && (D.meta.activeFormationRaw || D.meta.activeFormation)) || '4-3-3';
-  const fCap = (D.meta && D.meta.foreignCap) ?? 7;
+  const fCap = D.meta?.xiForeignRule ? Eng.tactics.foreignRuleForMatch(D.meta.xiForeignRule, compKind, '', D.meta.country) : ((D.meta && D.meta.foreignCap) ?? 7);
   const uCountry = (D.meta && D.meta.country) || '';
   const repLv = (D.meta && D.meta.repLevel) || 3;
   const k = compKind || 'league';
@@ -571,6 +572,7 @@ function buildSimulatedFixture(opp, isHome, isKo, compKind = warSimCompKind) {
   const simCompNames = { league: 'Simulasi Liga', cup: 'Simulasi Piala (Copa)', continental2: 'Simulasi Kontinental 2 (AFC2/UEL)', continental1: 'Simulasi Kontinental 1 (AFC/UCL)' };
   return {
     isSim: true,
+    compKind: k,
     autoCond: liveCond,
     oppId: opp.id,
     isHome,
@@ -688,7 +690,7 @@ function computeLiveWarSim(fx, rec, m, activeWeather, activeRef, moraleOverride 
   const uXiObj = Tac.solveBestXi(
     D.roster || [],
     rec.formation,
-    (D.meta && D.meta.foreignCap) ?? 7,
+    (D.meta?.xiForeignRule ? Tac.foreignRuleForMatch(D.meta.xiForeignRule, fx.compKind, fx.compId, D.meta.country) : ((D.meta && D.meta.foreignCap) ?? 7)),
     (D.meta && D.meta.country) || '',
     exIds,
     Boolean(fx.safeRotate),
@@ -1618,7 +1620,7 @@ function renderTab2() {
   }
 
   syncWarCondButtons(activeFx);
-  mainEl.innerHTML = '<div class="alert-item mb-8"><span class="badge b-warn">KUOTA ASING PERLU DICEK</span><div>Rekomendasi memakai perkiraan kuota; aturan khusus kompetisi dan kewarganegaraan kedua belum diterapkan sepenuhnya.</div></div>' + simControlsHtml + renderWarRoomMatchCard(activeFx, !warSimMode && activeMatchIdx === 0);
+  mainEl.innerHTML = (D.meta?.xiForeignRule ? '' : '<div class="alert-item mb-8"><span class="badge b-warn">KUOTA ASING PERLU DICEK</span><div>Rekomendasi memakai perkiraan karena aturan edisi atau divisi belum terverifikasi.</div></div>') + simControlsHtml + renderWarRoomMatchCard(activeFx, !warSimMode && activeMatchIdx === 0);
   if (activeFx) triggerWarRoomMatchMC(activeFx);
 
   // 3. Render Halftime Talk & Pelacak 3 Shout

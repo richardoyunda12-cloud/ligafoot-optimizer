@@ -1,0 +1,303 @@
+{
+  "FOREIGN_LIMITS": {
+    "BR": {
+      "max": 9,
+      "tiers": 2,
+      "maxFrom": {
+        "2027": 8,
+        "2028": 7,
+        "2029": 6,
+        "2030": 5
+      },
+      "note": "BR"
+    },
+    "AR": {
+      "max": 5,
+      "tiers": 1
+    },
+    "CL": {
+      "field": 5,
+      "tiers": 1
+    },
+    "PY": {
+      "field": 5,
+      "tiers": 1
+    },
+    "CO": {
+      "field": 4,
+      "tiers": 1
+    },
+    "PE": {
+      "field": 7,
+      "tiers": 1
+    },
+    "MX": {
+      "field": 7,
+      "tiers": 1
+    },
+    "JM": {
+      "max": 6,
+      "tiers": 1
+    },
+    "BO": {
+      "max": 6,
+      "field": 4,
+      "tiers": 2,
+      "regOnly": true,
+      "divs": {
+        "2": {
+          "field": 4
+        }
+      }
+    },
+    "EC": {
+      "max": 8,
+      "tiers": 1,
+      "regOnly": true
+    },
+    "VE": {
+      "max": 8,
+      "field": 6,
+      "tiers": 1,
+      "regOnly": true
+    },
+    "PA": {
+      "max": 5,
+      "field": 3,
+      "tiers": 2,
+      "regOnly": true
+    },
+    "SV": {
+      "max": 4,
+      "field": 4,
+      "tiers": 1
+    },
+    "CR": {
+      "max": 5,
+      "tiers": 1,
+      "regOnly": true
+    },
+    "NI": {
+      "max": 6,
+      "field": 4,
+      "tiers": 1,
+      "regOnly": true
+    },
+    "CA": {
+      "max": 7,
+      "tiers": 1,
+      "regOnly": true
+    },
+    "AU": {
+      "max": 5,
+      "tiers": 1,
+      "regOnly": true,
+      "exempt": [
+        "NZ"
+      ]
+    },
+    "RU": {
+      "max": 12,
+      "field": 7,
+      "tiers": 1
+    },
+    "UA": {
+      "field": 7,
+      "tiers": 1
+    },
+    "TR": {
+      "max": 14,
+      "tiers": 1
+    },
+    "GR": {
+      "field": 5,
+      "tiers": 1,
+      "nonEU": true
+    },
+    "HR": {
+      "field": 5,
+      "tiers": 1
+    },
+    "BA": {
+      "max": 3,
+      "field": 3,
+      "tiers": 1,
+      "nonEU": true,
+      "exempt": [
+        "HR",
+        "RS",
+        "SI",
+        "ME",
+        "MK"
+      ]
+    },
+    "ME": {
+      "max": 4,
+      "field": 3,
+      "tiers": 1
+    },
+    "XK": {
+      "field": 8,
+      "tiers": 2
+    },
+    "SI": {
+      "max": 4,
+      "tiers": 1,
+      "nonEU": true
+    },
+    "LV": {
+      "max": 15,
+      "tiers": 1
+    },
+    "CZ": {
+      "field": 5,
+      "tiers": 1,
+      "nonEU": true,
+      "euPlus": true
+    },
+    "CH": {
+      "field": 5,
+      "tiers": 1,
+      "nonEU": true
+    },
+    "CY": {
+      "max": 7,
+      "tiers": 1,
+      "nonEU": true,
+      "regOnly": true
+    },
+    "KZ": {
+      "max": 12,
+      "tiers": 1,
+      "regOnly": true
+    },
+    "SA": {
+      "max": 8,
+      "tiers": 1
+    },
+    "JP": {
+      "max": 5,
+      "tiers": 1
+    },
+    "KR": {
+      "max": 5,
+      "field": 5,
+      "tiers": 1
+    },
+    "CN": {
+      "max": 5,
+      "field": 5,
+      "tiers": 1
+    },
+    "HK": {
+      "max": 7,
+      "field": 6,
+      "tiers": 1
+    },
+    "ID": {
+      "max": 9,
+      "field": 7,
+      "squadMax": 11,
+      "tiers": 2,
+      "divs": {
+        "2": {
+          "max": 3
+        }
+      }
+    },
+    "MY": {
+      "max": 9,
+      "field": 6,
+      "tiers": 1,
+      "exempt": [
+        "BN"
+      ]
+    },
+    "VN": {
+      "max": 4,
+      "field": 4,
+      "tiers": 1
+    },
+    "TH": {
+      "field": 7,
+      "tiers": 1
+    },
+    "SG": {
+      "field": 7,
+      "tiers": 1
+    },
+    "TJ": {
+      "field": 5,
+      "tiers": 1
+    },
+    "IQ": {
+      "field": 6,
+      "tiers": 1,
+      "exempt": [
+        "SY",
+        "YE"
+      ]
+    },
+    "LB": {
+      "max": 4,
+      "tiers": 1
+    },
+    "QA": {
+      "field": 5,
+      "tiers": 2,
+      "divs": {
+        "2": {
+          "field": 8
+        }
+      }
+    },
+    "EG": {
+      "max": 6,
+      "tiers": 1
+    },
+    "SD": {
+      "max": 5,
+      "tiers": 1
+    },
+    "GH": {
+      "max": 10,
+      "field": 5,
+      "tiers": 1,
+      "regOnly": true,
+      "note": "GH"
+    },
+    "DZ": {
+      "max": 4,
+      "tiers": 1,
+      "regOnly": true,
+      "note": "DZ"
+    },
+    "TN": {
+      "max": 6,
+      "field": 4,
+      "tiers": 1,
+      "regOnly": true
+    }
+  },
+  "FOREIGN_LIMITS_EU": {
+    "ES": {
+      "max": 3,
+      "tiers": 2,
+      "nonEU": true,
+      "regOnly": true,
+      "divs": {
+        "2": {
+          "max": 2,
+          "nonEU": true,
+          "regOnly": true
+        }
+      }
+    },
+    "FR": {
+      "max": 4,
+      "tiers": 1,
+      "nonEU": true,
+      "regOnly": true
+    }
+  }
+}

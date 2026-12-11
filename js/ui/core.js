@@ -232,7 +232,7 @@ function solveBestXiJS(formKey, rotMode) {
   if (window.LFEngine && LFEngine.tactics && typeof LFEngine.tactics.solveBestXi === 'function') {
     const repLv = (D.meta && D.meta.repLevel) !== undefined ? D.meta.repLevel : 3;
     const res = LFEngine.tactics.solveBestXi(
-      D.roster || [], fk, D.meta?.foreignCap ?? 7,
+      D.roster || [], fk, D.meta?.xiForeignRule || (D.meta?.foreignCap ?? 7),
       (D.meta && D.meta.country) || '', null, Boolean(rotMode), repLv
     );
     const xi = (res.xi || []).map(a => ({
@@ -253,6 +253,7 @@ function solveBestXiJS(formKey, rotMode) {
       valid: res.valid,
       missingSlots: res.missingSlots || [],
       foreignRuleScope: res.foreignRuleScope,
+      starterForeignCap: res.starterForeignCap,
       atkMod: res.atkMod,
       defMod: res.defMod,
       xi,

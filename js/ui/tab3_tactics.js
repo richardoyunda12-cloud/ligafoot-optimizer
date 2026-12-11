@@ -18,7 +18,7 @@ function slimRosterForMc() {
   return (D.roster || []).map(p => ({
     id: p.id, name: p.name, pos: p.pos, force: p.force, effForce: p.effForce,
     age: p.age, foot: p.foot, nationality: p.nationality, s1: p.s1, s2: p.s2,
-    energy: p.energy, injured: Boolean(p.injured), suspended: Boolean(p.suspended),
+    energy: p.energy, injured: Boolean(p.injured), suspended: Boolean(p.suspended), natDuty: Boolean(p.natDuty),
     star: Boolean(p.star), top: Boolean(p.top), starAwarded: Boolean(p.starAwarded),
     mood: p.mood, moodTier: p.moodTier, minPct: p.minPct, fineSlump: p.fineSlump,
     coachBond: p.coachBond, cb: p.cb, ent: p.ent, integration: p.integration, rx: p.rx,
@@ -86,7 +86,7 @@ function renderTab3UniversalMcResult(res) {
   </tr></thead>`;
 
   el.innerHTML = `
-    <div class="alert-item mb-8"><span class="badge b-warn">KUOTA ASING PERLU DICEK</span><div>Perbandingan ini memakai perkiraan kuota; aturan khusus kompetisi dan kewarganegaraan kedua belum diterapkan sepenuhnya.</div></div>
+    ${D.meta?.xiForeignRule ? '' : '<div class="alert-item mb-8"><span class="badge b-warn">KUOTA ASING PERLU DICEK</span><div>Perbandingan memakai perkiraan karena aturan edisi atau divisi belum terverifikasi.</div></div>'}
     <div style="background:var(--bg2);border:1px solid rgba(16,185,129,.45);border-radius:10px;padding:10px 12px;margin-bottom:8px">
       <div class="flex-between" style="gap:8px;flex-wrap:wrap">
         <div>
@@ -138,6 +138,7 @@ function runTab3UniversalMC(iterOverride) {
   runner.run('runUniversalFormationMonteCarlo', slimRosterForMc(), {
     iterationsPerForm: n,
     foreignCap: D.meta?.foreignCap ?? 7,
+    foreignRule: D.meta?.xiForeignRule || null,
     userCountry: (D.meta && D.meta.country) || '',
     repLevel: (D.meta && D.meta.repLevel) !== undefined ? D.meta.repLevel : 3,
     rotationMode: xiMode === 'rot',
@@ -320,7 +321,7 @@ function renderFormCompareTable() {
         <td class="mono">${f.sectors.DEF}</td>
         <td class="mono">${f.sectors.MID}</td>
         <td class="mono ${f.hasFormationBug ? 'c-red' : ''}">${f.sectors.ATK}${f.hasFormationBug ? ' (-33%)' : ''}</td>
-        <td class="mono col-hide-mob">${f.foreignCount}/${D.meta.foreignCap}</td>
+        <td class="mono col-hide-mob">${f.foreignCount}/${f.starterForeignCap ?? D.meta.foreignCap}</td>
         <td class="mono col-hide-mob ${f.wrongFootCount ? 'c-amber' : 'c-green'}">${f.wrongFootCount}</td>
       </tr>`;
     }).join('') + `</tbody>`;
@@ -477,7 +478,7 @@ function renderTab3Pitch() {
     sumEl.innerHTML =
       `Avg XI: <b class="c-green">${res.avg}</b> · ` +
       `Chem <b class="c-sky">${chemVal}%</b> · ` +
-      `Asing <b>${res.fCnt}/${D.meta.foreignCap}</b> · FB-WF <b class="${res.wfCnt ? 'c-amber' : 'c-green'}">${res.wfCnt}</b>` +
+      `Asing <b>${res.fCnt}/${res.starterForeignCap ?? D.meta.foreignCap}</b> · FB-WF <b class="${res.wfCnt ? 'c-amber' : 'c-green'}">${res.wfCnt}</b>` +
       (res.isCustom ? ` <span class="badge b-accent">★ CUSTOM</span>` : '') +
       (res.falseNine ? ` <span class="badge b-accent">⚡ F9</span>` : '') +
       (res.hasFormationBug ? ` <span class="badge b-crit">⚠ BUG -33% ATK</span>` : '');

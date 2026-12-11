@@ -1472,6 +1472,16 @@
     const foreignCap = foreignLimitsOff ? 11 : (C.FOREIGN_FIELD_LIMITS[userCountry] ?? foreignLims.field ?? 7);
     const foreignMax = foreignLims.max || 9;
     const foreignSquadMax = foreignLims.squadMax || null;
+    const compTier = Number(worldComps[leagueId]?.tier ?? worldComps[leagueId]?.division);
+    // Custom editions need their own resolved activeRules.
+    // Keep the explicit approximation for those rather than pretending parity.
+    const nativeXiRuleKnown = !save.mod && Number.isInteger(compTier) && compTier > 0;
+    const xiForeignRule = nativeXiRuleKnown
+      ? (T.resolveForeignRule({ country: userCountry, tier: compTier, year: save.world?.year,
+          euRules: save.gameOptions?.foreignEuRules === true && !save.onlineHumans && !save.onlineLeagueId,
+          foreignLimitsOff }) || { country: userCountry })
+      : null;
+
 
     prog(25, `Membedah skuad ${userName} & menghitung Best XI (16 formasi)...`);
     const { roster: userRoster, youth: userYouth } = R.extractTeamRoster(
@@ -1545,15 +1555,15 @@
       p.actionCls = actObj.cls;
     }
 
-    const bestXi = T.solveBestXi(userRoster, rawActiveFormation, foreignCap, userCountry, null, false, repLevel);
-    const rotXi = T.solveBestXi(userRoster, rawActiveFormation, foreignCap, userCountry, null, true, repLevel);
+    const bestXi = T.solveBestXi(userRoster, rawActiveFormation, xiForeignRule || foreignCap, userCountry, null, false, repLevel);
+    const rotXi = T.solveBestXi(userRoster, rawActiveFormation, xiForeignRule || foreignCap, userCountry, null, true, repLevel);
     const formCompare = [];
     const formCompareKeys = [...Object.keys(C.FORMATIONS)];
     if (rawActiveFormation.includes('~') && !formCompareKeys.includes(rawActiveFormation)) {
       formCompareKeys.push(rawActiveFormation);
     }
     for (const fk of formCompareKeys) {
-      const res = T.solveBestXi(userRoster, fk, foreignCap, userCountry, null, false, repLevel);
+      const res = T.solveBestXi(userRoster, fk, xiForeignRule || foreignCap, userCountry, null, false, repLevel);
       const baseM = C.FORMATION_MODS[res.baseFormation || fk] || { atkMod: 0, defMod: 0 };
       formCompare.push({
         formation: fk,
@@ -1565,6 +1575,7 @@
         engineSectors: res.engineSectors,
         chemistry: res.chemistry,
         foreignCount: res.foreignCount,
+        starterForeignCap: res.starterForeignCap,
         wrongFootCount: res.wrongFootCount,
         atkMod: res.atkMod !== undefined ? res.atkMod : baseM.atkMod,
         defMod: res.defMod !== undefined ? res.defMod : baseM.defMod,
@@ -1910,7 +1921,7 @@
     const upcomingMatches = S.extractUpcomingMatches(
       save, userId, clubsMeta, compactTeams, staticPlayers,
       bestXi, sections, fanConf, userDiv, reputation, userRoster,
-      activeFormation, foreignCap, userCountry, ticketMul, rawTmb, sdb,
+      activeFormation, xiForeignRule || foreignCap, userCountry, ticketMul, rawTmb, sdb,
       rawActiveFormation
     );
 
@@ -1918,7 +1929,7 @@
     const { scoutPool, youthScoutTargets, rivalYouthTargets, loanMarket, aiUnhappyTotal, aiBosmanTotal, preContractStatus } = S.buildGlobalScoutPool(
       save, staticPlayers, clubsMeta, userId, userCountry, holePositions, avgTop11Force
     );
-    const quantInputs = buildQuantInputs(save, userId, leagueId, compactTeams, staticPlayers, clubsMeta, userCountry, foreignCap);
+    const quantInputs = buildQuantInputs(save, userId, leagueId, compactTeams, staticPlayers, clubsMeta, userCountry, xiForeignRule || foreignCap);
 
     prog(88, 'Menyusun mutasi keuangan, kontrak pinjaman & status timnas...');
 
@@ -3069,6 +3080,8 @@
         realScale: isRealScale,
         fieldCurve: C._activeFieldCurve,
         foreignLimitsOff,
+        xiForeignRule,
+        xiForeignCap: bestXi.starterForeignCap,
         avgTop11Force: U.roundTo(avg11Senior, 2),
         generatedAt,
         parseSec,

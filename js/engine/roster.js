@@ -135,7 +135,7 @@
       : 100;
 
     let injured = false, injuryDays = 0, injurySaleMul = 1.0;
-    let suspended = false, starAwarded = false, star = Boolean(starIn);
+    let suspended = false, natDuty = false, starAwarded = false, star = Boolean(starIn);
     let top = false, forSale = false, forSalePrice = 0, freeSigned = false;
     let loanable = false, loanedFrom = null, loanDays = 0, loanBuyFee = 0;
     let squadRole = 'auto', noAutoRenew = false;
@@ -149,6 +149,7 @@
       injuryDays = injured ? U.safeInt(dyn.injuryDays, U.safeInt(dyn.injuryWeeks, 0) * 7) : 0;
       injurySaleMul = injured ? U.injurySaleFactor(injuryDays) : 1.0;
       suspended = Boolean(dyn.suspended);
+      natDuty = Boolean(dyn.natDuty);
       const rawCb = dyn.cb ? String(dyn.cb).trim().toLowerCase() : '';
       coachBond = (rawCb === 'i' || rawCb === 'idol') ? 'idol' : ((rawCb === 'd' || rawCb === 'foe') ? 'foe' : null);
       coachBondSeasons = U.safeInt(dyn.cbn, 0);
@@ -250,6 +251,7 @@
         injuryDays,
         injurySaleMul,
         suspended,
+        natDuty,
         star,
         starAwarded,
         top,
@@ -444,6 +446,7 @@
       bondWageMul,
       nearIdolGamesLeft,
       suspended,
+      natDuty,
       star,
       starAwarded,
       top,

@@ -300,7 +300,7 @@ function renderTab1() {
     },
     {
       l: 'Best XI', v: (D.bestXi && D.bestXi.avgScore) || 0, cls: 'c-sky',
-      s: `${fmtForm(m.activeFormation)} · Asing ${(D.bestXi && D.bestXi.foreignCount) || 0}/${m.foreignCap || 7}`,
+      s: `${fmtForm(m.activeFormation)} · Asing ${(D.bestXi && D.bestXi.foreignCount) || 0}/${m.xiForeignCap ?? m.foreignCap ?? 7}`,
       act: "goToView('t3','t3-xi')",
     },
     {

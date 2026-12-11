@@ -15,7 +15,9 @@ function execute(fid,args=[],parents=[],opts={}) {
     if(x.address===opts.stop)return r[opts.resultReg];
     let jump=false,op=x.op.replace(/Long$/,'');
     if(opts.trace)trace.push({pc:x.address,op:x.op});
-    if(op==='LoadParam')set(args[a[1]-1]);
+    if(op==='CreateFunctionEnvironment')set([]);
+    else if(op==='CreateClosure') { const env=v(1), fid=a[2]; set((...args)=>execute(fid,args,[env,...parents])); }
+    else if(op==='LoadParam')set(args[a[1]-1]);
     else if(op==='LoadConstUndefined')set(undefined);
     else if(op==='LoadConstNull')set(null);
     else if(op==='LoadConstTrue')set(true);
@@ -53,6 +55,8 @@ function execute(fid,args=[],parents=[],opts={}) {
     else if(op==='IteratorClose') {
       if(v(0)!==undefined&&typeof v(0)!=='number')throw Error('Audit close supports array index only');
     }
+    else if(op==='CallBuiltin' && a[1]===48) { r[11].push(...r[10]); set(r[11].length); }
+    else if(op==='CallBuiltin' && a[1]===49) set(Reflect.apply(r[11],r[9],r[10]));
     else if(op==='Ret')return opts.trace?{value:v(0),trace}:v(0);
     else if(op==='Add'||op==='AddN')set(v(1)+v(2));
     else if(op==='Sub'||op==='SubN')set(v(1)-v(2));
@@ -65,6 +69,7 @@ function execute(fid,args=[],parents=[],opts={}) {
     else if(op==='StrictEq')set(v(1)===v(2));
     else if(op==='StrictNeq')set(v(1)!==v(2));
     else if(op==='Eq')set(v(1)==v(2));
+    else if(op==='Neq')set(v(1)!=v(2));
     else if(op==='Less')set(v(1)<v(2));
     else if(op==='LessEq')set(v(1)<=v(2));
     else if(op==='Greater')set(v(1)>v(2));

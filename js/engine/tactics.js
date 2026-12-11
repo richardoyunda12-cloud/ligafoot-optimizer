@@ -1017,6 +1017,9 @@
     };
   }
 
+  // Native foreign limits, OTA 3.1.0 module #1864.
+  const MATCH_FOREIGN_LIMITS = {"BR":{"max":9,"tiers":2,"maxFrom":{"2027":8,"2028":7,"2029":6,"2030":5},"note":"BR"},"AR":{"max":5,"tiers":1},"CL":{"field":5,"tiers":1},"PY":{"field":5,"tiers":1},"CO":{"field":4,"tiers":1},"PE":{"field":7,"tiers":1},"MX":{"field":7,"tiers":1},"JM":{"max":6,"tiers":1},"BO":{"max":6,"field":4,"tiers":2,"regOnly":true,"divs":{"2":{"field":4}}},"EC":{"max":8,"tiers":1,"regOnly":true},"VE":{"max":8,"field":6,"tiers":1,"regOnly":true},"PA":{"max":5,"field":3,"tiers":2,"regOnly":true},"SV":{"max":4,"field":4,"tiers":1},"CR":{"max":5,"tiers":1,"regOnly":true},"NI":{"max":6,"field":4,"tiers":1,"regOnly":true},"CA":{"max":7,"tiers":1,"regOnly":true},"AU":{"max":5,"tiers":1,"regOnly":true,"exempt":["NZ"]},"RU":{"max":12,"field":7,"tiers":1},"UA":{"field":7,"tiers":1},"TR":{"max":14,"tiers":1},"GR":{"field":5,"tiers":1,"nonEU":true},"HR":{"field":5,"tiers":1},"BA":{"max":3,"field":3,"tiers":1,"nonEU":true,"exempt":["HR","RS","SI","ME","MK"]},"ME":{"max":4,"field":3,"tiers":1},"XK":{"field":8,"tiers":2},"SI":{"max":4,"tiers":1,"nonEU":true},"LV":{"max":15,"tiers":1},"CZ":{"field":5,"tiers":1,"nonEU":true,"euPlus":true},"CH":{"field":5,"tiers":1,"nonEU":true},"CY":{"max":7,"tiers":1,"nonEU":true,"regOnly":true},"KZ":{"max":12,"tiers":1,"regOnly":true},"SA":{"max":8,"tiers":1},"JP":{"max":5,"tiers":1},"KR":{"max":5,"field":5,"tiers":1},"CN":{"max":5,"field":5,"tiers":1},"HK":{"max":7,"field":6,"tiers":1},"ID":{"max":9,"field":7,"squadMax":11,"tiers":2,"divs":{"2":{"max":3}}},"MY":{"max":9,"field":6,"tiers":1,"exempt":["BN"]},"VN":{"max":4,"field":4,"tiers":1},"TH":{"field":7,"tiers":1},"SG":{"field":7,"tiers":1},"TJ":{"field":5,"tiers":1},"IQ":{"field":6,"tiers":1,"exempt":["SY","YE"]},"LB":{"max":4,"tiers":1},"QA":{"field":5,"tiers":2,"divs":{"2":{"field":8}}},"EG":{"max":6,"tiers":1},"SD":{"max":5,"tiers":1},"GH":{"max":10,"field":5,"tiers":1,"regOnly":true,"note":"GH"},"DZ":{"max":4,"tiers":1,"regOnly":true,"note":"DZ"},"TN":{"max":6,"field":4,"tiers":1,"regOnly":true}};
+  const MATCH_FOREIGN_LIMITS_EU = {"ES":{"max":3,"tiers":2,"nonEU":true,"regOnly":true,"divs":{"2":{"max":2,"nonEU":true,"regOnly":true}}},"FR":{"max":4,"tiers":1,"nonEU":true,"regOnly":true}};
   const MATCH_EU = new Set(['AT','BE','BG','HR','CY','CZ','DK','EE','FI','FR','DE','GR','HU','IE','IT','LV','LT','LU','MT','NL','PL','PT','RO','SK','SI','ES','SE']);
   const MATCH_EU_PLUS = new Set(['IS','LI','NO','AL','BA','GE','MD','ME','MK','RS','TR','UA']);
   // OTA 3.1.0 module #1865: the second nationality is keyed by player ID
@@ -1041,6 +1044,45 @@
     return !qualifies(nat) && !qualifies(second);
   }
 
+  // #21395 limitOfDivision and #21374 foreignRuleFor. A null return
+  // represents no rule. Pass modForeign only when the active mod is known.
+  function resolveForeignRule({ country, tier, year, euRules = false, modForeign, foreignLimitsOff = false }) {
+    if (foreignLimitsOff) return null;
+    country = String(country || '').toUpperCase();
+    tier = Number(tier) || 0;
+    if (tier > 0 && typeof modForeign === 'number') {
+      if (modForeign < 0) return null;
+      const base = resolveForeignRule({ country, tier, year, euRules });
+      return { country, max: modForeign, ...(base && base.squadMax != null ? { squadMax: Math.max(base.squadMax, modForeign) } : {}) };
+    }
+    const entry = MATCH_FOREIGN_LIMITS[country] || (euRules && MATCH_FOREIGN_LIMITS_EU[country]);
+    if (!entry || tier <= 0 || (entry.tiers && tier > entry.tiers)) return null;
+    const { divs, maxFrom, ...base } = entry;
+    const override = divs && divs[tier];
+    if (override === null) return null;
+    let result = { ...base };
+    if (override) {
+      delete result.max; delete result.field; delete result.squadMax; delete result.regOnly;
+      result = { ...result, ...override };
+    } else if (maxFrom && Number.isFinite(Number(year))) {
+      for (const y of Object.keys(maxFrom).map(Number).sort((a,b) => a-b))
+        if (Number(year) >= y) result.max = maxFrom[y];
+    }
+    return { country, max: result.max, field: result.field, nonEU: result.nonEU,
+      euPlus: result.euPlus, exempt: result.exempt, regOnly: result.regOnly, squadMax: result.squadMax };
+  }
+
+  function foreignRuleForMatch(rule, kind, competitionId, country) {
+    if (!rule || typeof rule !== 'object') return rule;
+    if (kind && !['league','cup','estadual','state','supercup'].includes(kind)) return { country: country || rule.country };
+    if (competitionId === 'cup:asean:clubes') {
+      const copy = { ...rule };
+      delete copy.max; delete copy.regOnly;
+      return copy;
+    }
+    return rule;
+  }
+
   function solveBestXi(
     roster, formationKey = '4-3-3', foreignCap = 7, userCountry = '',
     excludeIds = null, rotationMode = false, repLevel = 3, isHuman = true
@@ -1051,14 +1093,21 @@
     const ruleSlots = spec.ruleSlots;
     const exSet = excludeIds ? new Set(excludeIds) : new Set();
     const explicitRule = foreignCap && typeof foreignCap === 'object' ? foreignCap : null;
-    // A registration limit does not imply an on-field cap.
-    const actualCap = explicitRule ? (explicitRule.field ?? 11) : foreignCap;
     const foreign = p => explicitRule ? isForeignForRule(p, explicitRule)
       : Boolean(userCountry && p.nationality && p.nationality !== userCountry);
+    // #21392 starterCap: both max and field constrain starters, including
+    // regOnly rules. The game raises the cap if too few domestic players
+    // are fit and available (national-team duty also removes availability).
+    const limits = explicitRule ? [explicitRule.max, explicitRule.field].filter(x => x != null) : [];
+    const domesticAvailable = explicitRule ? (roster || []).filter(p =>
+      p && !p.injured && !p.suspended && !p.natDuty && !foreign(p)).length : 0;
+    const actualCap = explicitRule
+      ? (limits.length ? Math.max(Math.min(...limits), 11 - domesticAvailable) : 11)
+      : foreignCap;
 
     const seenAvailable = new Set();
     const avail = (roster || []).filter(p => {
-      if (!p || p.id == null || p.injured || p.suspended || exSet.has(p.id) || seenAvailable.has(p.id)) return false;
+      if (!p || p.id == null || p.injured || p.suspended || p.natDuty || exSet.has(p.id) || seenAvailable.has(p.id)) return false;
       seenAvailable.add(p.id);
       return true;
     });
@@ -1192,6 +1241,7 @@
       xi: xiClean,
       valid: xiClean.length === slots.length,
       missingSlots: slots.map((slot, i) => assigned[i] ? null : { index: i, slot }).filter(Boolean),
+      starterForeignCap: actualCap,
       foreignRuleScope: explicitRule ? 'provided-rule' : (userCountry ? 'nationality-cap-approximation' : 'not-applied'),
       bench: bench.slice(0, 12),
       totalScore: U.roundTo(totalScore, 2),
@@ -3537,7 +3587,7 @@
     const neutral = Boolean(opts.neutral);
     const oppStyle = String(opts.oppStyle || 'Balanced');
     const oppFocus = String(opts.oppFocus || 'Center');
-    const foreignCap = U.safeInt(opts.foreignCap, 7);
+    const foreignCap = opts.foreignRule || U.safeInt(opts.foreignCap, 7);
     const userCountry = String(opts.userCountry || '');
     const repLevel = U.safeInt(opts.repLevel, 3);
     const formList = Array.isArray(opts.formations) && opts.formations.length
@@ -3786,6 +3836,9 @@
     resolveFormationSpec,
     resolveMatchCondFactors,
     solveBestXi,
+    resolveForeignRule,
+    foreignRuleForMatch,
+    isForeignForRule,
     computeEngineSectorPower,
     evaluateLinePassCombos,
     normalizeDefenseLine,
