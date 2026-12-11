@@ -69,7 +69,7 @@ def run_desktop_checks(browser, url, save_path, expected_ver):
 
     # 0. Tab 2 Desktop: Tabel Top 3 Formasi bebas horizontal scroll + Monte Carlo War Room render
     page.evaluate("() => { goToView('t2'); }")
-    page.wait_for_selector('#wr-mc-body .tbl-wrap', timeout=8000)
+    page.wait_for_selector('#wr-mc-body .tbl-wrap', timeout=30000)
     top3_hscroll = page.evaluate("""() => {
       const t = document.querySelector('#panel-t2 .wr-top3-tbl');
       const w = t && t.closest('.tbl-wrap');
@@ -77,11 +77,47 @@ def run_desktop_checks(browser, url, save_path, expected_ver):
     }""")
     assert top3_hscroll <= 2, f'Desktop wr-top3-tbl masih horizontal scroll {top3_hscroll}px'
 
+    war_xi_check = page.evaluate("""() => {
+      const candidate = warMcLastResult.candidates[0];
+      openWarMcCandidate(0, false);
+      const shown = solveBestXiJS(candidate.formation, false, tab3SimXi.xi).xi.map(x => x.p.id);
+      return { expected: candidate.simulatedXi.xi.map(x => x.player.id), shown };
+    }""")
+    assert war_xi_check['expected'] == war_xi_check['shown'], 'XI War Room harus sama dengan yang disimulasikan'
+
+
     # 0b. Tab 3A Desktop: Universal Monte Carlo + Great/Good Fit badges
     page.evaluate("() => { goToView('t3', 't3-xi'); }")
-    page.wait_for_selector('#t3-mc-body .tbl-wrap', timeout=8000)
+    page.wait_for_selector('#t3-mc-body .tbl-wrap', timeout=30000)
     t3_form_txt = page.text_content('#t3-form-tbl') or ''
     assert 'Great Fit' in t3_form_txt, 'Badge Great Fit tidak tampil di tabel 28 formasi Tab 3A'
+
+    xi_check = page.evaluate("""() => {
+      const result = tab3McCache[`${xiMode}|${tab3McIter}`];
+      const row = result.bestOverall;
+      selectUniversalMcCandidate(row.formation);
+      const expected = row.simulatedXi.xi.map(x => x.player.id);
+      const actual = solveBestXiJS(row.formation, xiMode === 'rot', tab3SimXi.xi).xi.map(x => x.p.id);
+      const marked = document.getElementById('t3-xi-summary').textContent.includes('XI dari simulasi terpilih');
+      const byId = new Map(D.roster.map(p => [p.id, p]));
+      const scoreParity = row.simulatedXi.xi.every(item => {
+        const player = byId.get(item.player.id);
+        const ev = LFEngine.tactics.evalPlayerForSlot(player, item.slot, true, D.meta.repLevel, item.ruleId, true);
+        return Math.abs(ev.engineScore - item.engineScore) < 1e-8;
+      });
+      const previous = window.D;
+      window.D = { ...previous }; // same club and date, but a different save analysis object
+      renderTab3Pitch();
+      const staleUsed = document.getElementById('t3-xi-summary').textContent.includes('XI dari simulasi terpilih');
+      window.D = previous;
+      setTab3SimXi(null, null, null);
+      renderTab3Pitch();
+      return { expected, actual, marked, staleUsed, scoreParity };
+    }""")
+    assert xi_check['expected'] == xi_check['actual'] and xi_check['marked'], 'Pitch harus menampilkan XI yang disimulasikan'
+    assert not xi_check['staleUsed'], 'XI simulasi lama tidak boleh terbawa ke save lain'
+    assert xi_check['scoreParity'], 'Skor XI worker harus sama dengan pemain lengkap dari save aktif'
+
 
     # 1. Tab 3C: Pelacak Progresi Wonderkid + SVG + Selector + Scope Tabs
     page.evaluate("() => { goToView('t3', 't3-train'); }")

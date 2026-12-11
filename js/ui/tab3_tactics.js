@@ -1,9 +1,16 @@
 let tab3McCache = {};
 let tab3McIter = 400;
 let tab3McRunId = 0;
+let tab3SimXi = null;
+
+function setTab3SimXi(formation, mode, xi) {
+  tab3SimXi = xi ? { formation, mode, xi, dataRef: D } : null;
+}
+
 
 function resetTab3McCache() {
   tab3McCache = {};
+  tab3SimXi = null;
   tab3McRunId++;
 }
 
@@ -17,10 +24,10 @@ function fitBadgeHtml(fitTier, fitLabel, fitPct) {
 function slimRosterForMc() {
   return (D.roster || []).map(p => ({
     id: p.id, name: p.name, pos: p.pos, force: p.force, effForce: p.effForce,
-    age: p.age, foot: p.foot, nationality: p.nationality, s1: p.s1, s2: p.s2,
+    age: p.age, foot: p.foot, nationality: p.nationality, clubId: p.clubId, clubRep: p.clubRep, s1: p.s1, s2: p.s2,
     energy: p.energy, injured: Boolean(p.injured), suspended: Boolean(p.suspended), natDuty: Boolean(p.natDuty),
     star: Boolean(p.star), top: Boolean(p.top), starAwarded: Boolean(p.starAwarded),
-    mood: p.mood, moodTier: p.moodTier, minPct: p.minPct, fineSlump: p.fineSlump,
+    mood: p.mood, moodTier: p.moodTier, minPct: p.minPct, nearQuota: p.nearQuota, yellowRisk: p.yellowRisk, fineSlump: p.fineSlump,
     coachBond: p.coachBond, cb: p.cb, ent: p.ent, integration: p.integration, rx: p.rx,
     potCap: p.potCap, ap: p.ap || null, apv: p.apv || 0, mp: p.mp || null, swappedMain: Boolean(p.swappedMain),
     adaptedPos: p.adaptedPos || null, adaptingPos: p.adaptingPos || null, adaptStage: p.adaptStage || null,
@@ -41,7 +48,7 @@ function renderTab3UniversalMcResult(res) {
     const lpStr = `${r.bestLineLabel}/${r.bestPassLabel}·${r.bestFocus === 'Wings' ? 'W' : 'C'}`;
     const mkShort = r.bestMarking === 'Very Heavy' ? 'V.Heavy' : (r.bestMarking || 'Heavy');
     const f9Str = r.bestFalseNine ? ` · ⚡F9 ${esc(r.bestFalseNine.name)}` : '';
-    return `<tr class="${isB ? 'hl-user' : ''}" style="cursor:pointer" onclick="selectFormationFromTable('${escJs(r.formation)}')">
+    return `<tr class="${isB ? 'hl-user' : ''}" style="cursor:pointer" onclick="selectUniversalMcCandidate('${escJs(r.formation)}')">
       <td>
         <b>#${idx + 1} ${esc(fmtForm(r.formation))}</b>${fitBadgeHtml(r.fitTier, r.fitLabel, r.fitPct)}
         <div class="c-muted mono" style="font-size:10px">Avg ${r.avgScore} · Chem ${r.chemistry}%${r.wrongFootCount ? ` · ⚠${r.wrongFootCount}FB` : ''}</div>
@@ -105,12 +112,18 @@ function renderTab3UniversalMcResult(res) {
           ${greatNote}
           ${sectorNote}
         </div>
-        <button type="button" class="btn btn-sm btn-green" onclick="selectFormationFromTable('${escJs(best.formation)}')">⚽ Pasang ke Pitch</button>
+        <button type="button" class="btn btn-sm btn-green" onclick="selectUniversalMcCandidate('${escJs(best.formation)}')">⚽ Pasang ke Pitch</button>
       </div>
     </div>
     <div class="tbl-wrap" style="margin-top:6px"><table style="font-size:11px">${hdr}<tbody>${topRows.map(rowHtml).join('')}</tbody></table></div>
     ${extraCompareHtml}
     ${restRows.length ? `<details class="glossary-inline" style="margin-top:6px"><summary>Lihat peringkat #13–#${rows.length} (termasuk 4-2-4 &amp; formasi sisanya) ▼</summary><div class="tbl-wrap" style="margin-top:6px"><table style="font-size:11px">${hdr}<tbody>${restRows.map((r, i) => rowHtml(r, i + 12)).join('')}</tbody></table></div></details>` : ''}`;
+}
+
+function selectUniversalMcCandidate(fk) {
+  const result = tab3McCache[`${xiMode}|${tab3McIter}`];
+  const row = result && result.rows && result.rows.find(r => r.formation === fk);
+  selectFormationFromTable(fk, row && row.simulatedXi);
 }
 
 function runTab3UniversalMC(iterOverride) {
@@ -218,11 +231,13 @@ function setXiMode(m) {
 }
 
 function onFormationChange() {
+  setTab3SimXi(null, null, null);
   renderTab3Pitch();
   renderFormCompareTable();
 }
 
-function selectFormationFromTable(fk) {
+function selectFormationFromTable(fk, simulatedXi = null) {
+  setTab3SimXi(fk, xiMode, simulatedXi);
   ensureFormSelectOption(fk);
   const sel = document.getElementById('t3-form-select');
   if (sel) sel.value = fk;
@@ -431,7 +446,9 @@ function renderTab3Pitch() {
   const clubActiveFk = (D.meta && D.meta.isCustomFormation && D.meta.activeFormationRaw) ? D.meta.activeFormationRaw : D.meta.activeFormation;
   const fk = sel ? sel.value : clubActiveFk;
   const isRot = (xiMode === 'rot');
-  const res = solveBestXiJS(fk, isRot);
+  const simXi = tab3SimXi && tab3SimXi.formation === fk && tab3SimXi.mode === xiMode
+    && tab3SimXi.dataRef === D ? tab3SimXi.xi : null;
+  const res = solveBestXiJS(fk, isRot, simXi);
   const bestRef = isRot ? solveBestXiJS(fk, false) : res;
   const md = (res.atkMod !== undefined) ? { atkMod: res.atkMod, defMod: res.defMod } : (FORMATION_MODS[res.baseFormation || fk] || { atkMod: 0, defMod: 0 });
 
@@ -476,6 +493,7 @@ function renderTab3Pitch() {
   if (sumEl) {
     const chemVal = res.chemistry !== undefined ? res.chemistry : 100;
     sumEl.innerHTML =
+      (res.fromSimulation ? '<span class="badge b-info">XI dari simulasi terpilih</span> ' : '') +
       `Avg XI: <b class="c-green">${res.avg}</b> · ` +
       `Chem <b class="c-sky">${chemVal}%</b> · ` +
       `Asing <b>${res.fCnt}/${res.starterForeignCap ?? D.meta.foreignCap}</b> · FB-WF <b class="${res.wfCnt ? 'c-amber' : 'c-green'}">${res.wfCnt}</b>` +

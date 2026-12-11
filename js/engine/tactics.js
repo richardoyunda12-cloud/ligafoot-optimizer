@@ -1086,7 +1086,7 @@
 
   function solveBestXi(
     roster, formationKey = '4-3-3', foreignCap = 7, userCountry = '',
-    excludeIds = null, rotationMode = false, repLevel = 3, isHuman = true
+    excludeIds = null, rotationMode = false, repLevel = 3, isHuman = true, sectorMultipliers = null
   ) {
     const spec = resolveFormationSpec(formationKey);
     const fk = spec.key;
@@ -1146,7 +1146,9 @@
         const ev = evalPlayerForSlot(p, slot, true, repLevel, rule, isHuman);
         // The match engine divides DEF/MID by five and ATK by three; X is
         // discarded. Weight assignment by the actual sector contribution.
-        let value = ev.pickScore * slotWeights[j];
+        const sector = C.RULE_SLOT_INFO[rule]?.sec;
+        const multiplier = sectorMultipliers && Number.isFinite(sectorMultipliers[sector]) ? sectorMultipliers[sector] : 1;
+        let value = ev.pickScore * slotWeights[j] * multiplier;
         if (rotationMode) {
           value += (U.safeNum(p.energy, 100) - 80) * 0.35;
           if (p.moodTier === 1 && U.safeNum(p.minPct, 100) < 12) value += 4.5;

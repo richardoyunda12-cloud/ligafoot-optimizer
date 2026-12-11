@@ -223,7 +223,7 @@ function slotScoreJS(p, sl, rotMode, ruleId = null) {
   return { score: p.force || 0, pickScore: p.force || 0, wf: false };
 }
 
-function solveBestXiJS(formKey, rotMode) {
+function solveBestXiJS(formKey, rotMode, simulatedXi = null) {
   const rawK = String(formKey || '').trim();
   const isCustom = rawK.includes('~');
   const fk = (isCustom || (D.formations && rawK in D.formations))
@@ -231,7 +231,14 @@ function solveBestXiJS(formKey, rotMode) {
     : ((D.meta && (D.meta.activeFormationRaw || D.meta.activeFormation)) || '4-3-3');
   if (window.LFEngine && LFEngine.tactics && typeof LFEngine.tactics.solveBestXi === 'function') {
     const repLv = (D.meta && D.meta.repLevel) !== undefined ? D.meta.repLevel : 3;
-    const res = LFEngine.tactics.solveBestXi(
+    const rosterById = new Map((D.roster || []).map(p => [p.id, p]));
+    const normalizedFk = LFEngine.tactics.resolveFormationSpec(fk).key;
+    const useSim = simulatedXi && simulatedXi.formation === normalizedFk && Array.isArray(simulatedXi.xi)
+      && simulatedXi.xi.length === 11 && simulatedXi.xi.every(a => { const p = a.player && rosterById.get(a.player.id); return p && !p.injured && !p.suspended && !p.natDuty; });
+    const res = useSim ? { ...simulatedXi,
+      xi: simulatedXi.xi.map(a => ({ ...a, player: rosterById.get(a.player.id) })),
+      bench: (simulatedXi.bench || []).map(p => rosterById.get(p.id)).filter(Boolean),
+    } : LFEngine.tactics.solveBestXi(
       D.roster || [], fk, D.meta?.xiForeignRule || (D.meta?.foreignCap ?? 7),
       (D.meta && D.meta.country) || '', null, Boolean(rotMode), repLv
     );
@@ -250,6 +257,7 @@ function solveBestXiJS(formKey, rotMode) {
       formation: res.formation || fk,
       baseFormation: res.baseFormation || fk.split('~')[0],
       isCustom: Boolean(res.isCustom || isCustom),
+      fromSimulation: Boolean(useSim),
       valid: res.valid,
       missingSlots: res.missingSlots || [],
       foreignRuleScope: res.foreignRuleScope,

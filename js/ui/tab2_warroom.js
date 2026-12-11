@@ -11,9 +11,11 @@ let warBonusMode = 'auto'; // 'auto' | 'win' (+0.30) | 'miss' (-0.20)
 let warMcCache = {};
 let warMcIter = 1000;
 let warMcRunId = 0;
+let warMcLastResult = null;
 
 function resetWarMcCache() {
   warMcCache = {};
+  warMcLastResult = null;
   warMcRunId++;
 }
 
@@ -36,6 +38,7 @@ function getWarOppXiForMc(fx) {
 function renderWarRoomMcResult(res, oppName, isRotate, fx, viewWin) {
   const el = document.getElementById('wr-mc-body');
   if (!el || !res || !res.best) return;
+  warMcLastResult = res;
   const b = res.best;
   const rows = Array.isArray(res.candidates) ? res.candidates : [b];
   const fitCls = b.fitTier === 'great' ? 'b-good' : (b.fitTier === 'good' ? 'b-sky' : 'b-muted');
@@ -93,7 +96,7 @@ function renderWarRoomMcResult(res, oppName, isRotate, fx, viewWin) {
           ${topScStr ? `<div class="c-muted mono" style="margin-top:2px;font-size:10.5px">Skor Tersering: ${topScStr}</div>` : ''}
           ${parityLine}
         </div>
-        <button type="button" class="btn btn-sm btn-green" onclick="openFormInTab3('${escJs(b.formation)}', ${isRotate ? 'true' : 'false'})">⚽ Lihat XI</button>
+        <button type="button" class="btn btn-sm btn-green" onclick="openWarMcCandidate(0, ${isRotate ? 'true' : 'false'})">⚽ Lihat XI</button>
       </div>
     </div>
     <div class="tbl-wrap" style="margin-top:6px"><table style="font-size:10.5px">
@@ -102,7 +105,7 @@ function renderWarRoomMcResult(res, oppName, isRotate, fx, viewWin) {
         const cCls = c.fitTier === 'great' ? 'b-good' : (c.fitTier === 'good' ? 'b-sky' : 'b-muted');
         const ts0 = (c.topScores && c.topScores[0]) ? `${c.topScores[0].score} (${c.topScores[0].pct}%)` : '-';
         const mkSh = c.marking === 'Very Heavy' ? 'V.Hvy' : (c.marking || 'Heavy');
-        return `<tr class="${idx === 0 ? 'hl-user' : ''}" style="cursor:pointer" onclick="openFormInTab3('${escJs(c.formation)}', ${isRotate ? 'true' : 'false'})">
+        return `<tr class="${idx === 0 ? 'hl-user' : ''}" style="cursor:pointer" onclick="openWarMcCandidate(${idx}, ${isRotate ? 'true' : 'false'})">
           <td><b>${idx === 0 ? '🥇 ' : '#' + (idx + 1) + ' '}${esc(fmtForm(c.formation))}</b> · ${esc(c.style === 'Counter-Attack' ? 'Counter' : c.style)} <span class="c-muted mono">${esc(c.lineLabel)}/${esc(c.passLabel)}·${c.focus === 'Wings' ? 'W' : 'C'}${c.falseNine ? ` · ⚡F9` : ''}</span></td>
           <td><span class="badge ${cCls}">${esc(c.fitLabel || '-')}</span> <span class="c-muted mono">${esc(mkSh)}</span></td>
           <td class="mono"><b class="c-green">${c.winPct}</b>/<span class="c-amber">${c.drawPct}</span>/<span class="c-red">${c.lossPct}%</span></td>
@@ -128,7 +131,7 @@ function triggerWarRoomMatchMC(fx, optsState = {}) {
     <div class="flex-between mb-8" style="gap:6px;flex-wrap:wrap">
       <div>
         <span class="kpi-lbl" style="margin:0">🎲 Monte Carlo Khusus Melawan ${esc(fx.oppName)}</span>
-        <div class="c-muted" style="font-size:10.5px">Menyaring kombinasi taktik, lalu mensimulasikan satu kandidat per gaya melawan perkiraan XI dan gaya AI. Hasil adalah estimasi, bukan jaminan terbaik global.</div>
+        <div class="c-muted" style="font-size:10.5px">Membandingkan beberapa XI dan menyaring taktik, lalu mensimulasikan satu kandidat per gaya. Urutan mengutamakan peluang menang dalam model; hasil tidak menjamin kemenangan.</div>
       </div>
       <div style="display:flex;gap:5px;flex-wrap:wrap">${btnBar}</div>
     </div>
@@ -330,11 +333,18 @@ function resetWarShouts() {
   showToast('Pelacak 3 Shout direset untuk laga baru');
 }
 
-function openFormInTab3(formKey, useRot) {
+function openWarMcCandidate(index, useRot) {
+  const candidate = warMcLastResult && warMcLastResult.candidates && warMcLastResult.candidates[index];
+  if (candidate) openFormInTab3(candidate.formation, useRot, candidate.simulatedXi);
+}
+
+function openFormInTab3(formKey, useRot, simulatedXi = null) {
   if (typeof ensureFormSelectOption === 'function') ensureFormSelectOption(formKey);
   const sel = document.getElementById('t3-form-select');
   if (sel) sel.value = formKey;
   setXiMode(useRot ? 'rot' : 'best');
+  if (typeof setTab3SimXi === 'function') setTab3SimXi(formKey, useRot ? 'rot' : 'best', simulatedXi);
+  if (typeof renderTab3Pitch === 'function') renderTab3Pitch();
   goToView('t3', 't3-xi');
   showToast(`Menampilkan ${useRot ? 'Rotation XI' : 'Best XI'} formasi ${fmtForm(formKey)}`);
 }

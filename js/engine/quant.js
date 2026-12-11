@@ -729,6 +729,47 @@
     return out;
   }
 
+  // Generate diverse legal lineups, then compare them against the same opponent
+  // using the match model. This is a bounded search, not a global certificate.
+  const XI_SECTOR_PROFILES = [
+    { D:1, M:1, A:1 }, { D:1.6, M:1, A:1 }, { D:1, M:1.6, A:1 },
+    { D:1, M:1, A:1.6 }, { D:0.65, M:1, A:1.35 }, { D:1.35, M:1, A:0.65 },
+  ];
+  function searchLineupCandidates(roster, fk, foreignRule, country, excludeIds, rotation, repLevel, oppPow, opts) {
+    const seen = new Set(), candidates = [];
+    function addCandidate(xi, profile) {
+      if (!xi.valid) return;
+      const key = xi.xi.map(x => String(x.player.id)).join('|');
+      if (seen.has(key)) return;
+      seen.add(key);
+      let score = -Infinity;
+      for (const st of ['Balanced', 'Offensive', 'Defensive']) {
+        const pow = T.computeEngineSectorPower(xi, fk, { isHome:opts.isHome, neutral:opts.neutral, crowdOver70:true, style:st, marking:'Heavy', ...opts.uCondOpts });
+        for (const focus of ['Center','Wings']) {
+          const sim = T.simulateMatchExpectation(pow, oppPow, { isHome:opts.isHome, neutral:opts.neutral, focus, oppFocus:opts.oppFocus, style:st, oppStyle:opts.oppStyle, missMul:opts.missMul });
+          score = Math.max(score, sim.winPct);
+        }
+      }
+      candidates.push({ xi, profile, score });
+    }
+    let baseline = null;
+    for (const profile of XI_SECTOR_PROFILES) {
+      const xi = T.solveBestXi(roster, fk, foreignRule, country, excludeIds, rotation, repLevel, true, profile);
+      if (!baseline && xi.valid) baseline = xi;
+      addCandidate(xi, profile);
+    }
+    // Also replace each baseline starter once, with the assignment solver free
+    // to rearrange the rest. Existing exclusions remain in force.
+    if (baseline) for (const starter of baseline.xi) {
+      const omitted = new Set(excludeIds || []);
+      omitted.add(starter.player.id);
+      const alternate = T.solveBestXi(roster, fk, foreignRule, country, omitted, rotation, repLevel, true);
+      addCandidate(alternate, null);
+    }
+    candidates.sort((a,b) => b.score-a.score);
+    return candidates;
+  }
+
   function screenTacticalCombosMC(xi, fk, oppPow, opts) {
     const { allStyles, isHome, neutral, oppFocus, oppStyle, missMul, uCondOpts } = opts;
     const f9Opts = getEligibleFalseNineListMC(xi);
@@ -744,14 +785,14 @@
           const sim = T.simulateMatchExpectation(uPow, oppPow, {
             isHome, neutral, focus, oppFocus, style: st, oppStyle, missMul,
           });
-          if (!best || sim.xPts > best.xPts || (sim.xPts === best.xPts && sim.winPct > best.winPct)) {
+          if (!best || sim.winPct > best.winPct || (sim.winPct === best.winPct && sim.xPts > best.xPts)) {
             best = { fk, xi, st, line, pass, focus, marking, falseNine: f9, uPow, xPts: sim.xPts, winPct: sim.winPct };
           }
         }
       }
       if (best) bestByStyle.push(best);
     }
-    return bestByStyle.sort((a, b) => (b.xPts - a.xPts) || (b.winPct - a.winPct));
+    return bestByStyle.sort((a, b) => (b.winPct - a.winPct) || (b.xPts - a.xPts));
   }
 
   function sampleWeightedStyleMC(aiProbs, rnd) {
@@ -895,6 +936,12 @@
     const refOppXi = T.solveBestXi(list, '4-3-3', foreignCap, userCountry, null, false, repLevel, false);
     const refOppPow = T.computeEngineSectorPower(refOppXi, '4-3-3', { isHome: false, style: 'Balanced', marking: 'Heavy', cardMul: 1.0 });
 
+    for (const fk of formKeys) {
+      const variants = searchLineupCandidates(list, fk, foreignCap, userCountry, null, rotationMode, repLevel, refOppPow,
+        { isHome:true, neutral:false, oppFocus:'Center', oppStyle:'Balanced', missMul:1, uCondOpts:{cardMul:1} });
+      if (variants.length) xiMap[fk] = variants[0].xi;
+    }
+
     const allStyles = (C.PLAY_STYLES_ALL || ['balanced', 'offensive', 'counter', 'defensive', 'possession', 'vertical', 'direct', 'highPress', 'counterPress', 'lowBlock'])
       .map(k => (typeof T.styleDisplayLabel === 'function' ? T.styleDisplayLabel(k) : k));
     const oppFormPool = ['4-3-3', '4-4-2', '4-2-3-1', '3-5-2', '5-3-2', '4-5-1', '3-2-2-3 WM', '3-4-1-2', '4-3-3 Tiki', '4-2-1-3 Gegen', '5-3-2 Catenaccio'];
@@ -975,7 +1022,7 @@
       });
       screenedByForm[fk] = refined;
       const tested = refined.map(cfg => ({ cfg, stats: simOnScenarios(xi, fk, cfg) }));
-      tested.sort((a, b) => (b.stats.xPts - a.stats.xPts) || (b.stats.winPct - a.stats.winPct));
+      tested.sort((a, b) => (b.stats.winPct - a.stats.winPct) || (b.stats.xPts - a.stats.xPts));
       const bestCfg = tested[0]?.cfg || {
         fk, xi, st: 'Balanced', line: 'normal', pass: 'mixed', focus: 'Center', marking: baseMarking, falseNine: null,
       };
@@ -984,6 +1031,7 @@
       const passLbl = bestCfg.pass === 'short' ? 'Pendek' : (bestCfg.pass === 'long' ? 'Panjang' : 'Campur');
       rows.push({
         formation: fk,
+        simulatedXi: xi,
         baseFormation: xi.baseFormation || fk.split('~')[0],
         isCustom: Boolean(xi.isCustom),
         avgScore: xi.avgScore,
@@ -1016,7 +1064,7 @@
     }
 
     rows.sort((a, b) => {
-      return (b.xPts - a.xPts) || (b.winPct - a.winPct);
+      return (b.winPct - a.winPct) || (b.xPts - a.xPts);
     });
 
     const topRow = rows[0] || null;
@@ -1047,7 +1095,7 @@
           xPts: ss.xPts, redPct: ss.redPct,
         });
       }
-      styleRankTop.sort((a, b) => (b.xPts - a.xPts) || (b.winPct - a.winPct));
+      styleRankTop.sort((a, b) => (b.winPct - a.winPct) || (b.xPts - a.xPts));
     }
 
     const t1 = (typeof performance !== 'undefined' && performance.now) ? performance.now() : Date.now();
@@ -1165,6 +1213,12 @@
       .map(k => (typeof T.styleDisplayLabel === 'function' ? T.styleDisplayLabel(k) : k));
     const mainOppPow = oppPowScreen[aiInfo.aiStyle] || Object.values(oppPowScreen)[0];
 
+    for (const fk of candForms) {
+      const variants = searchLineupCandidates(list, fk, foreignCap, userCountry, excludeIds, safeRotate, repLevel, mainOppPow,
+        { isHome, neutral, oppFocus, oppStyle:aiInfo.aiStyle, missMul, uCondOpts });
+      if (variants.length) xiAll[fk] = variants[0].xi;
+    }
+
     const comboDefs = [];
     const screenedByForm = {};
     for (const fk of candForms) {
@@ -1182,7 +1236,8 @@
     // Pastikan kombinasi persis War Room Markov ikut disimulasikan untuk 1:1 parity
     const recForm = opts.recFormation && xiAll[opts.recFormation] ? opts.recFormation : null;
     if (recForm) {
-      const rXi = xiAll[recForm];
+      // Preserve the War Room's own XI for a fair comparison against its recommendation.
+      const rXi = T.solveBestXi(list, recForm, foreignCap, userCountry, excludeIds, safeRotate, repLevel, true);
       const rSt = opts.recStyle || 'Balanced';
       const rLine = (typeof T.normalizeDefenseLine === 'function') ? T.normalizeDefenseLine(opts.recLine) : (opts.recLine || 'normal');
       const rPass = (typeof T.normalizePassStyle === 'function') ? T.normalizePassStyle(opts.recPass) : (opts.recPass || 'mixed');
@@ -1195,7 +1250,8 @@
         if (hit) rF9Obj = { id: hit.player.id, name: hit.player.name, pos: hit.player.pos };
       }
       const matchIdx = comboDefs.findIndex(c => (
-        c.fk === recForm && c.st === rSt && c.line === rLine && c.pass === rPass
+        c.fk === recForm && c.xi.xi.every((item, i) => item.player.id === rXi.xi[i]?.player.id)
+        && c.st === rSt && c.line === rLine && c.pass === rPass
         && c.focus === rFocus && c.marking === rMark
         && ((c.falseNine ? c.falseNine.id : null) === (rF9Obj ? rF9Obj.id : null))
       ));
@@ -1267,6 +1323,7 @@
       const passLbl = cb.pass === 'short' ? 'Pendek' : (cb.pass === 'long' ? 'Panjang' : 'Campur');
       return {
         formation: cb.fk,
+        simulatedXi: cb.xi,
         baseFormation: cb.xi.baseFormation || cb.fk.split('~')[0],
         style: cb.st,
         styleFit: uPowMC.styleFit !== undefined ? uPowMC.styleFit : 1.0,
@@ -1296,7 +1353,7 @@
     }
 
     const results = comboDefs.map(simComboMc);
-    results.sort((a, b) => (b.xPts - a.xPts) || (b.winPct - a.winPct));
+    results.sort((a, b) => (b.winPct - a.winPct) || (b.xPts - a.xPts));
     const warRecMc = results.find(r => r.isWarRec) || null;
     const best = results[0] || null;
     const top6 = results.slice(0, 6);
@@ -1324,7 +1381,7 @@
           winPct: ss.winPct, drawPct: ss.drawPct, lossPct: ss.lossPct, xPts: ss.xPts, redPct: ss.redPct,
         });
       }
-      styleCompareMc.sort((a, b) => (b.xPts - a.xPts) || (b.winPct - a.winPct));
+      styleCompareMc.sort((a, b) => (b.winPct - a.winPct) || (b.xPts - a.xPts));
     }
 
     const t1 = (typeof performance !== 'undefined' && performance.now) ? performance.now() : Date.now();
@@ -1356,6 +1413,7 @@
     runTransferPortfolioOpt,
     runUniversalFormationMonteCarlo,
     screenTacticalCombosMC,
+    searchLineupCandidates,
     runMatchupMonteCarlo,
   };
 

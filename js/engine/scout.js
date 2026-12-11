@@ -17,6 +17,21 @@
   const T = LF.tactics;
   const R = LF.roster;
 
+  // OTA 2026-12-11 isKeyPlayerOf: top-eight young players and young players
+  // within six force of the best are protected from pre-contract approaches.
+  function precontractKeyIds(roster, youngCfg = C.PRECONTRACT_YOUNG_KEY) {
+    const cfg = youngCfg || { maxAge:23, top:5, eliteTop:8, eliteGap:6 };
+    const ranked = (roster || []).filter(x => x && !x.isYouth && !x.loanedFrom)
+      .slice().sort((a,b) => (Number(b.force || 0) - Number(a.force || 0)) || (String(a.id) < String(b.id) ? -1 : 1));
+    const ids = new Set();
+    ranked.slice(0, C.SELLER_STANCE?.keyTop ?? 3).forEach(x => ids.add(String(x.id)));
+    const best = Number(ranked[0]?.force) || 0;
+    ranked.forEach((x,i) => {
+      if ((Number(x.age) || 99) <= cfg.maxAge && (i < cfg.top || i < cfg.eliteTop || (Number(x.force) || 0) >= best - cfg.eliteGap)) ids.add(String(x.id));
+    });
+    return ids;
+  }
+
   const _mvScratch = {
     force: 20,
     potCap: 20,
@@ -742,16 +757,7 @@
             return m;
           })();
       const sellerPreWin = getPreContractWindow(ccountry);
-      // #22773 isKeyPlayerOf: urutkan non-youth non-loan berdasar Force desc (tie-break id), kunci Top-3 semua usia & Top-5 usia <=23
-      const youngCfg = C.PRECONTRACT_YOUNG_KEY || { maxAge: 23, top: 5 };
-      const seniorForPreRank = cRoster
-        .filter(x => x && !x.isYouth && !x.loanedFrom)
-        .sort((a, b) => (Number(b.force || 0) - Number(a.force || 0)) || (String(a.id) < String(b.id) ? -1 : 1));
-      const keyTopSet = new Set();
-      seniorForPreRank.slice(0, (C.SELLER_STANCE && C.SELLER_STANCE.keyTop) || 3).forEach(x => keyTopSet.add(String(x.id)));
-      seniorForPreRank.slice(0, youngCfg.top || 5).forEach(x => {
-        if (U.safeInt(x.age, 99) <= (youngCfg.maxAge || 23)) keyTopSet.add(String(x.id));
-      });
+      const keyTopSet = precontractKeyIds(cRoster);
       const { moods: cMoods } = T.computeSquadMoodsV9(cRoster, true);
       const rcMulClub = U.releaseClauseMul(ccountry).mult;
       const pExtra = {
@@ -785,7 +791,7 @@
         // #22995/#22997/#18002/#22998/#22339 preContractInfo + isKeyPlayerOf + expiring6:
         // 1) Window Pra-Kontrak buka saat daysLeftPre <= 180 hari sebelum akhir musim (splitMade !== worldYear -> 30 Jun);
         // 2) Kontrak habis musim ini = contractDays >= 0 && (((polyHash(id) + season) % 3 === 0) || contractDays <= max(daysLeftPre, 180));
-        // 3) Key Lock hanya mengunci bila !p.raiseSore (Top-3 semua usia, Top-5 <= 23, isWorldTop, isCraque);
+        // 3) Key Lock hanya mengunci bila !p.raiseSore (Top-3 semua usia, pemain muda elite, isWorldTop, isCraque);
         // 4) Game Search -> expiring6 (#3085277) memakai preContractInfo.open (tanpa LAST_POS maupun filter Interested),
         //    sehingga seluruh kandidat window-buka non-KeyLock bertanda BOSMAN seperti daftar Pra-Kontrak di game.
         const pidStr = String(p.id || '');
@@ -1057,6 +1063,7 @@
   }
 
   LF.scout = {
+    precontractKeyIds,
     resolveRoundsLeftFromWorld,
     extractUpcomingMatches,
     buildGlobalScoutPool,

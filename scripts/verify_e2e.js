@@ -66,7 +66,7 @@ function runStage1Syntax() {
     execFileSync(process.execPath, ['--check', f], { stdio: 'pipe' });
   }
   console.log(`  PASS: ${files.length} file JavaScript lolos node --check.`);
-  for (const test of ['test_player_scoring.cjs','test_xi_assignment.cjs','test_tactical_search.cjs','test_player_worker.cjs']) {
+  for (const test of ['test_player_scoring.cjs','test_xi_assignment.cjs','test_tactical_search.cjs','test_player_worker.cjs','test_ota_precontract.cjs']) {
     execFileSync(process.execPath, [path.join(REPO_ROOT, 'scripts', test)], { stdio: 'inherit' });
   }
 
@@ -341,7 +341,7 @@ function runStage2Engine(savePath) {
     assert.deepStrictEqual(C.STAR_SCOUT, { chance: 0.25, top: 3, minAge: 20, maxAge: 31, minRep: 4 }, 'STAR_SCOUT OTA 3.0.2 harus cocok env[297]');
     assert.strictEqual(T.slotCompatFactor('ZD', 'ZD', 2, { pos: 'ZD', ap: 'LD', apv: 100, mp: 'LD', swappedMain: true }), 1.00, 'swapMain posisi utama baru harus 1.00');
     assert.strictEqual(T.slotCompatFactor('ZD', 'LD', 2, { pos: 'ZD', ap: 'LD', apv: 100, mp: 'LD', swappedMain: true }), 1.00, 'swapMain bekas posisi utama (ap=LD, apv=100) harus tetap 1.00');
-    assert.deepStrictEqual(C.PRECONTRACT_YOUNG_KEY, { maxAge: 23, top: 5 }, 'PRECONTRACT_YOUNG_KEY harus { maxAge: 23, top: 5 } (#22773)');
+    assert.deepStrictEqual(C.PRECONTRACT_YOUNG_KEY, { maxAge: 23, top: 5, eliteTop: 8, eliteGap: 6 }, 'PRECONTRACT_YOUNG_KEY harus cocok OTA terbaru');
     assert.strictEqual(C.PRECONTRACT_MAX_OFFLINE, 5, 'PRECONTRACT_MAX_OFFLINE harus 5');
   }
 }
@@ -710,8 +710,8 @@ function runStage2Engine(savePath) {
     assert.strictEqual(rJan01.meta.preContractStatus.daysLeft, 180, '2027-01-01 ke 2027-06-30 harus 180 hari');
     assert.strictEqual(rJan01.meta.preContractStatus.open, true, '180 <= 180 hari -> window split SUDAH buka');
     const kovRowJan = rJan01.scoutPool.find(r => r[19] === 'p_1796453012096_z0px3x');
-    assert(kovRowJan && String(kovRowJan[18] || '').split(',').includes('BOSMAN'),
-      `Kovalenko (UA split, daysLeft=180) harus BOSMAN pada 2027-01-01, dapat: ${kovRowJan && kovRowJan[18]}`);
+    assert(kovRowJan && String(kovRowJan[18] || '').split(',').includes('KEY_LOCK') && !String(kovRowJan[18] || '').split(',').includes('BOSMAN'),
+      `Kovalenko harus dikunci sebagai pemain muda elite saat jendela terbuka, dapat: ${kovRowJan && kovRowJan[18]}`);
 
     const altSlot1 = path.resolve(REPO_ROOT, '..', 'slot1.ligafoot');
     if (fs.existsSync(altSlot1)) {

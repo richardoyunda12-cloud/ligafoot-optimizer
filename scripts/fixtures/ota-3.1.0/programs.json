@@ -1,15 +1,5 @@
 {
   "1657": {
-    "meta": {
-      "id": 1657,
-      "name": "",
-      "size": 1492,
-      "start": 14540758,
-      "line": 156610,
-      "end": 14565423,
-      "instructionSha256": "c5bb4b1223d9ba5147c758fed098f978abc0a5a92563b605b75b30d2e8e6a9ce",
-      "relocatedSha256": "b945e72f80682d21d6d15c39f6cd01f665b5309822d01f267dfc6f9283b27a79"
-    },
     "ops": [
       {
         "address": 0,
@@ -53,7 +43,7 @@
           },
           {
             "type": "function_id",
-            "value": 18192
+            "value": 18208
           }
         ]
       },
@@ -89,7 +79,7 @@
           },
           {
             "type": "function_id",
-            "value": 18193
+            "value": 18209
           }
         ]
       },
@@ -161,7 +151,7 @@
           },
           {
             "type": "function_id",
-            "value": 18203
+            "value": 18219
           }
         ]
       },
@@ -233,7 +223,7 @@
           },
           {
             "type": "function_id",
-            "value": 18214
+            "value": 18230
           }
         ]
       },
@@ -279,7 +269,7 @@
           },
           {
             "type": "function_id",
-            "value": 18217
+            "value": 18233
           }
         ]
       },
@@ -329,7 +319,7 @@
           },
           {
             "type": "string_id",
-            "value": 28
+            "value": 29
           }
         ],
         "literal": "Object"
@@ -352,7 +342,7 @@
           },
           {
             "type": "string_id",
-            "value": 120
+            "value": 122
           }
         ],
         "literal": "defineProperty"
@@ -367,7 +357,7 @@
           },
           {
             "type": "string_id",
-            "value": 30
+            "value": 31
           }
         ],
         "literal": "__esModule"
@@ -386,7 +376,7 @@
           },
           {
             "type": "UInt32",
-            "value": 97073
+            "value": 98954
           }
         ],
         "literal": {
@@ -441,7 +431,7 @@
           },
           {
             "type": "string_id",
-            "value": 28
+            "value": 29
           }
         ],
         "literal": "Object"
@@ -464,7 +454,7 @@
           },
           {
             "type": "string_id",
-            "value": 120
+            "value": 122
           }
         ],
         "literal": "defineProperty"
@@ -483,7 +473,7 @@
           },
           {
             "type": "UInt32",
-            "value": 97480
+            "value": 99657
           }
         ],
         "literal": {
@@ -505,7 +495,7 @@
           },
           {
             "type": "function_id",
-            "value": 18218
+            "value": 18234
           }
         ]
       },
@@ -537,7 +527,7 @@
           },
           {
             "type": "string_id",
-            "value": 20086
+            "value": 19744
           }
         ],
         "literal": "ESCALA_100_ATIVA"
@@ -590,7 +580,7 @@
           },
           {
             "type": "string_id",
-            "value": 28
+            "value": 29
           }
         ],
         "literal": "Object"
@@ -613,7 +603,7 @@
           },
           {
             "type": "string_id",
-            "value": 120
+            "value": 122
           }
         ],
         "literal": "defineProperty"
@@ -632,7 +622,7 @@
           },
           {
             "type": "UInt32",
-            "value": 97480
+            "value": 99657
           }
         ],
         "literal": {
@@ -654,7 +644,7 @@
           },
           {
             "type": "function_id",
-            "value": 18219
+            "value": 18235
           }
         ]
       },
@@ -686,7 +676,7 @@
           },
           {
             "type": "string_id",
-            "value": 4019
+            "value": 3882
           }
         ],
         "literal": "ESCALA_BAIXA_ATIVA"
@@ -739,7 +729,7 @@
           },
           {
             "type": "string_id",
-            "value": 28
+            "value": 29
           }
         ],
         "literal": "Object"
@@ -762,7 +752,7 @@
           },
           {
             "type": "string_id",
-            "value": 120
+            "value": 122
           }
         ],
         "literal": "defineProperty"
@@ -781,7 +771,7 @@
           },
           {
             "type": "UInt32",
-            "value": 97480
+            "value": 99657
           }
         ],
         "literal": {
@@ -803,7 +793,7 @@
           },
           {
             "type": "function_id",
-            "value": 18220
+            "value": 18236
           }
         ]
       },
@@ -835,7 +825,7 @@
           },
           {
             "type": "string_id",
-            "value": 5258
+            "value": 5443
           }
         ],
         "literal": "CURVA_CAMPO_ATIVA"
@@ -888,7 +878,7 @@
           },
           {
             "type": "string_id",
-            "value": 25655
+            "value": 18095
           }
         ],
         "literal": "setRatingScale"
@@ -911,7 +901,7 @@
           },
           {
             "type": "string_id",
-            "value": 64197
+            "value": 64132
           }
         ],
         "literal": "setFieldCurve"
@@ -930,7 +920,7 @@
           },
           {
             "type": "function_id",
-            "value": 18195
+            "value": 18211
           }
         ]
       },
@@ -952,7 +942,7 @@
           },
           {
             "type": "string_id",
-            "value": 59121
+            "value": 59063
           }
         ],
         "literal": "newFieldCurveVersion"
@@ -971,7 +961,7 @@
           },
           {
             "type": "function_id",
-            "value": 18196
+            "value": 18212
           }
         ]
       },
@@ -993,7 +983,7 @@
           },
           {
             "type": "string_id",
-            "value": 46530
+            "value": 46429
           }
         ],
         "literal": "lowScaleOn"
@@ -1012,7 +1002,7 @@
           },
           {
             "type": "function_id",
-            "value": 18197
+            "value": 18213
           }
         ]
       },
@@ -1034,7 +1024,7 @@
           },
           {
             "type": "string_id",
-            "value": 33131
+            "value": 36528
           }
         ],
         "literal": "lowTierClassic"
@@ -1053,7 +1043,7 @@
           },
           {
             "type": "function_id",
-            "value": 18198
+            "value": 18214
           }
         ]
       },
@@ -1075,7 +1065,7 @@
           },
           {
             "type": "string_id",
-            "value": 63989
+            "value": 63933
           }
         ],
         "literal": "scale100"
@@ -1094,7 +1084,7 @@
           },
           {
             "type": "function_id",
-            "value": 18199
+            "value": 18215
           }
         ]
       },
@@ -1116,7 +1106,7 @@
           },
           {
             "type": "string_id",
-            "value": 54061
+            "value": 54036
           }
         ],
         "literal": "fieldCurveOn"
@@ -1157,7 +1147,7 @@
           },
           {
             "type": "string_id",
-            "value": 40464
+            "value": 47975
           }
         ],
         "literal": "fieldForce"
@@ -1176,7 +1166,7 @@
           },
           {
             "type": "function_id",
-            "value": 18201
+            "value": 18217
           }
         ]
       },
@@ -1198,7 +1188,7 @@
           },
           {
             "type": "string_id",
-            "value": 55133
+            "value": 55058
           }
         ],
         "literal": "fromFieldForce"
@@ -1217,7 +1207,7 @@
           },
           {
             "type": "function_id",
-            "value": 18202
+            "value": 18218
           }
         ]
       },
@@ -1239,7 +1229,7 @@
           },
           {
             "type": "string_id",
-            "value": 48292
+            "value": 25843
           }
         ],
         "literal": "withRatingScale"
@@ -1262,7 +1252,7 @@
           },
           {
             "type": "string_id",
-            "value": 28788
+            "value": 28529
           }
         ],
         "literal": "toScale100"
@@ -1285,7 +1275,7 @@
           },
           {
             "type": "string_id",
-            "value": 55145
+            "value": 55076
           }
         ],
         "literal": "fromScale100"
@@ -1304,7 +1294,7 @@
           },
           {
             "type": "function_id",
-            "value": 18205
+            "value": 18221
           }
         ]
       },
@@ -1326,7 +1316,7 @@
           },
           {
             "type": "string_id",
-            "value": 21522
+            "value": 21471
           }
         ],
         "literal": "shiftRating"
@@ -1345,7 +1335,7 @@
           },
           {
             "type": "function_id",
-            "value": 18206
+            "value": 18222
           }
         ]
       },
@@ -1367,7 +1357,7 @@
           },
           {
             "type": "string_id",
-            "value": 57583
+            "value": 57516
           }
         ],
         "literal": "legacyForce"
@@ -1386,7 +1376,7 @@
           },
           {
             "type": "function_id",
-            "value": 18207
+            "value": 18223
           }
         ]
       },
@@ -1408,7 +1398,7 @@
           },
           {
             "type": "string_id",
-            "value": 18501
+            "value": 53109
           }
         ],
         "literal": "legacyStep"
@@ -1427,7 +1417,7 @@
           },
           {
             "type": "function_id",
-            "value": 18208
+            "value": 18224
           }
         ]
       },
@@ -1449,7 +1439,7 @@
           },
           {
             "type": "string_id",
-            "value": 20448
+            "value": 46649
           }
         ],
         "literal": "shownRange"
@@ -1472,7 +1462,7 @@
           },
           {
             "type": "string_id",
-            "value": 28
+            "value": 29
           }
         ],
         "literal": "Object"
@@ -1495,7 +1485,7 @@
           },
           {
             "type": "string_id",
-            "value": 120
+            "value": 122
           }
         ],
         "literal": "defineProperty"
@@ -1514,7 +1504,7 @@
           },
           {
             "type": "UInt32",
-            "value": 97480
+            "value": 99657
           }
         ],
         "literal": {
@@ -1536,7 +1526,7 @@
           },
           {
             "type": "function_id",
-            "value": 18221
+            "value": 18237
           }
         ]
       },
@@ -1568,7 +1558,7 @@
           },
           {
             "type": "string_id",
-            "value": 34755
+            "value": 26184
           }
         ],
         "literal": "FORCE_TIERS"
@@ -1617,7 +1607,7 @@
           },
           {
             "type": "function_id",
-            "value": 18209
+            "value": 18225
           }
         ]
       },
@@ -1639,7 +1629,7 @@
           },
           {
             "type": "string_id",
-            "value": 20101
+            "value": 43267
           }
         ],
         "literal": "tierRange"
@@ -1658,7 +1648,7 @@
           },
           {
             "type": "function_id",
-            "value": 18210
+            "value": 18226
           }
         ]
       },
@@ -1680,7 +1670,7 @@
           },
           {
             "type": "string_id",
-            "value": 53825
+            "value": 53823
           }
         ],
         "literal": "forceTierIndex"
@@ -1699,7 +1689,7 @@
           },
           {
             "type": "function_id",
-            "value": 18211
+            "value": 18227
           }
         ]
       },
@@ -1721,7 +1711,7 @@
           },
           {
             "type": "string_id",
-            "value": 49020
+            "value": 28492
           }
         ],
         "literal": "saveForce"
@@ -1740,7 +1730,7 @@
           },
           {
             "type": "function_id",
-            "value": 18212
+            "value": 18228
           }
         ]
       },
@@ -1762,7 +1752,7 @@
           },
           {
             "type": "string_id",
-            "value": 58779
+            "value": 26208
           }
         ],
         "literal": "modFixedForce"
@@ -1781,7 +1771,7 @@
           },
           {
             "type": "function_id",
-            "value": 18213
+            "value": 18229
           }
         ]
       },
@@ -1803,7 +1793,7 @@
           },
           {
             "type": "string_id",
-            "value": 43024
+            "value": 30578
           }
         ],
         "literal": "addLegacyDelta"
@@ -1826,7 +1816,7 @@
           },
           {
             "type": "string_id",
-            "value": 64207
+            "value": 30617
           }
         ],
         "literal": "setForceFactors"
@@ -1845,7 +1835,7 @@
           },
           {
             "type": "function_id",
-            "value": 18215
+            "value": 18231
           }
         ]
       },
@@ -1867,7 +1857,7 @@
           },
           {
             "type": "string_id",
-            "value": 40571
+            "value": 52028
           }
         ],
         "literal": "forceFactors"
@@ -1886,7 +1876,7 @@
           },
           {
             "type": "function_id",
-            "value": 18216
+            "value": 18232
           }
         ]
       },
@@ -1908,7 +1898,7 @@
           },
           {
             "type": "string_id",
-            "value": 63346
+            "value": 63283
           }
         ],
         "literal": "proportionalForce"
@@ -1931,7 +1921,7 @@
           },
           {
             "type": "string_id",
-            "value": 53348
+            "value": 34469
           }
         ],
         "literal": "proportionalFrom"
@@ -1996,7 +1986,7 @@
           },
           {
             "type": "UInt32",
-            "value": 291988
+            "value": 275928
           }
         ],
         "literal": [
@@ -2040,7 +2030,7 @@
           },
           {
             "type": "UInt32",
-            "value": 292025
+            "value": 275943
           }
         ],
         "literal": [
@@ -2084,7 +2074,7 @@
           },
           {
             "type": "UInt32",
-            "value": 292034
+            "value": 196688
           }
         ],
         "literal": [
@@ -2128,7 +2118,7 @@
           },
           {
             "type": "UInt32",
-            "value": 292043
+            "value": 275952
           }
         ],
         "literal": [
@@ -2172,7 +2162,7 @@
           },
           {
             "type": "UInt16",
-            "value": 41620
+            "value": 55467
           }
         ],
         "literal": [
@@ -2216,7 +2206,7 @@
           },
           {
             "type": "UInt32",
-            "value": 292081
+            "value": 275990
           }
         ],
         "literal": [
@@ -2260,7 +2250,7 @@
           },
           {
             "type": "UInt32",
-            "value": 292090
+            "value": 275999
           }
         ],
         "literal": [
@@ -2304,7 +2294,7 @@
           },
           {
             "type": "UInt32",
-            "value": 292099
+            "value": 276008
           }
         ],
         "literal": [
@@ -2348,7 +2338,7 @@
           },
           {
             "type": "UInt32",
-            "value": 292108
+            "value": 276017
           }
         ],
         "literal": [
@@ -2392,7 +2382,7 @@
           },
           {
             "type": "UInt32",
-            "value": 292117
+            "value": 276026
           }
         ],
         "literal": [
@@ -2436,7 +2426,7 @@
           },
           {
             "type": "UInt32",
-            "value": 292126
+            "value": 276035
           }
         ],
         "literal": [
@@ -2480,7 +2470,7 @@
           },
           {
             "type": "UInt16",
-            "value": 2460
+            "value": 2486
           }
         ],
         "literal": [
@@ -2524,7 +2514,7 @@
           },
           {
             "type": "UInt32",
-            "value": 292143
+            "value": 276052
           }
         ],
         "literal": [
@@ -2568,7 +2558,7 @@
           },
           {
             "type": "UInt32",
-            "value": 292157
+            "value": 276066
           }
         ],
         "literal": [
@@ -2612,7 +2602,7 @@
           },
           {
             "type": "UInt32",
-            "value": 292166
+            "value": 276075
           }
         ],
         "literal": [
@@ -2656,7 +2646,7 @@
           },
           {
             "type": "UInt32",
-            "value": 292175
+            "value": 276084
           }
         ],
         "literal": [
@@ -2700,7 +2690,7 @@
           },
           {
             "type": "UInt32",
-            "value": 292184
+            "value": 276093
           }
         ],
         "literal": [
@@ -2794,7 +2784,7 @@
           },
           {
             "type": "UInt32",
-            "value": 291262
+            "value": 275289
           }
         ],
         "literal": [
@@ -2838,7 +2828,7 @@
           },
           {
             "type": "UInt32",
-            "value": 292210
+            "value": 276119
           }
         ],
         "literal": [
@@ -2882,7 +2872,7 @@
           },
           {
             "type": "UInt32",
-            "value": 230582
+            "value": 227408
           }
         ],
         "literal": [
@@ -2926,7 +2916,7 @@
           },
           {
             "type": "UInt32",
-            "value": 213929
+            "value": 204734
           }
         ],
         "literal": [
@@ -2970,7 +2960,7 @@
           },
           {
             "type": "UInt32",
-            "value": 292220
+            "value": 262299
           }
         ],
         "literal": [
@@ -3014,7 +3004,7 @@
           },
           {
             "type": "UInt32",
-            "value": 292229
+            "value": 276129
           }
         ],
         "literal": [
@@ -3058,7 +3048,7 @@
           },
           {
             "type": "UInt32",
-            "value": 292238
+            "value": 276138
           }
         ],
         "literal": [
@@ -3102,7 +3092,7 @@
           },
           {
             "type": "UInt32",
-            "value": 292247
+            "value": 276147
           }
         ],
         "literal": [
@@ -3146,7 +3136,7 @@
           },
           {
             "type": "UInt32",
-            "value": 292081
+            "value": 275990
           }
         ],
         "literal": [
@@ -3190,7 +3180,7 @@
           },
           {
             "type": "string_id",
-            "value": 98
+            "value": 100
           }
         ],
         "literal": "filter"
@@ -3349,7 +3339,7 @@
           },
           {
             "type": "UInt32",
-            "value": 292259
+            "value": 276159
           }
         ],
         "literal": [
@@ -3393,7 +3383,7 @@
           },
           {
             "type": "UInt32",
-            "value": 292281
+            "value": 250093
           }
         ],
         "literal": [
@@ -3437,7 +3427,7 @@
           },
           {
             "type": "UInt32",
-            "value": 292329
+            "value": 276189
           }
         ],
         "literal": [
@@ -3481,7 +3471,7 @@
           },
           {
             "type": "UInt32",
-            "value": 292338
+            "value": 276198
           }
         ],
         "literal": [
@@ -3525,7 +3515,7 @@
           },
           {
             "type": "UInt32",
-            "value": 292347
+            "value": 276207
           }
         ],
         "literal": [
@@ -3569,7 +3559,7 @@
           },
           {
             "type": "UInt32",
-            "value": 292356
+            "value": 276216
           }
         ],
         "literal": [
@@ -3613,7 +3603,7 @@
           },
           {
             "type": "UInt32",
-            "value": 292368
+            "value": 276228
           }
         ],
         "literal": [
@@ -3657,7 +3647,7 @@
           },
           {
             "type": "UInt32",
-            "value": 292382
+            "value": 276242
           }
         ],
         "literal": [
@@ -3701,7 +3691,7 @@
           },
           {
             "type": "UInt32",
-            "value": 292391
+            "value": 276251
           }
         ],
         "literal": [
@@ -3745,7 +3735,7 @@
           },
           {
             "type": "UInt32",
-            "value": 292410
+            "value": 276270
           }
         ],
         "literal": [
@@ -3789,7 +3779,7 @@
           },
           {
             "type": "UInt32",
-            "value": 292424
+            "value": 276284
           }
         ],
         "literal": [
@@ -3833,7 +3823,7 @@
           },
           {
             "type": "UInt32",
-            "value": 292433
+            "value": 103997
           }
         ],
         "literal": [
@@ -3877,7 +3867,7 @@
           },
           {
             "type": "UInt32",
-            "value": 292469
+            "value": 276293
           }
         ],
         "literal": [
@@ -3921,7 +3911,7 @@
           },
           {
             "type": "UInt16",
-            "value": 5486
+            "value": 5516
           }
         ],
         "literal": [
@@ -3965,7 +3955,7 @@
           },
           {
             "type": "UInt32",
-            "value": 292478
+            "value": 276302
           }
         ],
         "literal": [
@@ -4009,7 +3999,7 @@
           },
           {
             "type": "UInt16",
-            "value": 2455
+            "value": 2481
           }
         ],
         "literal": [
@@ -4053,7 +4043,7 @@
           },
           {
             "type": "UInt32",
-            "value": 292138
+            "value": 276047
           }
         ],
         "literal": [
@@ -4097,7 +4087,7 @@
           },
           {
             "type": "UInt32",
-            "value": 292487
+            "value": 276311
           }
         ],
         "literal": [
@@ -4141,7 +4131,7 @@
           },
           {
             "type": "UInt32",
-            "value": 292496
+            "value": 276320
           }
         ],
         "literal": [
@@ -4185,7 +4175,7 @@
           },
           {
             "type": "UInt32",
-            "value": 292505
+            "value": 276329
           }
         ],
         "literal": [
@@ -4229,7 +4219,7 @@
           },
           {
             "type": "UInt32",
-            "value": 292184
+            "value": 276093
           }
         ],
         "literal": [
@@ -4291,7 +4281,7 @@
           },
           {
             "type": "string_id",
-            "value": 98
+            "value": 100
           }
         ],
         "literal": "filter"
@@ -4354,7 +4344,7 @@
           },
           {
             "type": "string_id",
-            "value": 170
+            "value": 171
           }
         ],
         "literal": "map"
@@ -4473,7 +4463,7 @@
           },
           {
             "type": "UInt32",
-            "value": 292514
+            "value": 276338
           }
         ],
         "literal": [
@@ -4553,7 +4543,7 @@
           },
           {
             "type": "UInt32",
-            "value": 292523
+            "value": 276347
           }
         ],
         "literal": [
@@ -4601,7 +4591,7 @@
           },
           {
             "type": "string_id",
-            "value": 98
+            "value": 100
           }
         ],
         "literal": "filter"
@@ -4864,7 +4854,7 @@
           },
           {
             "type": "UInt32",
-            "value": 292535
+            "value": 276359
           }
         ],
         "literal": [
@@ -4908,7 +4898,7 @@
           },
           {
             "type": "UInt32",
-            "value": 292572
+            "value": 276396
           }
         ],
         "literal": [
@@ -4952,7 +4942,7 @@
           },
           {
             "type": "UInt32",
-            "value": 292582
+            "value": 276406
           }
         ],
         "literal": [
@@ -4996,7 +4986,7 @@
           },
           {
             "type": "UInt32",
-            "value": 292591
+            "value": 276415
           }
         ],
         "literal": [
@@ -5040,7 +5030,7 @@
           },
           {
             "type": "UInt32",
-            "value": 292600
+            "value": 276424
           }
         ],
         "literal": [
@@ -5084,7 +5074,7 @@
           },
           {
             "type": "UInt32",
-            "value": 292809
+            "value": 276605
           }
         ],
         "literal": [
@@ -5128,7 +5118,7 @@
           },
           {
             "type": "UInt32",
-            "value": 292930
+            "value": 276726
           }
         ],
         "literal": [
@@ -5172,7 +5162,7 @@
           },
           {
             "type": "UInt32",
-            "value": 292948
+            "value": 276744
           }
         ],
         "literal": [
@@ -5254,7 +5244,9 @@
           }
         ]
       }
-    ]
+    ],
+    "source": "OTA 01a263f4-e834-72a7-ac52-07d4b2ed38a8",
+    "nativeId": 1659
   },
   "1858": {
     "meta": {
@@ -39765,16 +39757,6 @@
     ]
   },
   "18156": {
-    "meta": {
-      "id": 18156,
-      "name": "isPlayerStar",
-      "size": 41,
-      "start": 80763831,
-      "line": 1036094,
-      "end": 80764768,
-      "instructionSha256": "c5a36c67e5fe1705615cd6bbab4b37b35983fefd672b83f8b8849785aa6d268a",
-      "relocatedSha256": "c5a36c67e5fe1705615cd6bbab4b37b35983fefd672b83f8b8849785aa6d268a"
-    },
     "ops": [
       {
         "address": 0,
@@ -39843,7 +39825,7 @@
           },
           {
             "type": "string_id",
-            "value": 14761
+            "value": 14750
           }
         ],
         "literal": "star"
@@ -39881,7 +39863,7 @@
           },
           {
             "type": "string_id",
-            "value": 88
+            "value": 90
           }
         ],
         "literal": "top"
@@ -39919,7 +39901,7 @@
           },
           {
             "type": "string_id",
-            "value": 62968
+            "value": 62859
           }
         ],
         "literal": "starAwarded"
@@ -39962,7 +39944,9 @@
           }
         ]
       }
-    ]
+    ],
+    "source": "OTA 01a263f4-e834-72a7-ac52-07d4b2ed38a8",
+    "nativeId": 18172
   },
   "18176": {
     "meta": {
@@ -40214,16 +40198,6 @@
     ]
   },
   "18194": {
-    "meta": {
-      "id": 18194,
-      "name": "setFieldCurve",
-      "size": 66,
-      "start": 80866683,
-      "line": 1037735,
-      "end": 80868034,
-      "instructionSha256": "456ed4a1f0b7481266993fcd632b0f1a4bfe1cd0af76510be15d87358668cb41",
-      "relocatedSha256": "456ed4a1f0b7481266993fcd632b0f1a4bfe1cd0af76510be15d87358668cb41"
-    },
     "ops": [
       {
         "address": 0,
@@ -40533,19 +40507,11 @@
           }
         ]
       }
-    ]
+    ],
+    "source": "OTA 01a263f4-e834-72a7-ac52-07d4b2ed38a8",
+    "nativeId": 18210
   },
   "18200": {
-    "meta": {
-      "id": 18200,
-      "name": "fieldForce",
-      "size": 91,
-      "start": 80870640,
-      "line": 1037834,
-      "end": 80872392,
-      "instructionSha256": "4ba540e28074aec83a1139353cf73b16a01bdcd5e4efcdeeef1d3c4eb68cf0bd",
-      "relocatedSha256": "4ba540e28074aec83a1139353cf73b16a01bdcd5e4efcdeeef1d3c4eb68cf0bd"
-    },
     "ops": [
       {
         "address": 0,
@@ -40575,7 +40541,7 @@
           },
           {
             "type": "string_id",
-            "value": 26
+            "value": 27
           }
         ],
         "literal": "Number"
@@ -40846,7 +40812,7 @@
           },
           {
             "type": "string_id",
-            "value": 24
+            "value": 25
           }
         ],
         "literal": "Math"
@@ -40869,7 +40835,7 @@
           },
           {
             "type": "string_id",
-            "value": 176
+            "value": 177
           }
         ],
         "literal": "min"
@@ -40960,7 +40926,9 @@
           }
         ]
       }
-    ]
+    ],
+    "source": "OTA 01a263f4-e834-72a7-ac52-07d4b2ed38a8",
+    "nativeId": 18216
   },
   "18203": {
     "meta": {
@@ -42339,16 +42307,6 @@
     ]
   },
   "18204": {
-    "meta": {
-      "id": 18204,
-      "name": "fromScale100",
-      "size": 307,
-      "start": 80881159,
-      "line": 1038031,
-      "end": 80886409,
-      "instructionSha256": "4dbd1ea8cb18b774611d29b1c9f1723ce5acc86ee2961195cc1f009a6f6977a8",
-      "relocatedSha256": "4dbd1ea8cb18b774611d29b1c9f1723ce5acc86ee2961195cc1f009a6f6977a8"
-    },
     "ops": [
       {
         "address": 0,
@@ -42529,7 +42487,7 @@
           },
           {
             "type": "string_id",
-            "value": 24
+            "value": 25
           }
         ],
         "literal": "Math"
@@ -42552,7 +42510,7 @@
           },
           {
             "type": "string_id",
-            "value": 101
+            "value": 103
           }
         ],
         "literal": "max"
@@ -42611,7 +42569,7 @@
           },
           {
             "type": "string_id",
-            "value": 24
+            "value": 25
           }
         ],
         "literal": "Math"
@@ -42634,7 +42592,7 @@
           },
           {
             "type": "string_id",
-            "value": 176
+            "value": 177
           }
         ],
         "literal": "min"
@@ -42657,7 +42615,7 @@
           },
           {
             "type": "string_id",
-            "value": 26
+            "value": 27
           }
         ],
         "literal": "Number"
@@ -42793,7 +42751,7 @@
           },
           {
             "type": "string_id",
-            "value": 134
+            "value": 136
           }
         ],
         "literal": "length"
@@ -43586,7 +43544,7 @@
           },
           {
             "type": "string_id",
-            "value": 134
+            "value": 136
           }
         ],
         "literal": "length"
@@ -43738,19 +43696,11 @@
           }
         ]
       }
-    ]
+    ],
+    "source": "OTA 01a263f4-e834-72a7-ac52-07d4b2ed38a8",
+    "nativeId": 18220
   },
   "18222": {
-    "meta": {
-      "id": 18222,
-      "name": "",
-      "size": 40,
-      "start": 80922926,
-      "line": 1038774,
-      "end": 80923761,
-      "instructionSha256": "5f899a22b4cb282044e255192bcf93bc28f9f352a0f55a318b884507f513238e",
-      "relocatedSha256": "5f899a22b4cb282044e255192bcf93bc28f9f352a0f55a318b884507f513238e"
-    },
     "ops": [
       {
         "address": 0,
@@ -43940,19 +43890,11 @@
           }
         ]
       }
-    ]
+    ],
+    "source": "OTA 01a263f4-e834-72a7-ac52-07d4b2ed38a8",
+    "nativeId": 18238
   },
   "18223": {
-    "meta": {
-      "id": 18223,
-      "name": "",
-      "size": 77,
-      "start": 80923761,
-      "line": 1038795,
-      "end": 80925196,
-      "instructionSha256": "83c4ba8486573fe727498cbe94c3c547bab934227a112814e22520355b2adfaa",
-      "relocatedSha256": "83c4ba8486573fe727498cbe94c3c547bab934227a112814e22520355b2adfaa"
-    },
     "ops": [
       {
         "address": 0,
@@ -44317,19 +44259,11 @@
           }
         ]
       }
-    ]
+    ],
+    "source": "OTA 01a263f4-e834-72a7-ac52-07d4b2ed38a8",
+    "nativeId": 18239
   },
   "18224": {
-    "meta": {
-      "id": 18224,
-      "name": "",
-      "size": 80,
-      "start": 80925196,
-      "line": 1038829,
-      "end": 80926704,
-      "instructionSha256": "8ca9aa0545a42afab8dae7eb3bf5470f58bb1c8695c3d4e9b6edf8fa83ac18df",
-      "relocatedSha256": "8ca9aa0545a42afab8dae7eb3bf5470f58bb1c8695c3d4e9b6edf8fa83ac18df"
-    },
     "ops": [
       {
         "address": 0,
@@ -44703,19 +44637,11 @@
           }
         ]
       }
-    ]
+    ],
+    "source": "OTA 01a263f4-e834-72a7-ac52-07d4b2ed38a8",
+    "nativeId": 18240
   },
   "18225": {
-    "meta": {
-      "id": 18225,
-      "name": "",
-      "size": 47,
-      "start": 80926704,
-      "line": 1038863,
-      "end": 80927545,
-      "instructionSha256": "44045f86451828e7705c9c9c53c83e6ee6d33f0b33b852013ef6f87d0d0efe13",
-      "relocatedSha256": "44045f86451828e7705c9c9c53c83e6ee6d33f0b33b852013ef6f87d0d0efe13"
-    },
     "ops": [
       {
         "address": 0,
@@ -44905,19 +44831,11 @@
           }
         ]
       }
-    ]
+    ],
+    "source": "OTA 01a263f4-e834-72a7-ac52-07d4b2ed38a8",
+    "nativeId": 18241
   },
   "18226": {
-    "meta": {
-      "id": 18226,
-      "name": "lerp",
-      "size": 262,
-      "start": 80927545,
-      "line": 1038884,
-      "end": 80931882,
-      "instructionSha256": "6a403e950e12aa77479e94450c873829d72dc8f315724004af09b24c9bc694e1",
-      "relocatedSha256": "6a403e950e12aa77479e94450c873829d72dc8f315724004af09b24c9bc694e1"
-    },
     "ops": [
       {
         "address": 0,
@@ -45020,7 +44938,7 @@
           },
           {
             "type": "string_id",
-            "value": 134
+            "value": 136
           }
         ],
         "literal": "length"
@@ -45823,7 +45741,7 @@
           },
           {
             "type": "string_id",
-            "value": 134
+            "value": 136
           }
         ],
         "literal": "length"
@@ -45865,7 +45783,7 @@
           },
           {
             "type": "string_id",
-            "value": 134
+            "value": 136
           }
         ],
         "literal": "length"
@@ -46098,19 +46016,11 @@
           }
         ]
       }
-    ]
+    ],
+    "source": "OTA 01a263f4-e834-72a7-ac52-07d4b2ed38a8",
+    "nativeId": 18242
   },
   "21234": {
-    "meta": {
-      "id": 21234,
-      "name": "ruleSlotInfo",
-      "size": 57,
-      "start": 93153893,
-      "line": 1226573,
-      "end": 93154961,
-      "instructionSha256": "7fe2bc7cd54001be381e3da93714a806c448b63b3e94b24a7f9fb2cfbe375dda",
-      "relocatedSha256": "7fe2bc7cd54001be381e3da93714a806c448b63b3e94b24a7f9fb2cfbe375dda"
-    },
     "ops": [
       {
         "address": 0,
@@ -46219,11 +46129,11 @@
           },
           {
             "type": "UInt32",
-            "value": 6821
+            "value": 6847
           },
           {
             "type": "UInt32",
-            "value": 97634
+            "value": 99823
           }
         ],
         "literal": {
@@ -46350,19 +46260,11 @@
           }
         ]
       }
-    ]
+    ],
+    "source": "OTA 01a263f4-e834-72a7-ac52-07d4b2ed38a8",
+    "nativeId": 21281
   },
   "21235": {
-    "meta": {
-      "id": 21235,
-      "name": "ruleFootSide",
-      "size": 93,
-      "start": 93154961,
-      "line": 1226595,
-      "end": 93156627,
-      "instructionSha256": "b3efe5d38f2717e5cbbeed22e38d3af1ad1e16ae629940d05bc269b53e147d95",
-      "relocatedSha256": "b3efe5d38f2717e5cbbeed22e38d3af1ad1e16ae629940d05bc269b53e147d95"
-    },
     "ops": [
       {
         "address": 0,
@@ -46476,7 +46378,7 @@
           },
           {
             "type": "string_id",
-            "value": 145
+            "value": 147
           }
         ],
         "literal": "has"
@@ -46769,7 +46671,9 @@
           }
         ]
       }
-    ]
+    ],
+    "source": "OTA 01a263f4-e834-72a7-ac52-07d4b2ed38a8",
+    "nativeId": 21282
   },
   "21252": {
     "meta": {
@@ -47934,16 +47838,6 @@
     ]
   },
   "21263": {
-    "meta": {
-      "id": 21263,
-      "name": "entryValue",
-      "size": 1224,
-      "start": 93221887,
-      "line": 1227765,
-      "end": 93242099,
-      "instructionSha256": "b7acdb9554bebcb0863b58e803c2c527436a80cf030e87c14f1b56dcee942ada",
-      "relocatedSha256": "b7acdb9554bebcb0863b58e803c2c527436a80cf030e87c14f1b56dcee942ada"
-    },
     "ops": [
       {
         "address": 0,
@@ -48044,7 +47938,7 @@
           },
           {
             "type": "string_id",
-            "value": 141
+            "value": 143
           }
         ],
         "literal": "force"
@@ -48158,7 +48052,7 @@
           },
           {
             "type": "string_id",
-            "value": 20229
+            "value": 19994
           }
         ],
         "literal": "rulesForce"
@@ -48224,7 +48118,7 @@
           },
           {
             "type": "string_id",
-            "value": 24
+            "value": 25
           }
         ],
         "literal": "Math"
@@ -48247,7 +48141,7 @@
           },
           {
             "type": "string_id",
-            "value": 101
+            "value": 103
           }
         ],
         "literal": "max"
@@ -48270,7 +48164,7 @@
           },
           {
             "type": "string_id",
-            "value": 24
+            "value": 25
           }
         ],
         "literal": "Math"
@@ -48293,7 +48187,7 @@
           },
           {
             "type": "string_id",
-            "value": 62
+            "value": 64
           }
         ],
         "literal": "round"
@@ -48392,7 +48286,7 @@
           },
           {
             "type": "string_id",
-            "value": 40464
+            "value": 47975
           }
         ],
         "literal": "fieldForce"
@@ -48749,7 +48643,7 @@
           },
           {
             "type": "string_id",
-            "value": 50739
+            "value": 50715
           }
         ],
         "literal": "ruleSlotInfo"
@@ -48794,7 +48688,7 @@
           },
           {
             "type": "string_id",
-            "value": 14585
+            "value": 14554
           }
         ],
         "literal": "category"
@@ -48817,7 +48711,7 @@
           },
           {
             "type": "string_id",
-            "value": 104
+            "value": 106
           }
         ],
         "literal": "position"
@@ -48988,7 +48882,7 @@
           },
           {
             "type": "string_id",
-            "value": 42861
+            "value": 42723
           }
         ],
         "literal": "adaptedPos"
@@ -49294,7 +49188,7 @@
           },
           {
             "type": "string_id",
-            "value": 52918
+            "value": 52875
           }
         ],
         "literal": "ruleFootSide"
@@ -49386,7 +49280,7 @@
           },
           {
             "type": "string_id",
-            "value": 19486
+            "value": 19089
           }
         ],
         "literal": "foot"
@@ -49401,7 +49295,7 @@
           },
           {
             "type": "string_id",
-            "value": 13498
+            "value": 13412
           }
         ],
         "literal": "A"
@@ -49486,7 +49380,7 @@
           },
           {
             "type": "string_id",
-            "value": 106739
+            "value": 87440
           }
         ],
         "literal": "Trying to call a non-function"
@@ -49567,7 +49461,7 @@
           },
           {
             "type": "string_id",
-            "value": 18809
+            "value": 18618
           }
         ],
         "literal": "getPlayerFoot"
@@ -49604,7 +49498,7 @@
           },
           {
             "type": "string_id",
-            "value": 13520
+            "value": 13439
           }
         ],
         "literal": "D"
@@ -49652,7 +49546,7 @@
           },
           {
             "type": "string_id",
-            "value": 13532
+            "value": 13459
           }
         ],
         "literal": "E"
@@ -49704,7 +49598,7 @@
           },
           {
             "type": "UInt32",
-            "value": 614244
+            "value": 628108
           }
         ],
         "literal": [
@@ -49732,7 +49626,7 @@
           },
           {
             "type": "string_id",
-            "value": 154
+            "value": 155
           }
         ],
         "literal": "includes"
@@ -49755,7 +49649,7 @@
           },
           {
             "type": "string_id",
-            "value": 104
+            "value": 106
           }
         ],
         "literal": "position"
@@ -49896,7 +49790,7 @@
           },
           {
             "type": "string_id",
-            "value": 24
+            "value": 25
           }
         ],
         "literal": "Math"
@@ -49919,7 +49813,7 @@
           },
           {
             "type": "string_id",
-            "value": 62
+            "value": 64
           }
         ],
         "literal": "round"
@@ -49960,7 +49854,7 @@
           },
           {
             "type": "string_id",
-            "value": 36484
+            "value": 32789
           }
         ],
         "literal": "wrongFoot"
@@ -50044,7 +49938,7 @@
           },
           {
             "type": "string_id",
-            "value": 24
+            "value": 25
           }
         ],
         "literal": "Math"
@@ -50067,7 +49961,7 @@
           },
           {
             "type": "string_id",
-            "value": 62
+            "value": 64
           }
         ],
         "literal": "round"
@@ -50130,7 +50024,7 @@
           },
           {
             "type": "string_id",
-            "value": 32748
+            "value": 32214
           }
         ],
         "literal": "adaptingPos"
@@ -50258,7 +50152,7 @@
           },
           {
             "type": "string_id",
-            "value": 21645
+            "value": 14135
           }
         ],
         "literal": "adaptStage"
@@ -50295,7 +50189,7 @@
           },
           {
             "type": "string_id",
-            "value": 20213
+            "value": 19893
           }
         ],
         "literal": "mid"
@@ -50452,7 +50346,7 @@
           },
           {
             "type": "string_id",
-            "value": 50739
+            "value": 50715
           }
         ],
         "literal": "ruleSlotInfo"
@@ -50497,7 +50391,7 @@
           },
           {
             "type": "string_id",
-            "value": 14585
+            "value": 14554
           }
         ],
         "literal": "category"
@@ -50672,7 +50566,7 @@
           },
           {
             "type": "string_id",
-            "value": 21921
+            "value": 18661
           }
         ],
         "literal": "ADAPT_PARTIAL_MUL"
@@ -50735,7 +50629,7 @@
           },
           {
             "type": "string_id",
-            "value": 50506
+            "value": 50420
           }
         ],
         "literal": "clubId"
@@ -50791,7 +50685,7 @@
           },
           {
             "type": "string_id",
-            "value": 50506
+            "value": 50420
           }
         ],
         "literal": "clubId"
@@ -50881,7 +50775,7 @@
           },
           {
             "type": "string_id",
-            "value": 35141
+            "value": 27723
           }
         ],
         "literal": "clubRep"
@@ -50923,7 +50817,7 @@
           },
           {
             "type": "string_id",
-            "value": 35141
+            "value": 27723
           }
         ],
         "literal": "clubRep"
@@ -50956,7 +50850,7 @@
           },
           {
             "type": "string_id",
-            "value": 24
+            "value": 25
           }
         ],
         "literal": "Math"
@@ -50979,7 +50873,7 @@
           },
           {
             "type": "string_id",
-            "value": 101
+            "value": 103
           }
         ],
         "literal": "max"
@@ -51002,7 +50896,7 @@
           },
           {
             "type": "string_id",
-            "value": 24
+            "value": 25
           }
         ],
         "literal": "Math"
@@ -51025,7 +50919,7 @@
           },
           {
             "type": "string_id",
-            "value": 176
+            "value": 177
           }
         ],
         "literal": "min"
@@ -51048,7 +50942,7 @@
           },
           {
             "type": "string_id",
-            "value": 24
+            "value": 25
           }
         ],
         "literal": "Math"
@@ -51071,7 +50965,7 @@
           },
           {
             "type": "string_id",
-            "value": 62
+            "value": 64
           }
         ],
         "literal": "round"
@@ -51339,7 +51233,7 @@
           },
           {
             "type": "string_id",
-            "value": 55584
+            "value": 55166
           }
         ],
         "literal": "isPlayerStar"
@@ -51399,7 +51293,7 @@
           },
           {
             "type": "string_id",
-            "value": 88
+            "value": 90
           }
         ],
         "literal": "top"
@@ -51461,7 +51355,7 @@
           },
           {
             "type": "string_id",
-            "value": 24
+            "value": 25
           }
         ],
         "literal": "Math"
@@ -51484,7 +51378,7 @@
           },
           {
             "type": "string_id",
-            "value": 62
+            "value": 64
           }
         ],
         "literal": "round"
@@ -51611,7 +51505,7 @@
           },
           {
             "type": "string_id",
-            "value": 24
+            "value": 25
           }
         ],
         "literal": "Math"
@@ -51634,7 +51528,7 @@
           },
           {
             "type": "string_id",
-            "value": 62
+            "value": 64
           }
         ],
         "literal": "round"
@@ -51826,7 +51720,7 @@
           },
           {
             "type": "string_id",
-            "value": 50506
+            "value": 50420
           }
         ],
         "literal": "clubId"
@@ -51906,7 +51800,7 @@
           },
           {
             "type": "string_id",
-            "value": 24
+            "value": 25
           }
         ],
         "literal": "Math"
@@ -51929,7 +51823,7 @@
           },
           {
             "type": "string_id",
-            "value": 62
+            "value": 64
           }
         ],
         "literal": "round"
@@ -52006,7 +51900,7 @@
           },
           {
             "type": "string_id",
-            "value": 54424
+            "value": 54368
           }
         ],
         "literal": "fineSlump"
@@ -52082,7 +51976,7 @@
           },
           {
             "type": "string_id",
-            "value": 24
+            "value": 25
           }
         ],
         "literal": "Math"
@@ -52105,7 +51999,7 @@
           },
           {
             "type": "string_id",
-            "value": 62
+            "value": 64
           }
         ],
         "literal": "round"
@@ -52128,7 +52022,7 @@
           },
           {
             "type": "string_id",
-            "value": 24
+            "value": 25
           }
         ],
         "literal": "Math"
@@ -52151,7 +52045,7 @@
           },
           {
             "type": "string_id",
-            "value": 176
+            "value": 177
           }
         ],
         "literal": "min"
@@ -52174,7 +52068,7 @@
           },
           {
             "type": "string_id",
-            "value": 54424
+            "value": 54368
           }
         ],
         "literal": "fineSlump"
@@ -52423,7 +52317,7 @@
           },
           {
             "type": "string_id",
-            "value": 145
+            "value": 147
           }
         ],
         "literal": "has"
@@ -52446,7 +52340,7 @@
           },
           {
             "type": "string_id",
-            "value": 152
+            "value": 153
           }
         ],
         "literal": "id"
@@ -52530,7 +52424,7 @@
           },
           {
             "type": "string_id",
-            "value": 24
+            "value": 25
           }
         ],
         "literal": "Math"
@@ -52553,7 +52447,7 @@
           },
           {
             "type": "string_id",
-            "value": 62
+            "value": 64
           }
         ],
         "literal": "round"
@@ -52594,7 +52488,7 @@
           },
           {
             "type": "string_id",
-            "value": 30539
+            "value": 40664
           }
         ],
         "literal": "unhappy"
@@ -52733,7 +52627,7 @@
           },
           {
             "type": "string_id",
-            "value": 16044
+            "value": 16004
           }
         ],
         "literal": "cb"
@@ -52748,7 +52642,7 @@
           },
           {
             "type": "string_id",
-            "value": 17
+            "value": 18
           }
         ],
         "literal": "i"
@@ -52814,7 +52708,7 @@
           },
           {
             "type": "string_id",
-            "value": 24
+            "value": 25
           }
         ],
         "literal": "Math"
@@ -52837,7 +52731,7 @@
           },
           {
             "type": "string_id",
-            "value": 62
+            "value": 64
           }
         ],
         "literal": "round"
@@ -52878,7 +52772,7 @@
           },
           {
             "type": "string_id",
-            "value": 26875
+            "value": 26486
           }
         ],
         "literal": "idol"
@@ -52983,7 +52877,9 @@
           }
         ]
       }
-    ]
+    ],
+    "source": "OTA 01a263f4-e834-72a7-ac52-07d4b2ed38a8",
+    "nativeId": 21310
   },
   "21312": {
     "meta": {
@@ -57570,16 +57466,6 @@
     ]
   },
   "21392": {
-    "meta": {
-      "id": 21392,
-      "name": "starterCap",
-      "size": 169,
-      "start": 93743856,
-      "line": 1235953,
-      "end": 93747151,
-      "instructionSha256": "ab365110a1bd85c0f902fa032cacf17a3cd2b636aa65cf18970622a7a3f97a47",
-      "relocatedSha256": "1bbd9aae318ee0a76200d85aa667e15dfc0c94fb6f3639f244c258309996ccc7"
-    },
     "ops": [
       {
         "address": 0,
@@ -57680,7 +57566,7 @@
           },
           {
             "type": "string_id",
-            "value": 101
+            "value": 103
           }
         ],
         "literal": "max"
@@ -57735,7 +57621,7 @@
           },
           {
             "type": "string_id",
-            "value": 13971
+            "value": 13916
           }
         ],
         "literal": "field"
@@ -57776,7 +57662,7 @@
           },
           {
             "type": "string_id",
-            "value": 98
+            "value": 100
           }
         ],
         "literal": "filter"
@@ -57849,7 +57735,7 @@
           },
           {
             "type": "string_id",
-            "value": 134
+            "value": 136
           }
         ],
         "literal": "length"
@@ -57931,7 +57817,7 @@
           },
           {
             "type": "string_id",
-            "value": 24
+            "value": 25
           }
         ],
         "literal": "Math"
@@ -57954,7 +57840,7 @@
           },
           {
             "type": "string_id",
-            "value": 176
+            "value": 177
           }
         ],
         "literal": "min"
@@ -58146,7 +58032,7 @@
           },
           {
             "type": "string_id",
-            "value": 98
+            "value": 100
           }
         ],
         "literal": "filter"
@@ -58209,7 +58095,7 @@
           },
           {
             "type": "string_id",
-            "value": 134
+            "value": 136
           }
         ],
         "literal": "length"
@@ -58232,7 +58118,7 @@
           },
           {
             "type": "string_id",
-            "value": 24
+            "value": 25
           }
         ],
         "literal": "Math"
@@ -58255,7 +58141,7 @@
           },
           {
             "type": "string_id",
-            "value": 101
+            "value": 103
           }
         ],
         "literal": "max"
@@ -58332,19 +58218,11 @@
           }
         ]
       }
-    ]
+    ],
+    "source": "OTA 01a263f4-e834-72a7-ac52-07d4b2ed38a8",
+    "nativeId": 21439
   },
   "42431": {
-    "meta": {
-      "id": 42431,
-      "name": "",
-      "size": 11,
-      "start": 188437097,
-      "line": 2651307,
-      "end": 188437436,
-      "instructionSha256": "4e1ce0bacc6e4acf085c438c0c04845c98301978e6ada26a6a9cdfaaa22123df",
-      "relocatedSha256": "4e1ce0bacc6e4acf085c438c0c04845c98301978e6ada26a6a9cdfaaa22123df"
-    },
     "ops": [
       {
         "address": 0,
@@ -58398,19 +58276,11 @@
           }
         ]
       }
-    ]
+    ],
+    "source": "OTA 01a263f4-e834-72a7-ac52-07d4b2ed38a8",
+    "nativeId": 42526
   },
   "42432": {
-    "meta": {
-      "id": 42432,
-      "name": "",
-      "size": 66,
-      "start": 188437436,
-      "line": 2651319,
-      "end": 188438746,
-      "instructionSha256": "3872c123defdac53579c1cfa7f5cdbb343a3fdb9d4109af880a538a0d0a49905",
-      "relocatedSha256": "3872c123defdac53579c1cfa7f5cdbb343a3fdb9d4109af880a538a0d0a49905"
-    },
     "ops": [
       {
         "address": 0,
@@ -58444,7 +58314,7 @@
           },
           {
             "type": "string_id",
-            "value": 56719
+            "value": 56630
           }
         ],
         "literal": "injured"
@@ -58496,7 +58366,7 @@
           },
           {
             "type": "string_id",
-            "value": 64680
+            "value": 64631
           }
         ],
         "literal": "suspended"
@@ -58548,7 +58418,7 @@
           },
           {
             "type": "string_id",
-            "value": 59021
+            "value": 58972
           }
         ],
         "literal": "natDuty"
@@ -58706,6 +58576,773 @@
           }
         ]
       }
-    ]
+    ],
+    "source": "OTA 01a263f4-e834-72a7-ac52-07d4b2ed38a8",
+    "nativeId": 42527
+  },
+  "44042": {
+    "ops": [
+      {
+        "address": 0,
+        "op": "LoadParam",
+        "args": [
+          {
+            "type": "Reg8",
+            "value": 2
+          },
+          {
+            "type": "UInt8",
+            "value": 1
+          }
+        ]
+      },
+      {
+        "address": 3,
+        "op": "GetGlobalObject",
+        "args": [
+          {
+            "type": "Reg8",
+            "value": 5
+          }
+        ]
+      },
+      {
+        "address": 5,
+        "op": "TryGetById",
+        "args": [
+          {
+            "type": "Reg8",
+            "value": 4
+          },
+          {
+            "type": "Reg8",
+            "value": 5
+          },
+          {
+            "type": "UInt8",
+            "value": 0
+          },
+          {
+            "type": "string_id",
+            "value": 27
+          }
+        ],
+        "literal": "Number"
+      },
+      {
+        "address": 11,
+        "op": "GetByIdShort",
+        "args": [
+          {
+            "type": "Reg8",
+            "value": 3
+          },
+          {
+            "type": "Reg8",
+            "value": 2
+          },
+          {
+            "type": "UInt8",
+            "value": 1
+          },
+          {
+            "type": "string_id",
+            "value": 56
+          }
+        ],
+        "literal": "age"
+      },
+      {
+        "address": 16,
+        "op": "LoadConstUndefined",
+        "args": [
+          {
+            "type": "Reg8",
+            "value": 1
+          }
+        ]
+      },
+      {
+        "address": 18,
+        "op": "Call2",
+        "args": [
+          {
+            "type": "Reg8",
+            "value": 6
+          },
+          {
+            "type": "Reg8",
+            "value": 4
+          },
+          {
+            "type": "Reg8",
+            "value": 1
+          },
+          {
+            "type": "Reg8",
+            "value": 3
+          }
+        ]
+      },
+      {
+        "address": 23,
+        "op": "JmpTrue",
+        "args": [
+          {
+            "type": "Addr8",
+            "value": 6
+          },
+          {
+            "type": "Reg8",
+            "value": 6
+          }
+        ],
+        "target": 29
+      },
+      {
+        "address": 26,
+        "op": "LoadConstUInt8",
+        "args": [
+          {
+            "type": "Reg8",
+            "value": 6
+          },
+          {
+            "type": "UInt8",
+            "value": 99
+          }
+        ]
+      },
+      {
+        "address": 29,
+        "op": "GetParentEnvironment",
+        "args": [
+          {
+            "type": "Reg8",
+            "value": 3
+          },
+          {
+            "type": "UInt8",
+            "value": 1
+          }
+        ]
+      },
+      {
+        "address": 32,
+        "op": "LoadFromEnvironment",
+        "args": [
+          {
+            "type": "Reg8",
+            "value": 7
+          },
+          {
+            "type": "Reg8",
+            "value": 3
+          },
+          {
+            "type": "UInt8",
+            "value": 0
+          }
+        ]
+      },
+      {
+        "address": 36,
+        "op": "LoadFromEnvironment",
+        "args": [
+          {
+            "type": "Reg8",
+            "value": 4
+          },
+          {
+            "type": "Reg8",
+            "value": 3
+          },
+          {
+            "type": "UInt8",
+            "value": 1
+          }
+        ]
+      },
+      {
+        "address": 40,
+        "op": "GetByIndex",
+        "args": [
+          {
+            "type": "Reg8",
+            "value": 3
+          },
+          {
+            "type": "Reg8",
+            "value": 4
+          },
+          {
+            "type": "UInt8",
+            "value": 0
+          }
+        ]
+      },
+      {
+        "address": 44,
+        "op": "Call2",
+        "args": [
+          {
+            "type": "Reg8",
+            "value": 3
+          },
+          {
+            "type": "Reg8",
+            "value": 7
+          },
+          {
+            "type": "Reg8",
+            "value": 1
+          },
+          {
+            "type": "Reg8",
+            "value": 3
+          }
+        ]
+      },
+      {
+        "address": 49,
+        "op": "GetById",
+        "args": [
+          {
+            "type": "Reg8",
+            "value": 3
+          },
+          {
+            "type": "Reg8",
+            "value": 3
+          },
+          {
+            "type": "UInt8",
+            "value": 2
+          },
+          {
+            "type": "string_id",
+            "value": 38161
+          }
+        ],
+        "literal": "PRECONTRACT_YOUNG_KEY"
+      },
+      {
+        "address": 55,
+        "op": "GetById",
+        "args": [
+          {
+            "type": "Reg8",
+            "value": 3
+          },
+          {
+            "type": "Reg8",
+            "value": 3
+          },
+          {
+            "type": "UInt8",
+            "value": 3
+          },
+          {
+            "type": "string_id",
+            "value": 46629
+          }
+        ],
+        "literal": "maxAge"
+      },
+      {
+        "address": 61,
+        "op": "JGreater",
+        "args": [
+          {
+            "type": "Addr8",
+            "value": 110
+          },
+          {
+            "type": "Reg8",
+            "value": 6
+          },
+          {
+            "type": "Reg8",
+            "value": 3
+          }
+        ],
+        "target": 171
+      },
+      {
+        "address": 65,
+        "op": "GetParentEnvironment",
+        "args": [
+          {
+            "type": "Reg8",
+            "value": 3
+          },
+          {
+            "type": "UInt8",
+            "value": 0
+          }
+        ]
+      },
+      {
+        "address": 68,
+        "op": "LoadParam",
+        "args": [
+          {
+            "type": "Reg8",
+            "value": 8
+          },
+          {
+            "type": "UInt8",
+            "value": 2
+          }
+        ]
+      },
+      {
+        "address": 71,
+        "op": "GetByIndex",
+        "args": [
+          {
+            "type": "Reg8",
+            "value": 6
+          },
+          {
+            "type": "Reg8",
+            "value": 4
+          },
+          {
+            "type": "UInt8",
+            "value": 0
+          }
+        ]
+      },
+      {
+        "address": 75,
+        "op": "Call2",
+        "args": [
+          {
+            "type": "Reg8",
+            "value": 6
+          },
+          {
+            "type": "Reg8",
+            "value": 7
+          },
+          {
+            "type": "Reg8",
+            "value": 1
+          },
+          {
+            "type": "Reg8",
+            "value": 6
+          }
+        ]
+      },
+      {
+        "address": 80,
+        "op": "GetById",
+        "args": [
+          {
+            "type": "Reg8",
+            "value": 6
+          },
+          {
+            "type": "Reg8",
+            "value": 6
+          },
+          {
+            "type": "UInt8",
+            "value": 2
+          },
+          {
+            "type": "string_id",
+            "value": 38161
+          }
+        ],
+        "literal": "PRECONTRACT_YOUNG_KEY"
+      },
+      {
+        "address": 86,
+        "op": "GetById",
+        "args": [
+          {
+            "type": "Reg8",
+            "value": 6
+          },
+          {
+            "type": "Reg8",
+            "value": 6
+          },
+          {
+            "type": "UInt8",
+            "value": 4
+          },
+          {
+            "type": "string_id",
+            "value": 53483
+          }
+        ],
+        "literal": "eliteTop"
+      },
+      {
+        "address": 92,
+        "op": "JLess",
+        "args": [
+          {
+            "type": "Addr8",
+            "value": 58
+          },
+          {
+            "type": "Reg8",
+            "value": 8
+          },
+          {
+            "type": "Reg8",
+            "value": 6
+          }
+        ],
+        "target": 150
+      },
+      {
+        "address": 96,
+        "op": "TryGetById",
+        "args": [
+          {
+            "type": "Reg8",
+            "value": 6
+          },
+          {
+            "type": "Reg8",
+            "value": 5
+          },
+          {
+            "type": "UInt8",
+            "value": 0
+          },
+          {
+            "type": "string_id",
+            "value": 27
+          }
+        ],
+        "literal": "Number"
+      },
+      {
+        "address": 102,
+        "op": "GetByIdShort",
+        "args": [
+          {
+            "type": "Reg8",
+            "value": 5
+          },
+          {
+            "type": "Reg8",
+            "value": 2
+          },
+          {
+            "type": "UInt8",
+            "value": 5
+          },
+          {
+            "type": "string_id",
+            "value": 143
+          }
+        ],
+        "literal": "force"
+      },
+      {
+        "address": 107,
+        "op": "Call2",
+        "args": [
+          {
+            "type": "Reg8",
+            "value": 5
+          },
+          {
+            "type": "Reg8",
+            "value": 6
+          },
+          {
+            "type": "Reg8",
+            "value": 1
+          },
+          {
+            "type": "Reg8",
+            "value": 5
+          }
+        ]
+      },
+      {
+        "address": 112,
+        "op": "JmpTrue",
+        "args": [
+          {
+            "type": "Addr8",
+            "value": 5
+          },
+          {
+            "type": "Reg8",
+            "value": 5
+          }
+        ],
+        "target": 117
+      },
+      {
+        "address": 115,
+        "op": "LoadConstZero",
+        "args": [
+          {
+            "type": "Reg8",
+            "value": 5
+          }
+        ]
+      },
+      {
+        "address": 117,
+        "op": "LoadFromEnvironment",
+        "args": [
+          {
+            "type": "Reg8",
+            "value": 6
+          },
+          {
+            "type": "Reg8",
+            "value": 3
+          },
+          {
+            "type": "UInt8",
+            "value": 1
+          }
+        ]
+      },
+      {
+        "address": 121,
+        "op": "GetByIndex",
+        "args": [
+          {
+            "type": "Reg8",
+            "value": 4
+          },
+          {
+            "type": "Reg8",
+            "value": 4
+          },
+          {
+            "type": "UInt8",
+            "value": 0
+          }
+        ]
+      },
+      {
+        "address": 125,
+        "op": "Call2",
+        "args": [
+          {
+            "type": "Reg8",
+            "value": 4
+          },
+          {
+            "type": "Reg8",
+            "value": 7
+          },
+          {
+            "type": "Reg8",
+            "value": 1
+          },
+          {
+            "type": "Reg8",
+            "value": 4
+          }
+        ]
+      },
+      {
+        "address": 130,
+        "op": "GetById",
+        "args": [
+          {
+            "type": "Reg8",
+            "value": 4
+          },
+          {
+            "type": "Reg8",
+            "value": 4
+          },
+          {
+            "type": "UInt8",
+            "value": 2
+          },
+          {
+            "type": "string_id",
+            "value": 38161
+          }
+        ],
+        "literal": "PRECONTRACT_YOUNG_KEY"
+      },
+      {
+        "address": 136,
+        "op": "GetById",
+        "args": [
+          {
+            "type": "Reg8",
+            "value": 4
+          },
+          {
+            "type": "Reg8",
+            "value": 4
+          },
+          {
+            "type": "UInt8",
+            "value": 6
+          },
+          {
+            "type": "string_id",
+            "value": 27904
+          }
+        ],
+        "literal": "eliteGap"
+      },
+      {
+        "address": 142,
+        "op": "Sub",
+        "args": [
+          {
+            "type": "Reg8",
+            "value": 4
+          },
+          {
+            "type": "Reg8",
+            "value": 6
+          },
+          {
+            "type": "Reg8",
+            "value": 4
+          }
+        ]
+      },
+      {
+        "address": 146,
+        "op": "JNotGreaterEqual",
+        "args": [
+          {
+            "type": "Addr8",
+            "value": 23
+          },
+          {
+            "type": "Reg8",
+            "value": 5
+          },
+          {
+            "type": "Reg8",
+            "value": 4
+          }
+        ],
+        "target": 169
+      },
+      {
+        "address": 150,
+        "op": "LoadFromEnvironment",
+        "args": [
+          {
+            "type": "Reg8",
+            "value": 4
+          },
+          {
+            "type": "Reg8",
+            "value": 3
+          },
+          {
+            "type": "UInt8",
+            "value": 0
+          }
+        ]
+      },
+      {
+        "address": 154,
+        "op": "GetByIdShort",
+        "args": [
+          {
+            "type": "Reg8",
+            "value": 3
+          },
+          {
+            "type": "Reg8",
+            "value": 4
+          },
+          {
+            "type": "UInt8",
+            "value": 7
+          },
+          {
+            "type": "string_id",
+            "value": 53
+          }
+        ],
+        "literal": "add"
+      },
+      {
+        "address": 159,
+        "op": "GetByIdShort",
+        "args": [
+          {
+            "type": "Reg8",
+            "value": 2
+          },
+          {
+            "type": "Reg8",
+            "value": 2
+          },
+          {
+            "type": "UInt8",
+            "value": 8
+          },
+          {
+            "type": "string_id",
+            "value": 153
+          }
+        ],
+        "literal": "id"
+      },
+      {
+        "address": 164,
+        "op": "Call2",
+        "args": [
+          {
+            "type": "Reg8",
+            "value": 2
+          },
+          {
+            "type": "Reg8",
+            "value": 3
+          },
+          {
+            "type": "Reg8",
+            "value": 4
+          },
+          {
+            "type": "Reg8",
+            "value": 2
+          }
+        ]
+      },
+      {
+        "address": 169,
+        "op": "Ret",
+        "args": [
+          {
+            "type": "Reg8",
+            "value": 1
+          }
+        ]
+      },
+      {
+        "address": 171,
+        "op": "Ret",
+        "args": [
+          {
+            "type": "Reg8",
+            "value": 1
+          }
+        ]
+      }
+    ],
+    "source": "OTA 01a263f4-e834-72a7-ac52-07d4b2ed38a8",
+    "nativeId": 44042
   }
 }

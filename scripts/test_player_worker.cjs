@@ -34,4 +34,10 @@ ctx.onmessage({data:{reqId:'foreign',cmd:'runUniversalFormationMonteCarlo',args:
 assert(posted.ok,posted.error);
 assert.strictEqual(posted.result.rows.length,mainForms.rows.length);
 assert.deepStrictEqual(JSON.parse(JSON.stringify(posted.result.rows.map(x=>[x.formation,x.winPct]))),mainForms.rows.map(x=>[x.formation,x.winPct]));
+assert.deepStrictEqual(JSON.parse(JSON.stringify(posted.result.rows.map(r=>r.simulatedXi.xi.map(a=>a.player.id)))),mainForms.rows.map(r=>r.simulatedXi.xi.map(a=>a.player.id)), 'worker and main must recommend the same XI');
+const changed=abroad.map(p=>p.id==='p10'?{...p,injured:true}:p).concat([{...abroad[10],id:'backup'}]);
+ctx.onmessage({data:{reqId:'changed-save',cmd:'runUniversalFormationMonteCarlo',args:[changed,opts]}});
+assert(posted.ok,posted.error);
+assert(posted.result.rows.every(row=>row.simulatedXi.xi.some(x=>x.player.id==='backup') && !row.simulatedXi.xi.some(x=>x.player.id==='p10')), 'new save availability must replace injured player in every formation');
+
 console.log('PASS: farming score, scale context and foreign-rule worker parity');

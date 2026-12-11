@@ -14,9 +14,9 @@
   const STORE_NAME = 'kv';
 
   const KEYS = {
-    STATIC_DB: 'static_db_v23',
-    STATIC_DB_META: 'static_db_meta_v23',
-    LAST_DASHBOARD: 'last_dashboard_v29',
+    STATIC_DB: 'static_db_v24',
+    STATIC_DB_META: 'static_db_meta_v24',
+    LAST_DASHBOARD: 'last_dashboard_v30',
     HISTORY: 'history_snapshots_v1',
   };
 

@@ -815,7 +815,7 @@
   // Bytecode #1649 env[247..249] & #22773 isKeyPlayerOf: kuota pra-kontrak + kunci top-5 pemain usia <=23
   const PRECONTRACT_MAX = 3;
   const PRECONTRACT_MAX_OFFLINE = 5;
-  const PRECONTRACT_YOUNG_KEY = { maxAge: 23, top: 5 };
+  const PRECONTRACT_YOUNG_KEY = { maxAge: 23, top: 5, eliteTop: 8, eliteGap: 6 };
   // Bytecode #1572 COUNTRY_INFO + #1706 REAL_LEAGUES (.split === true): 103 negara kalender Juli-Juni
   const SPLIT_CALENDAR_COUNTRIES = [
     'AD', 'AE', 'AL', 'AM', 'AO', 'AT', 'AU', 'AZ', 'BA', 'BD', 'BE', 'BG', 'BH', 'BN', 'BZ',
