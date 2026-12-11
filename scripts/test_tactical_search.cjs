@@ -42,6 +42,8 @@ const ids=x=>x.xi.map(a=>a.player.id).join(',');
 const baseline=options.find(x=>ids(x.xi)===ids(base));
 assert(baseline && options.length>1);
 assert(options[0].score>baseline.score, 'A different legal XI should improve the match model over sector-only selection');
+const shortlist=Q.shortlistLineups(options);
+assert(shortlist.length>=2 && shortlist.includes(options[0].xi) && shortlist.includes(baseline.xi), 'Shortlist must retain alternative XI and baseline');
 const absent=options[0].xi.xi.find(x=>x.player.pos!=='G').player.id;
 const changed=diverse.map(p=>p.id===absent?{...p,injured:true}:p);
 const after=Q.searchLineupCandidates(changed,'4-3-3',11,'ID',null,false,3,opp,opts);

@@ -250,11 +250,12 @@
 
       const { roster: oppRoster } = R.extractTeamRoster(oppCm, staticPlayers, false, oppId, oppName, oppCountry);
       const oppXi = T.solveBestXi(oppRoster, oppForm, 99, oppCountry, null, false, oppRepLv, false);
+      oppXi.aiRoster = T.aiTopPlayers(oppRoster);
       const oppXiPlayers = oppXi.xi.map(a => a.player);
       const oppInjured = oppRoster.filter(p => p.injured);
       const oppStars = oppRoster.filter(p => !p.injured).sort((a, b) => b.force - a.force).slice(0, 3);
 
-      const aiInfo = T.predictAiTacticsDetail(oppXi.avgScore, userXi.avgScore, !fx.isHome, oppXiPlayers);
+      const aiInfo = T.predictAiTacticsDetail(T.aiTopFieldAverage(oppXi.aiRoster) ?? U.fieldForce(oppXi.avgScore), T.aiTopFieldAverage(userRoster) ?? U.fieldForce(userXi.avgScore), !fx.isHome, oppXi.aiRoster);
 
       const rnLow = fx.roundName.toLowerCase();
       const ticketMeta = C.matchTicketMeta(fx.compId, fx.compKind || fx.stageKind, userCountry);
@@ -399,7 +400,7 @@
         userRoster, oppXi, fx.isHome, isKo, isBig,
         T.foreignRuleForMatch(foreignCap, fx.compKind, fx.compId, userCountry), userCountry, activeFormation,
         yellowIds, safeRotatePrelim, userRepLv,
-        autoCond, activeFormationRaw, Boolean(fx.neutral)
+        autoCond, activeFormationRaw, Boolean(fx.neutral), save.lastLineup?.captain || null
       );
 
       const recEdge = (matchup && matchup.recEdge !== undefined)
@@ -453,6 +454,7 @@
         oppXi: {
           formation: oppForm,
           avgScore: oppXi.avgScore,
+          aiRoster: oppXi.aiRoster,
           sectors: oppXi.sectors,
           xi: (oppXi.xi || []).map(a => ({
             slot: a.slot,
@@ -1055,6 +1057,7 @@
         avgScore: xi.avgScore,
         sectors: xi.sectors,
         xiLite,
+        aiRoster: T.aiTopPlayers(roster),
         stars,
         injured,
       });

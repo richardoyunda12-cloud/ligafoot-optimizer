@@ -586,7 +586,7 @@
     return (diffEngine < 0 ? -1 : 1) * (1.6 + (abs - 1.6) * 0.8);
   }
 
-  function computeSideLanceRatesMC(attPow, defPow, attIsHome, neutral, attFocus, attStyle, missMul = 1.0) {
+  function computeSideLanceRatesMC(attPow, defPow, attIsHome, neutral, attFocus, attStyle, missMul = 1.0, goalMul = 1.0) {
     const foc = String(attFocus || 'Center').toLowerCase();
     const st = String(attStyle || 'Balanced').toLowerCase();
     const toRawScale = (v) => {
@@ -653,7 +653,11 @@
     const finMul = U.safeNum(attPow.finBonusMul, 1.025);
     const convMul = U.safeNum(attPow.conversionMul, 0.965 * U.clamp((st.includes('counter') ? 1.09 : 1.0) * finMul, 0.88, 1.12));
     const mm = Math.max(0.8, U.safeNum(missMul, 1.0));
-    const mkConv = (numC, gkDen) => (numC * convMul) / (numC * convMul + gkDen * gkF + 15 * missF * mm);
+    const mkConv = (numC, gkDen) => {
+      const other = gkDen * gkF + 15 * missF * mm;
+      const goal = T.scaleGoalWeight(numC * convMul, other, goalMul);
+      return goal / (goal + other);
+    };
 
     return {
       shotProb: duelProb * shotGivenDuel,
@@ -746,7 +750,7 @@
       for (const st of ['Balanced', 'Offensive', 'Defensive']) {
         const pow = T.computeEngineSectorPower(xi, fk, { isHome:opts.isHome, neutral:opts.neutral, crowdOver70:true, style:st, marking:'Heavy', ...opts.uCondOpts });
         for (const focus of ['Center','Wings']) {
-          const sim = T.simulateMatchExpectation(pow, oppPow, { isHome:opts.isHome, neutral:opts.neutral, focus, oppFocus:opts.oppFocus, style:st, oppStyle:opts.oppStyle, missMul:opts.missMul });
+          const sim = T.simulateMatchExpectation(pow, oppPow, { isHome:opts.isHome, neutral:opts.neutral, focus, oppFocus:opts.oppFocus, style:st, oppStyle:opts.oppStyle, missMul:opts.missMul, goalMul:opts.goalMul });
           score = Math.max(score, sim.winPct);
         }
       }
@@ -770,8 +774,15 @@
     return candidates;
   }
 
+  function shortlistLineups(candidates) {
+    const chosen = candidates.slice(0, 2);
+    const baseline = candidates.find(c => c.profile && c.profile.D === 1 && c.profile.M === 1 && c.profile.A === 1);
+    if (baseline && !chosen.includes(baseline)) chosen.push(baseline);
+    return chosen.map(c => c.xi);
+  }
+
   function screenTacticalCombosMC(xi, fk, oppPow, opts) {
-    const { allStyles, isHome, neutral, oppFocus, oppStyle, missMul, uCondOpts } = opts;
+    const { allStyles, isHome, neutral, oppFocus, oppStyle, missMul, goalMul, uCondOpts } = opts;
     const f9Opts = getEligibleFalseNineListMC(xi);
     const bestByStyle = [];
     for (const st of allStyles) {
@@ -783,7 +794,7 @@
         });
         for (const focus of ['Center', 'Wings']) {
           const sim = T.simulateMatchExpectation(uPow, oppPow, {
-            isHome, neutral, focus, oppFocus, style: st, oppStyle, missMul,
+            isHome, neutral, focus, oppFocus, style: st, oppStyle, missMul, goalMul,
           });
           if (!best || sim.winPct > best.winPct || (sim.winPct === best.winPct && sim.xPts > best.xPts)) {
             best = { fk, xi, st, line, pass, focus, marking, falseNine: f9, uPow, xPts: sim.xPts, winPct: sim.winPct };
@@ -808,7 +819,7 @@
     return aiProbs[aiProbs.length - 1].style || 'Balanced';
   }
 
-  function buildSyntheticOpponentPow(oppForm, avgForce, userTop11Avg, isOppHome, rnd) {
+  function buildSyntheticOpponentPow(oppForm, avgForce, userTop11Avg, isOppHome, rnd, userTop11Field) {
     const shape = (C.FORMATION_SHAPE && C.FORMATION_SHAPE[oppForm]) || { D: 4, M: 3, A: 3 };
     const mods = (C.FORMATION_MODS && C.FORMATION_MODS[oppForm]) || { atkMod: 0, defMod: 0 };
     const jitter = () => 0.96 + rnd() * 0.08;
@@ -824,7 +835,7 @@
     let rawMid = baseMid * (isOppHome ? 1.02 : 1.0);
     let rawAtk = baseAtk;
 
-    const aiDet = T.predictAiTacticsDetail(avgForce, userTop11Avg, isOppHome, []);
+    const aiDet = T.predictAiTacticsDetail(U.fieldForce(avgForce), userTop11Field ?? U.fieldForce(userTop11Avg), isOppHome, []);
     const oppStyle = sampleWeightedStyleMC(aiDet.aiStyleProbs, rnd);
     const stKey = (typeof T.normalizeStyleKey === 'function') ? T.normalizeStyleKey(oppStyle) : 'balanced';
     const stCfg = C.STYLE_EFFECTS && C.STYLE_EFFECTS[stKey];
@@ -919,6 +930,7 @@
     const healthy = list.filter(p => !p.injured && !p.suspended && !p.natDuty).sort((a, b) => (b.force || 0) - (a.force || 0));
     const topPool = healthy.length >= 11 ? healthy.slice(0, 11) : list.slice(0, 11);
     const userTop11Avg = topPool.length ? topPool.reduce((s, p) => s + U.safeNum(p.force, 20), 0) / topPool.length : 40;
+    const userTop11Field = T.aiTopFieldAverage(list);
 
     const formKeys = [...Object.keys(C.FORMATIONS || {})];
     const actRaw = String(opts.activeFormationRaw || '').trim();
@@ -936,10 +948,11 @@
     const refOppXi = T.solveBestXi(list, '4-3-3', foreignCap, userCountry, null, false, repLevel, false);
     const refOppPow = T.computeEngineSectorPower(refOppXi, '4-3-3', { isHome: false, style: 'Balanced', marking: 'Heavy', cardMul: 1.0 });
 
+    const universalLineups = {};
     for (const fk of formKeys) {
       const variants = searchLineupCandidates(list, fk, foreignCap, userCountry, null, rotationMode, repLevel, refOppPow,
-        { isHome:true, neutral:false, oppFocus:'Center', oppStyle:'Balanced', missMul:1, uCondOpts:{cardMul:1} });
-      if (variants.length) xiMap[fk] = variants[0].xi;
+        { isHome:true, neutral:false, oppFocus:'Center', oppStyle:'Balanced', missMul:1, uCondOpts:{cardMul:1, captainId:opts.captainId} });
+      universalLineups[fk] = variants.length ? shortlistLineups(variants) : [xiMap[fk]];
     }
 
     const allStyles = (C.PLAY_STYLES_ALL || ['balanced', 'offensive', 'counter', 'defensive', 'possession', 'vertical', 'direct', 'highPress', 'counterPress', 'lowBlock'])
@@ -954,7 +967,7 @@
       const fDelta = tier === 0 ? (-8 + rnd() * 5) : (tier === 1 ? (-2 + rnd() * 4) : (3 + rnd() * 5));
       const oppForce = Math.max(10, userTop11Avg + fDelta);
       const oppForm = oppFormPool[Math.floor(rnd() * oppFormPool.length)];
-      const oppBuilt = buildSyntheticOpponentPow(oppForm, oppForce, userTop11Avg, !isHome, rnd);
+      const oppBuilt = buildSyntheticOpponentPow(oppForm, oppForce, userTop11Avg, !isHome, rnd, userTop11Field);
       const oppRed = redProbForMC(oppBuilt.pow, 1.0);
       scenarios.push({ isHome, tier, oppStyle: oppBuilt.oppStyle, oppFocus: oppBuilt.oppFocus, oppPow: oppBuilt.pow, oppRed });
     }
@@ -964,12 +977,12 @@
       const uPowH = T.computeEngineSectorPower(xi, fk, {
         isHome: true, crowdOver70: true, style: cfg.st, marking: cfg.marking,
         defenseLine: cfg.line, passStyle: cfg.pass, falseNineId: f9Id,
-        skipRedMul: true, cardMul: 1.0,
+        skipRedMul: true, cardMul: 1.0, captainId: opts.captainId,
       });
       const uPowA = T.computeEngineSectorPower(xi, fk, {
         isHome: false, crowdOver70: true, style: cfg.st, marking: cfg.marking,
         defenseLine: cfg.line, passStyle: cfg.pass, falseNineId: f9Id,
-        skipRedMul: true, cardMul: 1.0,
+        skipRedMul: true, cardMul: 1.0, captainId: opts.captainId,
       });
       const uRed = uPowH.redProb !== undefined ? uPowH.redProb : redProbForMC(uPowH, 1.0);
       // Reuse the same seed for every candidate to reduce ranking noise.
@@ -1010,22 +1023,28 @@
 
     const screenedByForm = {};
     const rows = [];
+    let universalCandidatesTested = 0;
     for (const fk of formKeys) {
-      const xi = xiMap[fk];
+      const shortlisted = universalLineups[fk];
+      const tested = [];
+      for (const candidateXi of shortlisted) {
+        const configs = screenTacticalCombosMC(candidateXi, fk, refOppPow, {
+          allStyles, isHome: true, neutral: false, baseMarking,
+          oppFocus: 'Center', oppStyle: 'Balanced', missMul: 1.0, uCondOpts: { cardMul: 1.0, captainId: opts.captainId },
+        });
+        for (const cfg of configs) tested.push({ cfg, stats: simOnScenarios(candidateXi, fk, cfg) });
+      }
+      universalCandidatesTested += tested.length;
+      tested.sort((a, b) => (b.stats.winPct - a.stats.winPct) || (b.stats.xPts - a.stats.xPts));
+      const bestCfg = tested[0]?.cfg || {
+        fk, xi: xiMap[fk], st: 'Balanced', line: 'normal', pass: 'mixed', focus: 'Center', marking: baseMarking, falseNine: null,
+      };
+      const xi = bestCfg.xi;
+      xiMap[fk] = xi;
+      screenedByForm[fk] = tested.filter(t => t.cfg.xi === xi).map(t => t.cfg);
       const fitInfo = (typeof T.classifyFormationFit === 'function')
         ? T.classifyFormationFit(xi.totalScore, maxScore)
         : { fitPct: 100, fitTier: 'great', fitLabel: 'Great Fit' };
-
-      const refined = screenTacticalCombosMC(xi, fk, refOppPow, {
-        allStyles, isHome: true, neutral: false, baseMarking,
-        oppFocus: 'Center', oppStyle: 'Balanced', missMul: 1.0, uCondOpts: { cardMul: 1.0 },
-      });
-      screenedByForm[fk] = refined;
-      const tested = refined.map(cfg => ({ cfg, stats: simOnScenarios(xi, fk, cfg) }));
-      tested.sort((a, b) => (b.stats.winPct - a.stats.winPct) || (b.stats.xPts - a.stats.xPts));
-      const bestCfg = tested[0]?.cfg || {
-        fk, xi, st: 'Balanced', line: 'normal', pass: 'mixed', focus: 'Center', marking: baseMarking, falseNine: null,
-      };
       const stats = tested[0]?.stats || simOnScenarios(xi, fk, bestCfg);
       const lineLbl = bestCfg.line === 'high' ? 'Tinggi' : (bestCfg.line === 'low' ? 'Rendah' : 'Normal');
       const passLbl = bestCfg.pass === 'short' ? 'Pendek' : (bestCfg.pass === 'long' ? 'Panjang' : 'Campur');
@@ -1101,7 +1120,8 @@
     const t1 = (typeof performance !== 'undefined' && performance.now) ? performance.now() : Date.now();
     return {
       iterationsPerForm,
-      totalMatches: (rows.length * allStyles.length + markingCompare.length + styleRankTop.length) * iterationsPerForm,
+      totalMatches: (universalCandidatesTested + markingCompare.length + styleRankTop.length) * iterationsPerForm,
+      lineupCandidatesTested: Object.values(universalLineups).reduce((n, x) => n + x.length, 0),
       elapsedMs: Math.round(t1 - t0),
       bestOverall: rows[0] || null,
       bestGreatFit: rows.find(r => r.fitTier === 'great' && !r.hasFormationBug) || rows[0] || null,
@@ -1141,10 +1161,12 @@
     const baseMarking = normalizeMarkKeyMC(opts.recMarking || opts.marking || 'Heavy');
     const condF = (opts.condFactors && typeof opts.condFactors === 'object') ? opts.condFactors : {};
     const missMul = U.safeNum(condF.missMul, 1.0);
+    const goalMul = U.safeNum(condF.goalMul, 1.0);
     const uCondOpts = {
       altHit: U.safeNum(condF.altHit, 0),
       energyMul: U.safeNum(condF.userEnergyMul, 1.0),
       cardMul: condF.userCardMul !== undefined ? condF.userCardMul : 1.0,
+      captainId: opts.captainId,
       ...(opts.morale !== undefined && opts.morale !== null ? { morale: U.safeNum(opts.morale, 0) } : {}),
     };
     const oCondOpts = {
@@ -1191,7 +1213,8 @@
     const userTop11 = top11.length ? top11.reduce((s, p) => s + U.safeNum(p.force, 20), 0) / top11.length : 40;
     const oppAvg = U.safeNum(oppXi.avgScore, 20);
     const oppPlayers = Array.isArray(oppXi.xi) ? oppXi.xi.map(x => x.player || x) : [];
-    const aiInfo = T.predictAiTacticsDetail(oppAvg, userTop11, !isHome, oppPlayers);
+    const oppAiPlayers = T.aiTopPlayers(oppXi.aiRoster?.length ? oppXi.aiRoster : oppPlayers);
+    const aiInfo = T.predictAiTacticsDetail(T.aiTopFieldAverage(oppAiPlayers) ?? U.fieldForce(oppAvg), T.aiTopFieldAverage(list) ?? U.fieldForce(userTop11), !isHome, oppAiPlayers);
     const aiProbs = Array.isArray(aiInfo.aiStyleProbs) && aiInfo.aiStyleProbs.length
       ? aiInfo.aiStyleProbs
       : [{ style: aiInfo.aiStyle || 'Balanced', probPct: 100 }];
@@ -1213,23 +1236,24 @@
       .map(k => (typeof T.styleDisplayLabel === 'function' ? T.styleDisplayLabel(k) : k));
     const mainOppPow = oppPowScreen[aiInfo.aiStyle] || Object.values(oppPowScreen)[0];
 
+    const matchupLineups = {};
     for (const fk of candForms) {
       const variants = searchLineupCandidates(list, fk, foreignCap, userCountry, excludeIds, safeRotate, repLevel, mainOppPow,
-        { isHome, neutral, oppFocus, oppStyle:aiInfo.aiStyle, missMul, uCondOpts });
-      if (variants.length) xiAll[fk] = variants[0].xi;
+        { isHome, neutral, oppFocus, oppStyle:aiInfo.aiStyle, missMul, goalMul, uCondOpts });
+      matchupLineups[fk] = variants.length ? shortlistLineups(variants) : [xiAll[fk]];
     }
 
     const comboDefs = [];
     const screenedByForm = {};
     for (const fk of candForms) {
-      const xi = xiAll[fk];
-      const refined = screenTacticalCombosMC(xi, fk, mainOppPow, {
-        allStyles, isHome, neutral, baseMarking,
-        oppFocus, oppStyle: aiInfo.aiStyle, missMul, uCondOpts,
-      });
-      screenedByForm[fk] = refined;
-      for (const pick of refined) {
-        comboDefs.push(pick);
+      screenedByForm[fk] = [];
+      for (const xi of matchupLineups[fk]) {
+        const refined = screenTacticalCombosMC(xi, fk, mainOppPow, {
+          allStyles, isHome, neutral, baseMarking,
+          oppFocus, oppStyle: aiInfo.aiStyle, missMul, goalMul, uCondOpts,
+        });
+        screenedByForm[fk].push(...refined);
+        comboDefs.push(...refined);
       }
     }
 
@@ -1287,8 +1311,8 @@
       for (const ap of aiProbs) {
         const oP = oppPowMc[ap.style];
         pairRates[ap.style] = {
-          u: computeSideLanceRatesMC(uPowMC, oP, isHome, neutral, cb.focus, cb.st, missMul),
-          o: computeSideLanceRatesMC(oP, uPowMC, !isHome, neutral, oppFocus, ap.style, missMul),
+          u: computeSideLanceRatesMC(uPowMC, oP, isHome, neutral, cb.focus, cb.st, missMul, goalMul),
+          o: computeSideLanceRatesMC(oP, uPowMC, !isHome, neutral, oppFocus, ap.style, missMul, goalMul),
           oRed: oP.redProb !== undefined ? oP.redProb : redProbForMC(oP, U.safeNum(condF.oppCardMul, 1.0)),
         };
       }
@@ -1361,7 +1385,7 @@
     const markingCompare = [];
     const styleCompareMc = [];
     if (best) {
-      const bestXi = xiAll[best.formation];
+      const bestXi = best.simulatedXi;
       for (const mk of MARKINGS_ALL) {
         const ms = simComboMc({
           fk: best.formation, xi: bestXi, st: best.style, line: best.line, pass: best.pass,
@@ -1372,7 +1396,8 @@
           xPts: ms.xPts, redPct: ms.redPct, xGF: ms.xGF, xGA: ms.xGA,
         });
       }
-      const topStCands = (screenedByForm[best.formation] || []).slice(0, 5);
+      const selectedIds = bestXi.xi.map(x => x.player.id).join('|');
+      const topStCands = (screenedByForm[best.formation] || []).filter(x => x.xi.xi.map(y => y.player.id).join('|') === selectedIds).slice(0, 5);
       for (const scb of topStCands) {
         const ss = simComboMc(scb);
         styleCompareMc.push({
@@ -1389,7 +1414,7 @@
       iterations,
       combosTested: comboDefs.length,
       formationsScreened: candForms.length,
-      searchScope: 'all-formations-full-tactical-screen-one-candidate-per-style',
+      searchScope: 'all-formations-multiple-lineups-one-candidate-per-style',
       elapsedMs: Math.round(t1 - t0),
       aiStyleProbs: aiProbs,
       best,
@@ -1414,6 +1439,7 @@
     runUniversalFormationMonteCarlo,
     screenTacticalCombosMC,
     searchLineupCandidates,
+    shortlistLineups,
     runMatchupMonteCarlo,
   };
 

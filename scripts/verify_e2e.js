@@ -66,7 +66,7 @@ function runStage1Syntax() {
     execFileSync(process.execPath, ['--check', f], { stdio: 'pipe' });
   }
   console.log(`  PASS: ${files.length} file JavaScript lolos node --check.`);
-  for (const test of ['test_player_scoring.cjs','test_xi_assignment.cjs','test_tactical_search.cjs','test_player_worker.cjs','test_ota_precontract.cjs']) {
+  for (const test of ['test_player_scoring.cjs','test_xi_assignment.cjs','test_tactical_search.cjs','test_match_alignment.cjs','test_player_worker.cjs','test_ota_precontract.cjs']) {
     execFileSync(process.execPath, [path.join(REPO_ROOT, 'scripts', test)], { stdio: 'inherit' });
   }
 
@@ -1007,10 +1007,10 @@ function runStage2Engine(savePath) {
     const powNoSh = T.computeEngineSectorPower(D.bestXi, D.bestXi.formation, { style: 'Balanced', marking: 'Light' });
     const powEnc = T.computeEngineSectorPower(D.bestXi, D.bestXi.formation, { style: 'Balanced', marking: 'Light', shout: 'encourage' });
     const powCalm = T.computeEngineSectorPower(D.bestXi, D.bestXi.formation, { style: 'Balanced', marking: 'Light', shout: 'calm' });
-    assert.ok(powEnc.DEF > powNoSh.DEF && powEnc.MID > powNoSh.MID && powEnc.ATK > powNoSh.ATK,
-      'FX.shout encourage harus menaikkan DEF(+1.0%)/MID(+1.2%)/ATK(+1.2%)');
-    assert.ok(powCalm.redProb < powNoSh.redProb && powCalm.DEF > powNoSh.DEF && powCalm.ATK === powNoSh.ATK,
-      'FX.shout calm harus memangkas kartu -10% & naikkan DEF/MID tanpa memangkas ATK');
+    assert.ok(powEnc.DEF === powNoSh.DEF && powEnc.MID > powNoSh.MID && powEnc.ATK === powNoSh.ATK,
+      'Encourage saat seri hanya menaikkan MID');
+    assert.ok(powCalm.redProb < powNoSh.redProb && powCalm.DEF > powNoSh.DEF && powCalm.MID === powNoSh.MID && powCalm.ATK === powNoSh.ATK,
+      'Calm saat seri menaikkan DEF dan mengurangi risiko kartu');
 
     const powCkS1 = T.computeEngineSectorPower(D.bestXi, D.bestXi.formation, { style: 'Balanced', cornerTaker: { pos: 'LD', s1: 'CRU', s2: '' } });
     const powCkNone = T.computeEngineSectorPower(D.bestXi, D.bestXi.formation, { style: 'Balanced', cornerTaker: { pos: 'LD', s1: '', s2: '' } });

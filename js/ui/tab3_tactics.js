@@ -73,7 +73,7 @@ function renderTab3UniversalMcResult(res) {
   const row352 = rows.find(r => r.formation === '3-5-2');
   const row433 = rows.find(r => r.formation === '4-3-3');
   const sectorNote = (row352 && row433)
-    ? `<div style="margin-top:4px;font-size:11px;color:var(--txt2)">🧭 <b>Advisory 3-5-2 vs 4-3-3 (OTA 3.0.2):</b> <b>3-5-2</b> (DEF 60% / MID 100% / ATT 67% = 2.27×) → Win <b>${row352.winPct}%</b> dgn <b>${esc(row352.bestStyle)}</b>/${esc(row352.bestLineLabel)}/${esc(row352.bestPassLabel)}; rawan sayap (<i>openBack</i>) jika MID tipis atau bukan setelan optimal. <b>4-3-3</b> (80%/60%/100% = 2.40×) → Win <b>${row433.winPct}%</b>.</div>`
+    ? `<div style="margin-top:4px;font-size:11px;color:var(--txt2)">🧭 <b>Perbandingan 3-5-2 vs 4-3-3:</b> <b>3-5-2</b> (DEF 60% / MID 100% / ATT 67% = 2.27×) → Win <b>${row352.winPct}%</b> dgn <b>${esc(row352.bestStyle)}</b>/${esc(row352.bestLineLabel)}/${esc(row352.bestPassLabel)}; rawan sayap (<i>openBack</i>) jika MID tipis atau bukan setelan optimal. <b>4-3-3</b> (80%/60%/100% = 2.40×) → Win <b>${row433.winPct}%</b>.</div>`
     : '';
 
   const mkRows = Array.isArray(res.markingCompare) ? res.markingCompare : [];
@@ -94,6 +94,7 @@ function renderTab3UniversalMcResult(res) {
 
   el.innerHTML = `
     ${D.meta?.xiForeignRule ? '' : '<div class="alert-item mb-8"><span class="badge b-warn">KUOTA ASING PERLU DICEK</span><div>Perbandingan memakai perkiraan karena aturan edisi atau divisi belum terverifikasi.</div></div>'}
+    <div class="c-muted mb-8" style="font-size:11px">Hasil adalah perkiraan dari kandidat XI dan taktik yang diuji, bukan jaminan menang. Simulasi belum meniru seluruh pergantian, stamina, kartu, dan kejadian selama laga.</div>
     <div style="background:var(--bg2);border:1px solid rgba(16,185,129,.45);border-radius:10px;padding:10px 12px;margin-bottom:8px">
       <div class="flex-between" style="gap:8px;flex-wrap:wrap">
         <div>
@@ -156,6 +157,7 @@ function runTab3UniversalMC(iterOverride) {
     repLevel: (D.meta && D.meta.repLevel) !== undefined ? D.meta.repLevel : 3,
     rotationMode: xiMode === 'rot',
     activeFormationRaw: rawAct,
+    captainId: D.lastLineup?.captainId || null,
     marking: 'Very Heavy',
     realScale: Boolean(D.meta && D.meta.realScale),
     fieldCurve: (D.meta && D.meta.fieldCurve) || 1,

@@ -600,6 +600,7 @@
       refIsReal: styleRes.isReal,
       seed: refInfo.seed,
       varOn: vOn,
+      goalMul: opts.goalMul != null && Number.isFinite(Number(opts.goalMul)) ? Number(opts.goalMul) : 1,
       cardMulHome: condCardMul(styleRes.style, 'home'),
       cardMulAway: condCardMul(styleRes.style, 'away'),
       missMul: condMissMul(weather),

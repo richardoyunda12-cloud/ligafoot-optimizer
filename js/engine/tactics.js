@@ -814,7 +814,7 @@
     const autoPk = [...xiPlayers].sort((a, b) => {
       const s1A = a.s1 === 'FIN' ? 2 : (a.pos !== 'G' ? 1 : 0);
       const s1B = b.s1 === 'FIN' ? 2 : (b.pos !== 'G' ? 1 : 0);
-      return (s1B - s1A) || (b.force - a.force);
+      return (s1B - s1A) || (b.force - a.force) || (U.safeNum(b.energy, 100) - U.safeNum(a.energy, 100));
     });
 
     // #22450 L632 autoFk: memanggil resolver yang sama dengan autoPk (buta s2==='FIN'!)
@@ -1326,6 +1326,9 @@
     let midWeightNum_e = 0, atkRawSum_e = 0;
     let velCount = 0, amxCount = 0;
     let captainAge = U.safeNum(opts.captainAge, 0);
+    const hasCaptainAge = opts.captainAge != null && Number.isFinite(Number(opts.captainAge));
+    const specifiedCaptain = opts.captainId != null ? xiList.find(item => String((item.player || item).id) === String(opts.captainId)) : null;
+    if (specifiedCaptain) captainAge = U.safeNum((specifiedCaptain.player || specifiedCaptain).age, 0);
     let maxCapAge = -1, maxCapForce = -1;
     if (xiList.length) {
       xiList.forEach((item, idx) => {
@@ -1341,7 +1344,7 @@
         if (pAge > maxCapAge || (pAge === maxCapAge && pForce > maxCapForce)) {
           maxCapAge = pAge;
           maxCapForce = pForce;
-          captainAge = pAge;
+          if (!specifiedCaptain && !hasCaptainAge) captainAge = pAge;
         }
         if (sec === 'A' || sec === 'M' || sec === 'X') {
           amxCount++;
@@ -1449,23 +1452,25 @@
     const baseMid_e = cntM >= minMidReq ? ((sumMNoF9_e * (1.0 + markAdj) + f9MidBonus_e) / 5.0) : 0.01;
     const baseAtk_e = cntA >= 1 ? (sumA_e / 3.0) : 0.01;
 
-    // #20962 v9 FX.shout & shoutCost
+    // Native shout values are indexed by score state and affect one sector.
     const shoutRep = [1.0, 0.5, 0.0][Math.min(2, Math.max(0, U.safeInt(opts.shoutCount, 0)))];
-    let shoutVec = [0, 0, 0];
-    let shoutCardAdj = 0.0;
+    let shoutSector = null, shoutValues = [0, 0, 0], shoutCardAdj = 0;
     if (shout.includes('encourage') || shout.includes('incentivar')) {
-      shoutVec = [0.010, 0.012, 0.012];
+      shoutSector = 'M'; shoutValues = [0.010, 0.012, 0.012];
     } else if (shout.includes('demand') || shout.includes('cobrar')) {
-      shoutVec = [-0.008, 0.010, 0.012]; shoutCardAdj = 0.05;
+      shoutSector = 'A'; shoutValues = [-0.008, 0.010, 0.012]; shoutCardAdj = 0.05;
     } else if (shout.includes('fire') || shout.includes('incendiar') || shout.includes('motiv')) {
-      shoutVec = [0.0, 0.008, 0.012]; shoutCardAdj = 0.15;
+      shoutSector = 'A'; shoutValues = [0, 0.008, 0.012]; shoutCardAdj = 0.15;
     } else if (shout.includes('focus') || shout.includes('concentrar') || shout.includes('tighten')) {
-      shoutVec = [0.012, 0.010, 0.006]; shoutCardAdj = -0.05;
+      shoutSector = 'D'; shoutValues = [0.012, 0.010, 0.006]; shoutCardAdj = -0.05;
     } else if (shout.includes('praise') || shout.includes('elogiar')) {
-      shoutVec = [0.012, 0.004, -0.008];
+      shoutSector = 'M'; shoutValues = [0.012, 0.004, -0.008];
     } else if (shout.includes('calm') || shout.includes('calma')) {
-      shoutVec = [0.012, 0.006, 0.0]; shoutCardAdj = -0.10;
+      shoutSector = 'D'; shoutValues = [0.012, 0.006, 0]; shoutCardAdj = -0.10;
     }
+    const shoutIndex = opts.losing ? 2 : (opts.leading ? 0 : 1);
+    const shoutRaw = shoutValues[shoutIndex];
+    const shoutDelta = shoutRaw > 0 ? shoutRaw * shoutRep : shoutRaw;
 
     // #22450 & #22453: Kapten TIDAK memberi +3% MID pasif; hanya aktif Babak 2 saat kalah (+6% >=28th, +3% <28th)
     const captainComebackPct = captainAge >= 28 ? 6 : 3;
@@ -1586,7 +1591,7 @@
         if (ckP.s1 === 'CRU') cornerMul = 1.03;
         else if (ckP.s2 === 'CRU') cornerMul = 1.015;
       }
-      const fkP = opts.freeKickTaker || [...xiPlayersSp].sort((a, b) => ((b.s1 === 'FIN' ? 2 : b.pos !== 'G' ? 1 : 0) - (a.s1 === 'FIN' ? 2 : a.pos !== 'G' ? 1 : 0)) || ((b.force || 0) - (a.force || 0)))[0];
+      const fkP = opts.freeKickTaker || [...xiPlayersSp].sort((a, b) => ((b.s1 === 'FIN' ? 2 : b.pos !== 'G' ? 1 : 0) - (a.s1 === 'FIN' ? 2 : a.pos !== 'G' ? 1 : 0)) || ((b.force || 0) - (a.force || 0)) || (U.safeNum(b.energy, 100) - U.safeNum(a.energy, 100)))[0];
       if (fkP && (fkP.s1 === 'FIN' || fkP.s2 === 'FIN')) fkMul = 1.02;
     }
 
@@ -1624,11 +1629,9 @@
         rDef *= redMul; rMid *= redMul; rAtk *= redMul;
       }
 
-      if (shoutRep > 0) {
-        rDef *= (1.0 + shoutVec[0] * shoutRep);
-        rMid *= (1.0 + shoutVec[1] * shoutRep);
-        rAtk *= (1.0 + shoutVec[2] * shoutRep);
-      }
+      if (shoutSector === 'D') rDef *= (1.0 + shoutDelta);
+      else if (shoutSector === 'M') rMid *= (1.0 + shoutDelta);
+      else if (shoutSector === 'A') rAtk *= (1.0 + shoutDelta);
 
       const mAvgW = midWeightDen > 0 ? (mWNum / midWeightDen) : 0;
       const aAvgP = cntA > 0 ? (aRawS / cntA) : 0;
@@ -1839,6 +1842,14 @@
    * Menghasilkan missMul, energyMul & cardMul untuk masing-masing sisi (User vs Opponent)
    * dari objek `autoCond` maupun override manual UI (cuaca/wasit).
    */
+  // Native scaleGoalWeight rescales the goal probability while preserving
+  // the weights of the non-goal outcomes.
+  function scaleGoalWeight(goal, other, multiplier = 1) {
+    if (multiplier === 1 || goal <= 0 || other <= 0) return goal;
+    const probability = Math.min(0.9, goal / (goal + other) * multiplier);
+    return probability * other / (1 - probability);
+  }
+
   function resolveMatchCondFactors(cond, isHome, neutral = false) {
     const c = (cond && typeof cond === 'object') ? cond : {};
     const weather = String(c.weather || c.weatherKey || 'clear').toLowerCase();
@@ -1883,6 +1894,7 @@
       alt,
       altHit,
       varOn,
+      goalMul: U.safeNum(c.goalMul, 1),
       missMul: U.roundTo(missMul, 3),
       userEnergyMul: U.roundTo(isHome ? eHome : eAway, 3),
       oppEnergyMul: U.roundTo(isHome ? eAway : eHome, 3),
@@ -1908,6 +1920,7 @@
     const oStyle = String(opts.oppStyle || 'Balanced').toLowerCase();
     const condRef = (opts.autoCond || opts.cond) ? resolveMatchCondFactors(opts.autoCond || opts.cond, isHome, neutral) : null;
     const missMul = Math.max(0.8, U.safeNum(opts.missMul, condRef ? condRef.missMul : 1.0));
+    const goalMul = U.safeNum(opts.goalMul, condRef ? condRef.goalMul : 1);
 
     const useRealScale = (opts.realScale !== undefined) ? Boolean(opts.realScale) : Boolean(C && C._activeRealScale);
     const fieldCurve = U.safeInt(opts.fieldCurve !== undefined ? opts.fieldCurve : (C && C._activeFieldCurve), 2);
@@ -1982,7 +1995,11 @@
       const missF = Math.max(0.2, 1 - dampGk / 8 + sideHomeAdj);
 
       // #22476 scoreBrake tiers: <3 (5.5/35.55), 3..4 (4.9/40.55), 5 (4.5/40.55), 6..9 (4.0/40.55), >=10 (0)
-      const mkConv = (numC, gkDen) => (numC * convMul) / (numC * convMul + gkDen * gkF + 15 * missF * missMul);
+      const mkConv = (numC, gkDen) => {
+        const other = gkDen * gkF + 15 * missF * missMul;
+        const goal = scaleGoalWeight(numC * convMul, other, goalMul);
+        return goal / (goal + other);
+      };
       const convLt3 = mkConv(5.5, 35.55);
       const conv34 = mkConv(4.9, 40.55);
       const conv5 = mkConv(4.5, 40.55);
@@ -2050,6 +2067,17 @@
 
   // Bytecode #24016 / OTA 3.0.0 chooseAITactics:
   // Bobot probabilitas gaya main berdasarkan diff + VEL + styleFx fit^2
+  // #22139 uses the best eleven fit/unsuspended players sorted by displayed
+  // force, then averages each player's fieldForce (not fieldForce of the mean).
+  function aiTopPlayers(roster) {
+    return (Array.isArray(roster) ? roster : []).filter(p => p && !p.injured && !p.suspended)
+      .slice().sort((a, b) => U.safeNum(b.force, 0) - U.safeNum(a.force, 0)).slice(0, 11);
+  }
+  function aiTopFieldAverage(roster) {
+    const top = aiTopPlayers(roster);
+    return top.length ? top.reduce((sum, p) => sum + U.fieldForce(U.safeNum(p.force, 0)), 0) / top.length : null;
+  }
+
   function predictAiTacticsDetail(oppForce, userForce, oppIsHome = false, oppXiPlayers = null) {
     const diff = oppForce - userForce;
     let velDefCount = 0;
@@ -2113,11 +2141,11 @@
         balanced: 52,
         counter: velDefCount >= 3 ? 8 : 2,
         possession: 9 * fitSq('possession'),
-        vertical: 8 * fitSq('vertical'),
+        vertical: 6 * fitSq('vertical'),
         direct: 5 * fitSq('direct'),
-        highPress: 5 * fitSq('highPress'),
+        highPress: 6 * fitSq('highPress'),
         counterPress: 4 * fitSq('counterPress'),
-        lowBlock: 4 * fitSq('lowBlock'),
+        lowBlock: 3 * fitSq('lowBlock'),
       };
     }
 
@@ -2216,12 +2244,14 @@
     const oppFocus = opts.oppFocus || 'Center';
     const oppStyle = opts.oppStyle || 'Balanced';
     const missMul = U.safeNum(opts.missMul, 1.0);
+    const goalMul = U.safeNum(opts.goalMul, 1.0);
     const defenseLine = opts.defenseLine || opts.line || 'normal';
     const passStyle = opts.passStyle || opts.pass || 'mixed';
     const uCondOpts = {
       altHit: U.safeNum(opts.altHit, 0),
       energyMul: U.safeNum(opts.energyMul, 1.0),
       cardMul: opts.cardMul,
+      captainId: opts.captainId,
     };
 
     function evalKey(fk) {
@@ -2230,10 +2260,10 @@
         isHome, crowdOver70: true, style, marking, defenseLine, passStyle, ...uCondOpts,
       });
       const simC = simulateMatchExpectation(uPow, oppPow, {
-        isHome, neutral: false, focus: 'Center', oppFocus, style, oppStyle, missMul,
+        isHome, neutral: false, focus: 'Center', oppFocus, style, oppStyle, missMul, goalMul,
       });
       const simW = simulateMatchExpectation(uPow, oppPow, {
-        isHome, neutral: false, focus: 'Wings', oppFocus, style, oppStyle, missMul,
+        isHome, neutral: false, focus: 'Wings', oppFocus, style, oppStyle, missMul, goalMul,
       });
       const optFocus = simC.xPts >= simW.xPts ? 'Center' : 'Wings';
       const sim = optFocus === 'Center' ? simC : simW;
@@ -2350,10 +2380,11 @@
     userRoster, oppXi, isHome, isKnockout, isBig,
     foreignCap = 7, userCountry = '', activeFormation = '4-3-3',
     yellowIds = null, safeRotate = false, repLevel = 3,
-    autoCond = null, activeFormationRaw = null, isNeutral = false
+    autoCond = null, activeFormationRaw = null, isNeutral = false, captainId = null
   ) {
     const oppAvg = U.safeNum(oppXi && oppXi.avgScore, 20.0);
     const oppXiPlayers = (oppXi && Array.isArray(oppXi.xi)) ? oppXi.xi.map(x => x.player || x) : [];
+    const oppAiPlayers = aiTopPlayers(oppXi?.aiRoster?.length ? oppXi.aiRoster : oppXiPlayers);
     const ySet = yellowIds ? new Set(yellowIds) : new Set();
     const neutral = Boolean(isNeutral);
 
@@ -2374,6 +2405,7 @@
       altHit: condF.altHit,
       energyMul: condF.userEnergyMul,
       cardMul: condF.userCardMul,
+      captainId,
     };
     const oCondOpts = {
       altHit: condF.altHit,
@@ -2389,7 +2421,9 @@
       ? U.roundTo(top11Pool.reduce((s, p) => s + (p.force || 0), 0) / top11Pool.length, 1)
       : oppAvg;
 
-    const oppAi = predictAiTacticsDetail(oppAvg, userTop11Avg, !isHome, oppXiPlayers);
+    const aiOppField = aiTopFieldAverage(oppAiPlayers) ?? U.fieldForce(oppAvg);
+    const aiUserField = aiTopFieldAverage(userRoster) ?? U.fieldForce(userTop11Avg);
+    const oppAi = predictAiTacticsDetail(aiOppField, aiUserField, !isHome, oppAiPlayers);
     const oppStyle = oppAi.aiStyle;
     const oppFocus = oppAi.aiFocus || 'Center';
     const oppPow = computeEngineSectorPower(oppXi, (oppXi && oppXi.formation) || '4-4-2', {
@@ -2424,10 +2458,10 @@
 
       // Evaluasi kedua opsi Attack Focus (#21822): Center (0.8*ATK + 0.2*MID) vs Wings (+2%/crosser)
       const simC = simulateMatchExpectation(uPow, oppPow, {
-        isHome, neutral, focus: 'Center', oppFocus, style: trialStyle, oppStyle, missMul: condF.missMul,
+        isHome, neutral, focus: 'Center', oppFocus, style: trialStyle, oppStyle, missMul: condF.missMul, goalMul: condF.goalMul,
       });
       const simW = simulateMatchExpectation(uPow, oppPow, {
-        isHome, neutral, focus: 'Wings', oppFocus, style: trialStyle, oppStyle, missMul: condF.missMul,
+        isHome, neutral, focus: 'Wings', oppFocus, style: trialStyle, oppStyle, missMul: condF.missMul, goalMul: condF.goalMul,
       });
       let optFocus = simC.xPts >= simW.xPts ? 'Center' : 'Wings';
       let sim = optFocus === 'Center' ? simC : simW;
@@ -2444,10 +2478,10 @@
           falseNineId: itF9.player.id, ...uCondOpts,
         });
         const sC = simulateMatchExpectation(pF9, oppPow, {
-          isHome, neutral, focus: 'Center', oppFocus, style: trialStyle, oppStyle, missMul: condF.missMul,
+          isHome, neutral, focus: 'Center', oppFocus, style: trialStyle, oppStyle, missMul: condF.missMul, goalMul: condF.goalMul,
         });
         const sW = simulateMatchExpectation(pF9, oppPow, {
-          isHome, neutral, focus: 'Wings', oppFocus, style: trialStyle, oppStyle, missMul: condF.missMul,
+          isHome, neutral, focus: 'Wings', oppFocus, style: trialStyle, oppStyle, missMul: condF.missMul, goalMul: condF.goalMul,
         });
         const fFocus = sC.xPts >= sW.xPts ? 'Center' : 'Wings';
         const fSim = fFocus === 'Center' ? sC : sW;
@@ -2560,7 +2594,7 @@
       || candidates.find(c => c.formation === actSpec.base)
       || best;
 
-    const finalAi = predictAiTacticsDetail(oppAvg, best.avgScore, !isHome, oppXiPlayers);
+    const finalAi = oppAi;
     const effectiveOppPow = (finalAi.aiStyle !== oppStyle)
       ? computeEngineSectorPower(oppXi, (oppXi && oppXi.formation) || '4-4-2', {
           isHome: !isHome,
@@ -2614,7 +2648,7 @@
         isHome, neutral, crowdOver70: true, style: stTry, marking: bestMark, ...uCondOpts,
       });
       styleSims[stTry] = simulateMatchExpectation(pTry, effectiveOppPow, {
-        isHome, neutral, focus: best.optFocus, oppFocus, style: stTry, oppStyle: finalAi.aiStyle, missMul: condF.missMul,
+        isHome, neutral, focus: best.optFocus, oppFocus, style: stTry, oppStyle: finalAi.aiStyle, missMul: condF.missMul, goalMul: condF.goalMul,
       });
       stylePowMeta[stTry] = {
         styleKey: pTry.styleKey,
@@ -2652,7 +2686,7 @@
           isHome, neutral, style: recStyle, marking: bestMark, falseNineId: p.id, ...uCondOpts,
         });
         const simF9 = simulateMatchExpectation(pF9, effectiveOppPow, {
-          isHome, neutral, focus: best.optFocus, oppFocus, style: recStyle, oppStyle: finalAi.aiStyle, missMul: condF.missMul,
+          isHome, neutral, focus: best.optFocus, oppFocus, style: recStyle, oppStyle: finalAi.aiStyle, missMul: condF.missMul, goalMul: condF.goalMul,
         });
         if (!bestF9Pick || simF9.xPts > bestF9Pick.sim.xPts) {
           bestF9Pick = { player: p, isPlaymaker: isPm, sim: simF9 };
@@ -2668,7 +2702,7 @@
       bestXiObj,
       best.formation,
       effectiveOppPow,
-      { isHome, neutral, focus: best.optFocus, oppFocus, style: recStyle, oppStyle: finalAi.aiStyle, missMul: condF.missMul },
+      { isHome, neutral, focus: best.optFocus, oppFocus, style: recStyle, oppStyle: finalAi.aiStyle, missMul: condF.missMul, goalMul: condF.goalMul },
       { isHome, neutral, crowdOver70: true, style: recStyle, marking: recMarking, falseNineId: finalF9Id, ...uCondOpts }
     );
     const recLine = lpEval.defenseLine;
@@ -2687,7 +2721,7 @@
           defenseLine: recLine, passStyle: recPass, ...uCondOpts,
         });
         compareStyleSims[stName] = simulateMatchExpectation(pF9St, effectiveOppPow, {
-          isHome, neutral, focus: best.optFocus, oppFocus, style: stName, oppStyle: finalAi.aiStyle, missMul: condF.missMul,
+          isHome, neutral, focus: best.optFocus, oppFocus, style: stName, oppStyle: finalAi.aiStyle, missMul: condF.missMul, goalMul: condF.goalMul,
         });
       }
     }
@@ -2829,7 +2863,7 @@
       passStyle: recPass,
       oppFocus,
       oppStyle: finalAi.aiStyle,
-      missMul: condF.missMul,
+      missMul: condF.missMul, goalMul: condF.goalMul,
       activeFormationRaw: actSpec.key,
       ...uCondOpts,
     });
@@ -2861,7 +2895,7 @@
         refStyle: condF.refStyle,
         alt: condF.alt,
         altHit: condF.altHit,
-        missMul: condF.missMul,
+        missMul: condF.missMul, goalMul: condF.goalMul,
         userEnergyMul: condF.userEnergyMul,
         userCardMul: condF.userCardMul,
       };
@@ -3844,6 +3878,7 @@
     auditSetPieces,
     parseFormationKey,
     resolveFormationSpec,
+    scaleGoalWeight,
     resolveMatchCondFactors,
     solveBestXi,
     resolveForeignRule,
@@ -3855,6 +3890,8 @@
     normalizePassStyle,
     simulateMatchExpectation,
     optimizeCustomSlots,
+    aiTopPlayers,
+    aiTopFieldAverage,
     predictAiTacticsDetail,
     predictAiTactics,
     recommendMatchupForOpponent,

@@ -131,7 +131,7 @@ function triggerWarRoomMatchMC(fx, optsState = {}) {
     <div class="flex-between mb-8" style="gap:6px;flex-wrap:wrap">
       <div>
         <span class="kpi-lbl" style="margin:0">🎲 Monte Carlo Khusus Melawan ${esc(fx.oppName)}</span>
-        <div class="c-muted" style="font-size:10.5px">Membandingkan beberapa XI dan menyaring taktik, lalu mensimulasikan satu kandidat per gaya. Urutan mengutamakan peluang menang dalam model; hasil tidak menjamin kemenangan.</div>
+        <div class="c-muted" style="font-size:10.5px">Membandingkan beberapa XI dan menyaring taktik, lalu mensimulasikan satu kandidat per gaya. Hasil adalah perkiraan, bukan jaminan menang; pergantian, stamina, kartu, dan kejadian selama laga belum ditiru sepenuhnya.</div>
       </div>
       <div style="display:flex;gap:5px;flex-wrap:wrap">${btnBar}</div>
     </div>
@@ -153,7 +153,7 @@ function triggerWarRoomMatchMC(fx, optsState = {}) {
   const mo = D.morale || null;
   const simMorale = mo ? (warBonusMode === 'win' ? mo.winSimMorale : (warBonusMode === 'miss' ? mo.missSimMorale : mo.totalMorale)) : 0;
   const condEngine = (window.LFEngine && LFEngine.tactics && typeof LFEngine.tactics.resolveMatchCondFactors === 'function')
-    ? LFEngine.tactics.resolveMatchCondFactors({ weather: warWeather, refStyle: warRef, alt: (fx.autoCond && fx.autoCond.alt) || 0 }, fx.isHome, Boolean(fx.neutral))
+    ? LFEngine.tactics.resolveMatchCondFactors({ weather: warWeather, refStyle: warRef, alt: (fx.autoCond && fx.autoCond.alt) || 0, goalMul: fx.autoCond?.goalMul }, fx.isHome, Boolean(fx.neutral))
     : { missMul: 1.0, altHit: 0, userEnergyMul: 1.0, oppEnergyMul: 1.0, userCardMul: 1.0, oppCardMul: 1.0 };
 
   const slimRoster = (typeof slimRosterForMc === 'function')
@@ -181,6 +181,7 @@ function triggerWarRoomMatchMC(fx, optsState = {}) {
     recFalseNineId: (m.falseNine && m.falseNineTarget) ? m.falseNineTarget.id : null,
     marking: m.markingKey || m.marking || 'Very Heavy',
     condFactors: condEngine,
+    captainId: D.lastLineup?.captainId || null,
     morale: simMorale,
     realScale: Boolean(D.meta && D.meta.realScale),
     fieldCurve: (D.meta && D.meta.fieldCurve) || 1,
@@ -505,6 +506,7 @@ function buildSimulatedFixture(opp, isHome, isKo, compKind = warSimCompKind) {
   const oppXi = {
     formation: opp.formation || '4-4-2',
     avgScore: Number(opp.avgScore || 38),
+    aiRoster: Array.isArray(opp.aiRoster) ? opp.aiRoster : [],
     sectors: opp.sectors || { GK: 38, DEF: 38, MID: 38, ATK: 38 },
     xi: xiArr,
   };
@@ -519,7 +521,7 @@ function buildSimulatedFixture(opp, isHome, isKo, compKind = warSimCompKind) {
     matchup = Eng.tactics.recommendMatchupForOpponent(
       userRoster, oppXi, isHome, Boolean(isKo), isBig,
       fCap, uCountry, fkActive, null, safeRotate, repLv,
-      liveCond, fkActive
+      liveCond, fkActive, false, D.lastLineup?.captainId || null
     );
   }
 
@@ -717,6 +719,7 @@ function computeLiveWarSim(fx, rec, m, activeWeather, activeRef, moraleOverride 
     altHit: newCondF.altHit,
     energyMul: newCondF.userEnergyMul,
     cardMul: newCondF.userCardMul,
+    captainId: D.lastLineup?.captainId || null,
     ...(hasMoraleOv ? { morale: Number(moraleOverride) } : {}),
   };
 

@@ -1065,54 +1065,12 @@
 
   const LIVE_COACH_GUIDE = {
     shouts: [
-      {
-        name: 'Encourage — #1 Terbaik (+1.0% DEF / +1.2% MID / +1.2% ATK)',
-        when: 'Kapan saja (Menang / Imbang / Kalah — default terbaik)',
-        situation: 'Memenangkan duel MID & peluang di semua situasi skor',
-        shout: 'Encourage',
-        effect: '+1.0% DEF · +1.2% MID · +1.2% ATK (biaya minim: +2% energi, 0% kartu; pengulangan: 1.0x → 0.5x → 0x)',
-        avoid: 'Maksimal 2× pemakaian efektif per laga (ke-3 = 0% efek); kombinasi terbaik: Encourage → Focus / Calm Down.',
-      },
-      {
-        name: 'Focus — Rapat & Kontrol (+1.2% DEF / +1.0% MID / +0.6% ATK)',
-        when: 'Saat Imbang atau Unggul Tipis / Selingan Shout ke-2',
-        situation: 'Menjaga keseimbangan 3 sektor sekaligus menekan risiko kartu',
-        shout: 'Focus',
-        effect: '+1.2% DEF · +1.0% MID · +0.6% ATK (0% energi · -5% risiko kartu)',
-        avoid: 'Pasangan paling ideal setelah Encourage atau saat wasit ketat.',
-      },
-      {
-        name: 'Calm Down — Tahan Unggul & −Kartu (+1.2% DEF / +0.6% MID)',
-        when: 'Saat Unggul / Banyak Pemain Terkena Kartu / Stamina Menipis',
-        situation: 'Wasit ketat, Marking Very Heavy, atau mengamankan skor akhir',
-        shout: 'Calm Down',
-        effect: '+1.2% DEF · +0.6% MID · 0% ATK (-4% hemat energi · -10% risiko kartu)',
-        avoid: 'Tidak memberi bonus ATK — ganti Encourage jika sedang butuh gol.',
-      },
-      {
-        name: 'Praise — Parkir Tengah Aman (+1.2% DEF / +0.4% MID / -0.8% ATK)',
-        when: 'Hanya saat Unggul Aman & Ingin Menjaga Bola',
-        situation: 'Menutup laga tanpa membuang stamina atau risiko kartu',
-        shout: 'Praise',
-        effect: '+1.2% DEF · +0.4% MID · -0.8% ATK (0% energi · 0% kartu)',
-        avoid: 'Hindari saat butuh gol karena memangkas ATK -0.8%!',
-      },
-      {
-        name: 'Demand — Tekan Tengah-Depan (-0.8% DEF / +1.0% MID / +1.2% ATK)',
-        when: 'Hanya saat Tertinggal / Menit Akhir Butuh Gol (+1.2% ATK)',
-        situation: 'Mengejar ketertinggalan saat rela pertahanan terbuka',
-        shout: 'Demand',
-        effect: '-0.8% DEF · +1.0% MID · +1.2% ATK (+5% energi · +5% risiko kartu)',
-        avoid: 'Jangan dipakai di awal laga atau saat unggul (kalah efisiensi dibanding Encourage).',
-      },
-      {
-        name: 'Fire Up — Dorong Serang (+0.8% MID / +1.2% ATK · Kartu +15%)',
-        when: 'Hanya Darurat Menit Akhir Saat Tertinggal',
-        situation: 'All-in mencari gol balasan di menit 75+',
-        shout: 'Fire Up',
-        effect: '0% DEF · +0.8% MID · +1.2% ATK (+8% energi · +15% risiko kartu)',
-        avoid: 'Biaya kartu (+15%) dan stamina (+8%) tertinggi — Encourage jauh lebih menguntungkan sepanjang laga.',
-      },
+      { name: 'Encourage - MID', shout: 'Encourage', when: 'Sesuai keadaan skor', situation: 'Memperkuat lini tengah', effect: 'MID: unggul +1.0%, seri +1.2%, tertinggal +1.2%', avoid: 'Bonus positif berkurang jika shout yang sama diulang.' },
+      { name: 'Focus - DEF', shout: 'Focus', when: 'Sesuai keadaan skor', situation: 'Memperkuat pertahanan', effect: 'DEF: unggul +1.2%, seri +1.0%, tertinggal +0.6%', avoid: 'Bonus positif berkurang jika shout yang sama diulang.' },
+      { name: 'Calm Down - DEF', shout: 'Calm Down', when: 'Saat unggul atau seri', situation: 'Memperkuat pertahanan', effect: 'DEF: unggul +1.2%, seri +0.6%, tertinggal 0%', avoid: 'Tidak memberi bonus sektor saat tertinggal.' },
+      { name: 'Praise - MID', shout: 'Praise', when: 'Saat unggul atau seri', situation: 'Memengaruhi lini tengah', effect: 'MID: unggul +1.2%, seri +0.4%, tertinggal -0.8%', avoid: 'Efek negatif saat tertinggal tetap berlaku saat pengulangan.' },
+      { name: 'Demand - ATK', shout: 'Demand', when: 'Saat seri atau tertinggal', situation: 'Memengaruhi lini serang', effect: 'ATK: unggul -0.8%, seri +1.0%, tertinggal +1.2%', avoid: 'Efek negatif saat unggul tetap berlaku saat pengulangan.' },
+      { name: 'Fire Up - ATK', shout: 'Fire Up', when: 'Saat seri atau tertinggal', situation: 'Memperkuat lini serang', effect: 'ATK: unggul 0%, seri +0.8%, tertinggal +1.2%', avoid: 'Perhatikan biaya energi dan risiko kartu.' },
     ],
     orders: [
       {
