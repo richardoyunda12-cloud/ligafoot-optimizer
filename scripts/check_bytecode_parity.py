@@ -387,6 +387,11 @@ def run_checks(hasm_path):
         "SHOP_FANS_STADIUM_MAX",
     ]
     for k in direct_keys:
+        if k != "BUYER_MIN_FORCE_BY_DIV" and (k not in m_econ or m_econ[k] is None):
+            mismatches.append(f"missing.econ.{k}: konstanta wajib tidak ditemukan")
+    if not isinstance(m_match.get("FX"), dict):
+        mismatches.append("missing.match.FX: konstanta wajib tidak ditemukan")
+    for k in direct_keys:
         if k in m_econ and m_econ[k] is not None:
             hv = m_econ[k]
             jv = js_cfg.get(k)
@@ -499,12 +504,8 @@ def main():
     args = ap.parse_args()
 
     if not os.path.exists(args.hasm):
-        msg = f"[SKIP] Bytecode parity check: {args.hasm} tidak ditemukan."
-        if args.strict:
-            print(msg.replace("[SKIP]", "[FAIL]"))
-            sys.exit(1)
-        print(msg)
-        sys.exit(0)
+        print(f"[FAIL] Bytecode parity check: {args.hasm} tidak ditemukan.")
+        sys.exit(1)
 
     mismatches, exported_cnt = run_checks(args.hasm)
     if mismatches:
@@ -513,7 +514,7 @@ def main():
             print("  -", m)
         sys.exit(1)
 
-    print(f"  Bytecode parity OK: 100% cocok dengan {os.path.basename(args.hasm)} ({exported_cnt} konstanta ekonomi dipindai, ID dinamis).")
+    print(f"  Bytecode parity: pemeriksaan konstanta yang dicakup cocok dengan {os.path.basename(args.hasm)} ({exported_cnt} ekspor ekonomi terdeteksi; bukan verifikasi seluruh logic).")
 
 
 if __name__ == "__main__":

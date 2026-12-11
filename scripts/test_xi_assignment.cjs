@@ -1,0 +1,47 @@
+'use strict';
+const assert=require('assert');global.window=global;
+for(const f of ['config','utils','conditions','tactics'])require('../js/engine/'+f+'.js');
+const {tactics:T,config:C}=global.LFEngine;C._activeRealScale=false;
+const positions=['G','LD','ZD','ZE','LE','VOL','MC','MA','PD','ATA','PE'];
+const make=(pos,i)=>({id:'p'+i,pos,force:50,age:25,foot:'D',energy:100,nationality:'ID',s1:'',s2:''});
+const roster=positions.map(make);
+const full=T.solveBestXi(roster,'4-3-3',7,'ID');assert(full.valid);assert.equal(full.xi.length,11);
+const injured=roster.map(x=>({...x}));injured[10].injured=true;
+const partial=T.solveBestXi(injured,'4-3-3',7,'ID');assert(!partial.valid);assert.equal(partial.xi.length,10);assert(!partial.xi.some(x=>x.player.injured));assert.equal(partial.missingSlots.length,1);
+const noGK=T.solveBestXi(roster.filter(p=>p.pos!=='G'),'4-3-3',7,'ID');assert(!noGK.valid);assert(noGK.missingSlots.some(x=>x.slot==='G'));
+const foreign=roster.map(x=>({...x,nationality:'BR'}));const capped=T.solveBestXi(foreign,'4-3-3',1,'ID');assert(!capped.valid);assert.equal(capped.foreignCount,1);
+const exempt=roster.map(x=>({...x,nationality:'PT'}));
+assert(T.solveBestXi(exempt,'4-3-3',{country:'BR',field:0,exempt:['PT']},'BR').valid);
+const dual=roster.map(x=>({...x,nationality:'IT'}));
+dual[0].id='pl-vasco-14';
+assert.equal(T.solveBestXi(dual,'4-3-3',{country:'BR',field:11},'BR').foreignCount,10);
+dual[0].nationality='BR';
+assert.equal(T.solveBestXi(dual,'4-3-3',{country:'IT',field:11},'IT').foreignCount,1);
+const european=roster.map(x=>({...x,nationality:'FR'}));
+assert(T.solveBestXi(european,'4-3-3',{country:'ES',field:0,nonEU:true},'ES').valid);
+assert(!T.solveBestXi(european,'4-3-3',{country:'ES',field:0,nonEU:false},'ES').valid);
+assert(T.solveBestXi(foreign,'4-3-3',{country:'ID',max:3,regOnly:true},'ID').valid);
+assert.deepStrictEqual(T.resolveFormationSpec('4-4-2 ofe.').shape.D,4);
+assert.equal(T.resolveFormationSpec('4-4-2 ofe.').shape.M,4);assert.equal(T.resolveFormationSpec('4-4-2 ofe.').shape.A,2);
+assert.equal(T.resolveFormationSpec('4-2-3-1 Alas').shape.M,5);assert.equal(T.resolveFormationSpec('4-2-3-1 Alas').shape.A,1);
+assert(T.resolveFormationSpec('3-4-1-2~10SA').isCustom);
+const native=require('./fixtures/ota-3.1.0/formation_constants.json');
+let formationsChecked=0;
+for(const [name,rules] of Object.entries(native.slots['3'])) {
+  if(!C.FORMATION_RULE_SLOTS[name])continue;
+  const expected={G:0,D:0,M:0,A:0,X:0};
+  for(const rule of rules) expected[rule===1?'G':rule>=2&&rule<=9?'D':rule>=10&&rule<=17?'M':rule>=19&&rule<=25?'A':'X']++;
+  const actual={G:0,D:0,M:0,A:0,X:0};
+  for(const rule of C.FORMATION_RULE_SLOTS[name]) actual[C.RULE_SLOT_INFO[rule].sec]++;
+  assert.deepStrictEqual(actual,expected,name);formationsChecked++;
+}
+assert.equal(formationsChecked,25);
+// With only one foreign place, reserve it for the only foreign outfielder;
+// a stronger foreign goalkeeper must not consume the quota.
+const tricky=positions.map(make).filter(p=>p.pos!=='ATA');
+tricky.push({...make('G',30),id:'foreignGK',nationality:'BR',force:99});
+tricky.push({...make('ATA',31),id:'foreignATA',nationality:'BR',force:99});
+const result=T.solveBestXi(tricky,'4-3-3',1,'ID');assert(result.valid);assert(!result.xi.some(x=>x.player.id==='foreignGK'));assert(result.xi.some(x=>x.player.id==='foreignATA'));
+require('../js/engine/economy');require('../js/engine/quant');
+assert.throws(()=>global.LFEngine.quant.runUniversalFormationMonteCarlo(injured,{foreignCap:7,userCountry:'ID',iterationsPerForm:50}),/XI lengkap/);
+console.log('PASS: legal/partial XI, quota assignment, goalkeeper and formation mappings');

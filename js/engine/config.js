@@ -116,14 +116,14 @@
     7:  { label: 'VOL', cat: 3, sec: 'M', side: null, exact: ['VOL', 'V', 'MC'],             wildcard: false },
     8:  { label: 'MC',  cat: 3, sec: 'M', side: null, exact: ['MC', 'VOL', 'V', 'MA', 'MO'], wildcard: false }, // hasm rules 12/15: footSide -1
     9:  { label: 'MC',  cat: 3, sec: 'M', side: null, exact: ['MC', 'VOL', 'V', 'MA', 'MO'], wildcard: false },
-    10: { label: 'PD',  cat: 1, sec: 'M', side: 'D',  exact: ['LD', 'LAT'],                  wildcard: false }, // hasm rule 10: [1, 1, 1] LAT kanan (0.7 OOP jika non-LAT tanpa adapt)
+    10: { label: 'PD',  cat: 1, sec: 'M', side: null, exact: [], wildcard: true },
     11: { label: 'PD',  cat: 3, sec: 'M', side: 'D',  exact: ['PD', 'MD', 'MC', 'MA', 'MO'], wildcard: false },
     12: { label: 'MA',  cat: 3, sec: 'M', side: null, exact: ['MA', 'MO', 'MC', 'MEI'],      wildcard: false },
     13: { label: 'MA',  cat: 3, sec: 'M', side: null, exact: ['MA', 'MO', 'MC', 'MEI'],      wildcard: false },
     14: { label: 'PE',  cat: 3, sec: 'M', side: 'E',  exact: ['PE', 'ME', 'MC', 'MA', 'MO'], wildcard: false },
     15: { label: 'SA',  cat: 4, sec: 'A', side: null, exact: ['ATA', 'A', 'SA', 'PD', 'PE'], wildcard: false }, // hasm rule 20: [4, -1, -1]
     16: { label: 'ATA', cat: 4, sec: 'A', side: null, exact: ['ATA', 'A', 'SA'],             wildcard: false }, // hasm rule 23: [4, -1, -1]
-    17: { label: 'PE',  cat: 1, sec: 'M', side: 'E',  exact: ['LE', 'LAT'],                  wildcard: false }, // hasm rule 17: [1, 0, 0] LAT kiri (0.7 OOP jika non-LAT tanpa adapt)
+    17: { label: 'PE',  cat: 1, sec: 'M', side: null, exact: [], wildcard: true },
     18: { label: 'ATA', cat: 4, sec: 'X', side: null, exact: ['ATA', 'A', 'SA', 'PD', 'PE'], wildcard: false }, // #34992 bug: rule 18 -> sec 'X'
     19: { label: 'PD',  cat: 4, sec: 'A', side: 'D',  exact: ['PD', 'ATA', 'A', 'SA', 'PE'], wildcard: false }, // hasm rules 19/22: [4, 1, -1]
     20: { label: 'PE',  cat: 4, sec: 'A', side: 'E',  exact: ['PE', 'ATA', 'A', 'SA', 'PD'], wildcard: false }, // hasm rules 21/24: [4, 0, -1]
@@ -134,12 +134,12 @@
   const FORMATION_RULE_SLOTS = {
     '4-4-2':           [0, 5, 3, 2, 1, 22, 21, 14, 11, 20, 19],
     '4-4-2 def.':      [0, 5, 3, 2, 1, 22, 8,  21, 12, 20, 19],
-    '4-4-2 ofe.':      [0, 5, 3, 2, 1, 22, 21, 12, 19, 20, 15],
+    '4-4-2 ofe.':      [0, 5, 3, 2, 1, 8, 22, 8, 21, 20, 19],
     '4-3-3':           [0, 5, 3, 2, 1, 8,  21, 22, 19, 20, 16],
     '4-3-3 def.':      [0, 5, 3, 2, 1, 21, 8,  22, 19, 20, 16],
     '4-3-3 ofe.':      [0, 5, 3, 2, 1, 8,  9,  21, 19, 20, 16],
     '4-2-3-1':         [0, 5, 3, 2, 1, 22, 21, 22, 12, 21, 16],
-    '4-2-3-1 Alas':    [0, 5, 3, 2, 1, 22, 21, 20, 12, 19, 16],
+    '4-2-3-1 Alas':    [0, 5, 3, 2, 1, 8, 21, 17, 8, 10, 19],
     '4-5-1':           [0, 5, 3, 2, 1, 17, 21, 22, 10, 12, 16],
     '4-1-4-1':         [0, 5, 3, 2, 1, 8,  22, 21, 17, 10, 16],
     '4-4-1-1':         [0, 5, 3, 2, 1, 22, 21, 22, 21, 15, 16],
@@ -752,7 +752,7 @@
   const RENEWAL_LAST_DAYS = 10;
   const RENEWAL_ALERT_DAYS = 90;
   const RENEWAL_TERMS_DAYS = [180, 365, 730, 1095];
-  const RENEWAL_RAISE_LAST = [0.25, 0.30, 0.35, 0.20];
+  const RENEWAL_RAISE_LAST = [0.25, 0.30, 0.35, 0.20, 0.40, 0.48];
   const RENEWAL_RAISE_MID = [0.10, 0.12, 0.15, 0.05];
   const RENEWAL_DISCOUNT = [-0.01, -0.03, -0.05, -0.12];
   const RENEWAL_DISCOUNT_FROM_DAYS = 60;

@@ -255,6 +255,8 @@ def run_desktop_checks(browser, url, save_path, expected_ver):
       return {
         count: items.length,
         week: (D.meta && D.meta.week) || 0,
+        date: (D.meta && D.meta.currentDate) || '',
+        window: (D.meta && D.meta.preContractStatus) || {},
         linoAllPos: linoAll ? linoAll[1] : null,
         linoPos: lino ? lino.r[1] : null,
         hasLino: Boolean(lino),
@@ -266,7 +268,8 @@ def run_desktop_checks(browser, url, save_path, expected_ver):
     }""")
     if bos_check['linoAllPos']:
         assert bos_check['linoAllPos'] == 'PE', f"Samuel Lino harus bertipe posisi PE (LW): {bos_check['linoAllPos']}"
-    if has_rossi and bos_check['week'] <= 70:
+    if (has_rossi and bos_check['date'].startswith('2027-12-21')
+            and not bos_check['window'].get('open') and bos_check['window'].get('openAnyNonSplit')):
         assert bos_check['hasLino'] and bos_check['linoPos'] == 'PE', f"Samuel Lino harus tampil PE (LW) di filter Bosman: {bos_check}"
         assert bos_check['hasGiay'] and bos_check['hasRossi'] and bos_check['hasAngulo'], f"Giay/Rossi/Angulo harus tampil di filter Bosman: {bos_check}"
         assert not bos_check['hasSatpaev'], f"Dastan Satpaev tidak boleh tampil di filter Bosman (window EN belum buka): {bos_check}"

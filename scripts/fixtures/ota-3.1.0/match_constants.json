@@ -1,0 +1,1291 @@
+{
+  "exports": {
+    "ET_ROUNDS": 15,
+    "FX": {
+      "sectorCap": 0.08,
+      "homeMid": 0.3,
+      "homeShot": 0,
+      "convCap": 0.12,
+      "saveCap": 0.08,
+      "defAtk": 0.08,
+      "defDef": 0.08,
+      "offAtk": 0.08,
+      "offDef": 0.08,
+      "counterMid": 0.06,
+      "counterConv": 0.06,
+      "counterConvSpeed": 0.06,
+      "longShot": 0.6,
+      "longAtk": {
+        "offensive": 1.6,
+        "direct": 1.5,
+        "highPress": 1.35,
+        "counterPress": 1.35,
+        "vertical": 1.25,
+        "balanced": 1,
+        "possession": 0.85,
+        "counter": 0.7,
+        "defensive": 0.5,
+        "lowBlock": 0.4
+      },
+      "longDef": {
+        "lowBlock": 1.5,
+        "defensive": 1.35,
+        "counter": 1.1,
+        "balanced": 1,
+        "direct": 1,
+        "vertical": 1,
+        "possession": 0.95,
+        "offensive": 0.9,
+        "counterPress": 0.9,
+        "highPress": 0.85
+      },
+      "longLateFrom": 75,
+      "longLosingLate": 1.7,
+      "longLeadingLate": 0.6,
+      "longManDown": 0.7,
+      "longManUp": 1.15,
+      "longGap": 2.5,
+      "longGapMin": 0.35,
+      "longGapMax": 2.5,
+      "longOpen": 0.5,
+      "longSide": 0.25,
+      "line": {
+        "low": [
+          0.08,
+          -0.06,
+          -0.04
+        ],
+        "high": [
+          -0.08,
+          0.06,
+          0.04
+        ]
+      },
+      "pass": {
+        "short": [
+          0,
+          0.06,
+          -0.04
+        ],
+        "long": [
+          0,
+          -0.06,
+          0.05
+        ]
+      },
+      "centerBlend": 0.2,
+      "wingPerCrosser": 0.02,
+      "wingNoCrosser": 0.04,
+      "wingHeader": 4,
+      "f9MidPlaymaker": 0.5,
+      "f9MidOther": 0.35,
+      "f9Atk": 0.6,
+      "captainCards": 0.1,
+      "captainMid": 0.03,
+      "captainAge": 28,
+      "energySlope": 0.001,
+      "energyFloor": 0.92,
+      "injFatigue": 1.2,
+      "injFatigueRef": 90,
+      "injCap": 2,
+      "injFreq": 2.5,
+      "morale": 0.03,
+      "crowd": 0.02,
+      "crowdLimit": 0.7,
+      "bigGameCards": 0.2,
+      "bigGameImportance": 1.3,
+      "skillSector": 0.03,
+      "defSkill": 0.05,
+      "shooterFin": 0.05,
+      "keeperSkill1": 0.04,
+      "keeperSkill2": 0.02,
+      "freekickLabel": 20,
+      "freekickConv": 0.02,
+      "cornerLabel": 20,
+      "cornerHeader": 4,
+      "cornerConv": 0.03,
+      "speedAtk": 0.02,
+      "speedDef": 0.02,
+      "wrongFoot": 0.95,
+      "unhappy": 0.97,
+      "idol": 1.03,
+      "dribbleAtk": 0.03,
+      "dribbleMid": 0.02,
+      "headerDef": 0.04,
+      "headerAtk": 0.03,
+      "resEnergySave": 1,
+      "resFatigue": 0.6,
+      "keeperExit1": 0.02,
+      "keeperExit2": 0.01,
+      "keeperUp": 0.2,
+      "keeperUpFrom": 88,
+      "keeperExitCorner": 0.5,
+      "convBase": 0.965,
+      "cardBase": 1.1111111111111112,
+      "etEnergySlope": 0.002,
+      "etEnergyFloor": 0.85,
+      "etSectorCap": 0.15,
+      "etDrainEvery": 5,
+      "etInjury": 0.5,
+      "etTiredLimit": 75,
+      "closeMinute": 15,
+      "manUp": 0.35,
+      "gapKnee": 16,
+      "gapSlope": 0.8,
+      "scoreBrake6": 4,
+      "scoreBrake5": 4.5,
+      "scoreBrake3": 4.9,
+      "leadBrake5": 1,
+      "leadBrake8": 0.8,
+      "altSector": 0.12,
+      "talk": {
+        "praise": [
+          0.03,
+          0.01,
+          -0.02
+        ],
+        "demand": [
+          -0.02,
+          0.01,
+          0.03
+        ],
+        "calm": [
+          0.03,
+          0.01,
+          0
+        ],
+        "motivate": [
+          0.01,
+          0.02,
+          0.02
+        ]
+      },
+      "shout": {
+        "encourage": [
+          "M",
+          0.01,
+          0.012,
+          0.012
+        ],
+        "demand": [
+          "A",
+          -0.008,
+          0.01,
+          0.012
+        ],
+        "fireUp": [
+          "A",
+          0,
+          0.008,
+          0.012
+        ],
+        "focus": [
+          "D",
+          0.012,
+          0.01,
+          0.006
+        ],
+        "praise": [
+          "M",
+          0.012,
+          0.004,
+          -0.008
+        ],
+        "calm": [
+          "D",
+          0.012,
+          0.006,
+          0
+        ]
+      },
+      "styles": {
+        "possession": {
+          "sec": [
+            0,
+            0.05,
+            -0.02
+          ],
+          "skills": [
+            "PAS",
+            "ARM",
+            "DRI"
+          ],
+          "fit": [
+            0.5,
+            1.2,
+            0.5
+          ],
+          "energy": -0.03,
+          "card": -0.05
+        },
+        "vertical": {
+          "sec": [
+            0,
+            -0.03,
+            0.045
+          ],
+          "skills": [
+            "VEL",
+            "PAS",
+            "ARM"
+          ],
+          "fit": [
+            0.5,
+            1.2,
+            0.5
+          ],
+          "energy": 0.04,
+          "card": 0
+        },
+        "direct": {
+          "sec": [
+            0,
+            -0.05,
+            0.05
+          ],
+          "skills": [
+            "CAB",
+            "VEL"
+          ],
+          "fit": [
+            0.4,
+            1.2,
+            0.4
+          ],
+          "energy": -0.04,
+          "card": 0
+        },
+        "highPress": {
+          "sec": [
+            -0.03,
+            0.055,
+            0.02
+          ],
+          "skills": [
+            "RES",
+            "VEL",
+            "DES",
+            "MAR"
+          ],
+          "fit": [
+            0.5,
+            1.2,
+            0.5
+          ],
+          "energy": 0.12,
+          "card": 0.1
+        },
+        "counterPress": {
+          "sec": [
+            -0.02,
+            0.03,
+            0.03
+          ],
+          "skills": [
+            "RES",
+            "VEL",
+            "DES"
+          ],
+          "fit": [
+            0.5,
+            1.2,
+            0.5
+          ],
+          "energy": 0.07,
+          "card": 0.06
+        },
+        "lowBlock": {
+          "sec": [
+            0.06,
+            0.01,
+            -0.06
+          ],
+          "skills": [
+            "DES",
+            "MAR",
+            "CAB"
+          ],
+          "fit": [
+            0.5,
+            1.2,
+            0.5
+          ],
+          "energy": -0.06,
+          "card": 0
+        }
+      },
+      "order": {
+        "lockDoor": [
+          0.015,
+          0,
+          -0.015
+        ],
+        "timeWaste": [
+          0.01,
+          0.005,
+          -0.015
+        ],
+        "longBall": [
+          0,
+          -0.012,
+          0.012
+        ],
+        "crosses": [
+          0,
+          -0.01,
+          0.01
+        ],
+        "passing": [
+          0,
+          0.012,
+          -0.006
+        ],
+        "allOut": [
+          -0.015,
+          0,
+          0.015
+        ],
+        "clearIt": [
+          0.012,
+          -0.012,
+          0
+        ]
+      },
+      "orderCost": {
+        "lockDoor": [
+          -0.05,
+          0.05
+        ],
+        "timeWaste": [
+          -0.1,
+          0.3
+        ],
+        "longBall": [
+          -0.06,
+          0
+        ],
+        "crosses": [
+          0,
+          0
+        ],
+        "passing": [
+          -0.08,
+          -0.05
+        ],
+        "allOut": [
+          0.12,
+          0.1
+        ],
+        "clearIt": [
+          -0.03,
+          0
+        ]
+      },
+      "shoutCost": {
+        "encourage": [
+          0.02,
+          0
+        ],
+        "demand": [
+          0.05,
+          0.05
+        ],
+        "fireUp": [
+          0.08,
+          0.15
+        ],
+        "focus": [
+          0,
+          -0.05
+        ],
+        "praise": [
+          0,
+          0
+        ],
+        "calm": [
+          -0.04,
+          -0.1
+        ]
+      },
+      "shoutRepeat": [
+        1,
+        0.5,
+        0
+      ],
+      "orderFitMin": 0.3
+    },
+    "isWingerInSlot": {
+      "praise": "M",
+      "demand": "M",
+      "calm": "D",
+      "motivate": "A"
+    },
+    "noEnergyDrainOn": {
+      "ZD": 0.88,
+      "ZE": 0.88,
+      "LD": 1.12,
+      "LE": 1.12,
+      "VOL": 1.06,
+      "MC": 1.08,
+      "MD": 1.12,
+      "ME": 1.12,
+      "MA": 1,
+      "PD": 1.12,
+      "PE": 1.12,
+      "SA": 0.96,
+      "ATA": 0.94
+    },
+    "LIVE_PENALTY": "live",
+    "SAME_SCORER_DECAY": 0.65,
+    "scorerBrake": [
+      [
+        10,
+        13
+      ],
+      [
+        14,
+        17
+      ],
+      [
+        3,
+        8
+      ],
+      [
+        2,
+        3
+      ],
+      [
+        8,
+        9
+      ],
+      [
+        19,
+        24
+      ],
+      [
+        1,
+        1
+      ]
+    ],
+    "EARLY_GOAL": [
+      0.1,
+      0.15,
+      0.2,
+      0.3,
+      0.4,
+      0.5
+    ],
+    "EARLY_GOAL_COMP": 1.05,
+    "SHOOTER_FORCE_POW": 1.5,
+    "SHOOTER_STAR": 1.25,
+    "SHOOTER_TOP": 1.4,
+    "live": false
+  },
+  "slots": {
+    "0": null,
+    "1": null,
+    "12": null,
+    "17": null,
+    "24": null,
+    "28": null,
+    "29": null,
+    "30": null,
+    "31": null,
+    "37": null,
+    "39": null,
+    "41": null,
+    "42": null,
+    "45": null,
+    "46": null,
+    "47": null,
+    "48": null,
+    "49": null,
+    "50": null,
+    "52": null,
+    "53": null,
+    "54": null,
+    "55": null,
+    "56": null,
+    "57": null,
+    "66": null,
+    "69": null,
+    "70": null,
+    "71": null,
+    "72": null,
+    "73": null,
+    "74": null,
+    "75": null,
+    "85": null,
+    "2": 15,
+    "3": null,
+    "4": 0,
+    "5": null,
+    "6": null,
+    "7": null,
+    "8": true,
+    "9": true,
+    "10": {
+      "sectorCap": 0.08,
+      "homeMid": 0.3,
+      "homeShot": 0,
+      "convCap": 0.12,
+      "saveCap": 0.08,
+      "defAtk": 0.08,
+      "defDef": 0.08,
+      "offAtk": 0.08,
+      "offDef": 0.08,
+      "counterMid": 0.06,
+      "counterConv": 0.06,
+      "counterConvSpeed": 0.06,
+      "longShot": 0.6,
+      "longAtk": {
+        "offensive": 1.6,
+        "direct": 1.5,
+        "highPress": 1.35,
+        "counterPress": 1.35,
+        "vertical": 1.25,
+        "balanced": 1,
+        "possession": 0.85,
+        "counter": 0.7,
+        "defensive": 0.5,
+        "lowBlock": 0.4
+      },
+      "longDef": {
+        "lowBlock": 1.5,
+        "defensive": 1.35,
+        "counter": 1.1,
+        "balanced": 1,
+        "direct": 1,
+        "vertical": 1,
+        "possession": 0.95,
+        "offensive": 0.9,
+        "counterPress": 0.9,
+        "highPress": 0.85
+      },
+      "longLateFrom": 75,
+      "longLosingLate": 1.7,
+      "longLeadingLate": 0.6,
+      "longManDown": 0.7,
+      "longManUp": 1.15,
+      "longGap": 2.5,
+      "longGapMin": 0.35,
+      "longGapMax": 2.5,
+      "longOpen": 0.5,
+      "longSide": 0.25,
+      "line": {
+        "low": [
+          0.08,
+          -0.06,
+          -0.04
+        ],
+        "high": [
+          -0.08,
+          0.06,
+          0.04
+        ]
+      },
+      "pass": {
+        "short": [
+          0,
+          0.06,
+          -0.04
+        ],
+        "long": [
+          0,
+          -0.06,
+          0.05
+        ]
+      },
+      "centerBlend": 0.2,
+      "wingPerCrosser": 0.02,
+      "wingNoCrosser": 0.04,
+      "wingHeader": 4,
+      "f9MidPlaymaker": 0.5,
+      "f9MidOther": 0.35,
+      "f9Atk": 0.6,
+      "captainCards": 0.1,
+      "captainMid": 0.03,
+      "captainAge": 28,
+      "energySlope": 0.001,
+      "energyFloor": 0.92,
+      "injFatigue": 1.2,
+      "injFatigueRef": 90,
+      "injCap": 2,
+      "injFreq": 2.5,
+      "morale": 0.03,
+      "crowd": 0.02,
+      "crowdLimit": 0.7,
+      "bigGameCards": 0.2,
+      "bigGameImportance": 1.3,
+      "skillSector": 0.03,
+      "defSkill": 0.05,
+      "shooterFin": 0.05,
+      "keeperSkill1": 0.04,
+      "keeperSkill2": 0.02,
+      "freekickLabel": 20,
+      "freekickConv": 0.02,
+      "cornerLabel": 20,
+      "cornerHeader": 4,
+      "cornerConv": 0.03,
+      "speedAtk": 0.02,
+      "speedDef": 0.02,
+      "wrongFoot": 0.95,
+      "unhappy": 0.97,
+      "idol": 1.03,
+      "dribbleAtk": 0.03,
+      "dribbleMid": 0.02,
+      "headerDef": 0.04,
+      "headerAtk": 0.03,
+      "resEnergySave": 1,
+      "resFatigue": 0.6,
+      "keeperExit1": 0.02,
+      "keeperExit2": 0.01,
+      "keeperUp": 0.2,
+      "keeperUpFrom": 88,
+      "keeperExitCorner": 0.5,
+      "convBase": 0.965,
+      "cardBase": 1.1111111111111112,
+      "etEnergySlope": 0.002,
+      "etEnergyFloor": 0.85,
+      "etSectorCap": 0.15,
+      "etDrainEvery": 5,
+      "etInjury": 0.5,
+      "etTiredLimit": 75,
+      "closeMinute": 15,
+      "manUp": 0.35,
+      "gapKnee": 16,
+      "gapSlope": 0.8,
+      "scoreBrake6": 4,
+      "scoreBrake5": 4.5,
+      "scoreBrake3": 4.9,
+      "leadBrake5": 1,
+      "leadBrake8": 0.8,
+      "altSector": 0.12,
+      "talk": {
+        "praise": [
+          0.03,
+          0.01,
+          -0.02
+        ],
+        "demand": [
+          -0.02,
+          0.01,
+          0.03
+        ],
+        "calm": [
+          0.03,
+          0.01,
+          0
+        ],
+        "motivate": [
+          0.01,
+          0.02,
+          0.02
+        ]
+      },
+      "shout": {
+        "encourage": [
+          "M",
+          0.01,
+          0.012,
+          0.012
+        ],
+        "demand": [
+          "A",
+          -0.008,
+          0.01,
+          0.012
+        ],
+        "fireUp": [
+          "A",
+          0,
+          0.008,
+          0.012
+        ],
+        "focus": [
+          "D",
+          0.012,
+          0.01,
+          0.006
+        ],
+        "praise": [
+          "M",
+          0.012,
+          0.004,
+          -0.008
+        ],
+        "calm": [
+          "D",
+          0.012,
+          0.006,
+          0
+        ]
+      },
+      "styles": {
+        "possession": {
+          "sec": [
+            0,
+            0.05,
+            -0.02
+          ],
+          "skills": [
+            "PAS",
+            "ARM",
+            "DRI"
+          ],
+          "fit": [
+            0.5,
+            1.2,
+            0.5
+          ],
+          "energy": -0.03,
+          "card": -0.05
+        },
+        "vertical": {
+          "sec": [
+            0,
+            -0.03,
+            0.045
+          ],
+          "skills": [
+            "VEL",
+            "PAS",
+            "ARM"
+          ],
+          "fit": [
+            0.5,
+            1.2,
+            0.5
+          ],
+          "energy": 0.04,
+          "card": 0
+        },
+        "direct": {
+          "sec": [
+            0,
+            -0.05,
+            0.05
+          ],
+          "skills": [
+            "CAB",
+            "VEL"
+          ],
+          "fit": [
+            0.4,
+            1.2,
+            0.4
+          ],
+          "energy": -0.04,
+          "card": 0
+        },
+        "highPress": {
+          "sec": [
+            -0.03,
+            0.055,
+            0.02
+          ],
+          "skills": [
+            "RES",
+            "VEL",
+            "DES",
+            "MAR"
+          ],
+          "fit": [
+            0.5,
+            1.2,
+            0.5
+          ],
+          "energy": 0.12,
+          "card": 0.1
+        },
+        "counterPress": {
+          "sec": [
+            -0.02,
+            0.03,
+            0.03
+          ],
+          "skills": [
+            "RES",
+            "VEL",
+            "DES"
+          ],
+          "fit": [
+            0.5,
+            1.2,
+            0.5
+          ],
+          "energy": 0.07,
+          "card": 0.06
+        },
+        "lowBlock": {
+          "sec": [
+            0.06,
+            0.01,
+            -0.06
+          ],
+          "skills": [
+            "DES",
+            "MAR",
+            "CAB"
+          ],
+          "fit": [
+            0.5,
+            1.2,
+            0.5
+          ],
+          "energy": -0.06,
+          "card": 0
+        }
+      },
+      "order": {
+        "lockDoor": [
+          0.015,
+          0,
+          -0.015
+        ],
+        "timeWaste": [
+          0.01,
+          0.005,
+          -0.015
+        ],
+        "longBall": [
+          0,
+          -0.012,
+          0.012
+        ],
+        "crosses": [
+          0,
+          -0.01,
+          0.01
+        ],
+        "passing": [
+          0,
+          0.012,
+          -0.006
+        ],
+        "allOut": [
+          -0.015,
+          0,
+          0.015
+        ],
+        "clearIt": [
+          0.012,
+          -0.012,
+          0
+        ]
+      },
+      "orderCost": {
+        "lockDoor": [
+          -0.05,
+          0.05
+        ],
+        "timeWaste": [
+          -0.1,
+          0.3
+        ],
+        "longBall": [
+          -0.06,
+          0
+        ],
+        "crosses": [
+          0,
+          0
+        ],
+        "passing": [
+          -0.08,
+          -0.05
+        ],
+        "allOut": [
+          0.12,
+          0.1
+        ],
+        "clearIt": [
+          -0.03,
+          0
+        ]
+      },
+      "shoutCost": {
+        "encourage": [
+          0.02,
+          0
+        ],
+        "demand": [
+          0.05,
+          0.05
+        ],
+        "fireUp": [
+          0.08,
+          0.15
+        ],
+        "focus": [
+          0,
+          -0.05
+        ],
+        "praise": [
+          0,
+          0
+        ],
+        "calm": [
+          -0.04,
+          -0.1
+        ]
+      },
+      "shoutRepeat": [
+        1,
+        0.5,
+        0
+      ],
+      "orderFitMin": 0.3
+    },
+    "11": {
+      "praise": "M",
+      "demand": "M",
+      "calm": "D",
+      "motivate": "A"
+    },
+    "13": {
+      "praise": "M",
+      "demand": "M",
+      "calm": "D",
+      "motivate": "A"
+    },
+    "14": {
+      "praise": "M",
+      "demand": "M",
+      "calm": "D",
+      "motivate": "A"
+    },
+    "15": {
+      "praise": "M",
+      "demand": "M",
+      "calm": "D",
+      "motivate": "A"
+    },
+    "16": {
+      "praise": "M",
+      "demand": "M",
+      "calm": "D",
+      "motivate": "A"
+    },
+    "18": {
+      "light": 0,
+      "heavy": 0.04,
+      "veryHeavy": 0.08
+    },
+    "19": {
+      "light": 30,
+      "heavy": 10,
+      "veryHeavy": 0
+    },
+    "20": {
+      "light": 0.8,
+      "heavy": 1.05,
+      "veryHeavy": 1.35
+    },
+    "21": {
+      "G": 0,
+      "LD": 1,
+      "LE": 1,
+      "ZD": 2,
+      "ZE": 2,
+      "VOL": 3,
+      "MC": 3,
+      "MD": 3,
+      "ME": 3,
+      "MA": 3,
+      "PD": 4,
+      "PE": 4,
+      "SA": 4,
+      "ATA": 4
+    },
+    "22": {
+      "G": 0,
+      "LD": 1,
+      "LE": 1,
+      "ZD": 2,
+      "ZE": 2,
+      "VOL": 3,
+      "MC": 3,
+      "MD": 3,
+      "ME": 3,
+      "MA": 3,
+      "PD": 4,
+      "PE": 4,
+      "SA": 4,
+      "ATA": 4
+    },
+    "23": {
+      "G": 0,
+      "LD": 1,
+      "LE": 1,
+      "ZD": 2,
+      "ZE": 2,
+      "VOL": 3,
+      "MC": 3,
+      "MD": 3,
+      "ME": 3,
+      "MA": 3,
+      "PD": 4,
+      "PE": 4,
+      "SA": 4,
+      "ATA": 4
+    },
+    "25": [
+      [
+        0,
+        2,
+        1,
+        3,
+        4
+      ],
+      [
+        1,
+        3,
+        2,
+        4,
+        0
+      ],
+      [
+        2,
+        1,
+        3,
+        4,
+        0
+      ],
+      [
+        3,
+        1,
+        2,
+        4,
+        0
+      ],
+      [
+        4,
+        3,
+        1,
+        2,
+        0
+      ]
+    ],
+    "26": [
+      [
+        0,
+        2,
+        1,
+        3,
+        4
+      ],
+      [
+        1,
+        3,
+        2,
+        4,
+        0
+      ],
+      [
+        2,
+        1,
+        3,
+        4,
+        0
+      ],
+      [
+        3,
+        1,
+        2,
+        4,
+        0
+      ],
+      [
+        4,
+        3,
+        1,
+        2,
+        0
+      ]
+    ],
+    "27": [],
+    "32": null,
+    "33": {
+      "ZD": 0.88,
+      "ZE": 0.88,
+      "LD": 1.12,
+      "LE": 1.12,
+      "VOL": 1.06,
+      "MC": 1.08,
+      "MD": 1.12,
+      "ME": 1.12,
+      "MA": 1,
+      "PD": 1.12,
+      "PE": 1.12,
+      "SA": 0.96,
+      "ATA": 0.94
+    },
+    "34": 0.35,
+    "35": false,
+    "36": {
+      "ZD": 0.88,
+      "ZE": 0.88,
+      "LD": 1.12,
+      "LE": 1.12,
+      "VOL": 1.06,
+      "MC": 1.08,
+      "MD": 1.12,
+      "ME": 1.12,
+      "MA": 1,
+      "PD": 1.12,
+      "PE": 1.12,
+      "SA": 0.96,
+      "ATA": 0.94
+    },
+    "38": "live",
+    "40": "live",
+    "43": "live",
+    "44": "live",
+    "51": [
+      [
+        10,
+        13
+      ],
+      [
+        14,
+        17
+      ],
+      [
+        3,
+        8
+      ],
+      [
+        2,
+        3
+      ],
+      [
+        8,
+        9
+      ],
+      [
+        19,
+        24
+      ],
+      [
+        1,
+        1
+      ]
+    ],
+    "58": [
+      [
+        10,
+        13
+      ],
+      [
+        14,
+        17
+      ],
+      [
+        3,
+        8
+      ],
+      [
+        2,
+        3
+      ],
+      [
+        8,
+        9
+      ],
+      [
+        19,
+        24
+      ],
+      [
+        1,
+        1
+      ]
+    ],
+    "59": 0.65,
+    "60": [
+      [
+        10,
+        13
+      ],
+      [
+        14,
+        17
+      ],
+      [
+        3,
+        8
+      ],
+      [
+        2,
+        3
+      ],
+      [
+        8,
+        9
+      ],
+      [
+        19,
+        24
+      ],
+      [
+        1,
+        1
+      ]
+    ],
+    "61": [
+      0.1,
+      0.15,
+      0.2,
+      0.3,
+      0.4,
+      0.5
+    ],
+    "62": 1.05,
+    "63": 1.5,
+    "64": 1.25,
+    "65": 1.4,
+    "67": 14,
+    "68": [
+      1,
+      1,
+      10,
+      2,
+      2,
+      2,
+      2,
+      2,
+      2,
+      10,
+      10,
+      4,
+      4,
+      4,
+      20,
+      20,
+      20,
+      10,
+      10,
+      10,
+      10,
+      10,
+      10,
+      10,
+      10,
+      10
+    ],
+    "76": 0.0055,
+    "77": 0.04,
+    "78": [
+      "offside",
+      "foul",
+      "hand"
+    ],
+    "79": 0.45,
+    "80": 0.4,
+    "81": 0.0012,
+    "82": 0.00113,
+    "83": 0.00228,
+    "84": 0.45
+  }
+}

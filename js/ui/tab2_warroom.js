@@ -122,7 +122,7 @@ function triggerWarRoomMatchMC(fx, optsState = {}) {
   if (optsState.iter) warMcIter = n;
   const m = fx.matchup;
   const rec = m.recommended || {};
-  const condKey = `${warSimMode ? 'sim_' + (fx.oppId || '') : 'fx_' + activeMatchIdx}|${warWeather}|${warRef}|${warBonusMode}|${n}`;
+  const condKey = `${warSimMode ? 'sim_' + (fx.oppId || '') : 'fx_' + activeMatchIdx}|${Boolean(fx.isHome)}|${Boolean(fx.neutral)}|${warWeather}|${warRef}|${warBonusMode}|${n}`;
   const btnBar = [1000, 2000, 5000].map(k => `<button type="button" class="btn btn-sm ${n === k ? 'btn-green' : ''}" onclick="setWarRoomMcIter(${k})">${k}×</button>`).join('');
   box.innerHTML = `<div style="background:var(--bg2);border:1px solid var(--border);border-radius:11px;padding:11px">
     <div class="flex-between mb-8" style="gap:6px;flex-wrap:wrap">
@@ -155,14 +155,14 @@ function triggerWarRoomMatchMC(fx, optsState = {}) {
 
   const slimRoster = (typeof slimRosterForMc === 'function')
     ? slimRosterForMc()
-    : (D.roster || []).map(p => ({ id: p.id, name: p.name, pos: p.pos, force: p.force, effForce: p.effForce, age: p.age, foot: p.foot, nationality: p.nationality, s1: p.s1, s2: p.s2, energy: p.energy, injured: Boolean(p.injured), suspended: Boolean(p.suspended), star: Boolean(p.star), top: Boolean(p.top), starAwarded: Boolean(p.starAwarded), mood: p.mood, moodTier: p.moodTier, minPct: p.minPct, potCap: p.potCap, yellowRisk: p.yellowRisk, fineSlump: p.fineSlump, ap: p.ap, apv: p.apv, mp: p.mp || null, swappedMain: Boolean(p.swappedMain), adaptedPos: p.adaptedPos, adaptingPos: p.adaptingPos, adaptStage: p.adaptStage }));
+    : (D.roster || []).map(p => ({ id: p.id, name: p.name, pos: p.pos, force: p.force, effForce: p.effForce, age: p.age, foot: p.foot, nationality: p.nationality, s1: p.s1, s2: p.s2, energy: p.energy, injured: Boolean(p.injured), suspended: Boolean(p.suspended), star: Boolean(p.star), top: Boolean(p.top), starAwarded: Boolean(p.starAwarded), mood: p.mood, moodTier: p.moodTier, minPct: p.minPct, potCap: p.potCap, yellowRisk: p.yellowRisk, fineSlump: p.fineSlump, coachBond: p.coachBond, cb: p.cb, ent: p.ent, integration: p.integration, rx: p.rx, ap: p.ap, apv: p.apv, mp: p.mp || null, swappedMain: Boolean(p.swappedMain), adaptedPos: p.adaptedPos, adaptingPos: p.adaptingPos, adaptStage: p.adaptStage }));
   const oppXi = getWarOppXiForMc(fx);
   const myId = ++warMcRunId;
   runner.run('runMatchupMonteCarlo', slimRoster, oppXi, {
     iterations: n,
     isHome: Boolean(fx.isHome),
     neutral: Boolean(fx.neutral),
-    foreignCap: (D.meta && D.meta.foreignCap) || 7,
+    foreignCap: D.meta?.foreignCap ?? 7,
     userCountry: (D.meta && D.meta.country) || '',
     repLevel: (D.meta && D.meta.repLevel) !== undefined ? D.meta.repLevel : 3,
     safeRotate: Boolean(fx.safeRotate),
@@ -472,7 +472,7 @@ function buildSimulatedFixture(opp, isHome, isKo, compKind = warSimCompKind) {
   const Eng = window.LFEngine;
   const userRoster = D.roster || [];
   const fkActive = (D.meta && (D.meta.activeFormationRaw || D.meta.activeFormation)) || '4-3-3';
-  const fCap = (D.meta && D.meta.foreignCap) || 7;
+  const fCap = (D.meta && D.meta.foreignCap) ?? 7;
   const uCountry = (D.meta && D.meta.country) || '';
   const repLv = (D.meta && D.meta.repLevel) || 3;
   const k = compKind || 'league';
@@ -688,7 +688,7 @@ function computeLiveWarSim(fx, rec, m, activeWeather, activeRef, moraleOverride 
   const uXiObj = Tac.solveBestXi(
     D.roster || [],
     rec.formation,
-    (D.meta && D.meta.foreignCap) || 7,
+    (D.meta && D.meta.foreignCap) ?? 7,
     (D.meta && D.meta.country) || '',
     exIds,
     Boolean(fx.safeRotate),
@@ -1618,7 +1618,7 @@ function renderTab2() {
   }
 
   syncWarCondButtons(activeFx);
-  mainEl.innerHTML = simControlsHtml + renderWarRoomMatchCard(activeFx, !warSimMode && activeMatchIdx === 0);
+  mainEl.innerHTML = '<div class="alert-item mb-8"><span class="badge b-warn">KUOTA ASING PERLU DICEK</span><div>Rekomendasi memakai perkiraan kuota; aturan khusus kompetisi dan kewarganegaraan kedua belum diterapkan sepenuhnya.</div></div>' + simControlsHtml + renderWarRoomMatchCard(activeFx, !warSimMode && activeMatchIdx === 0);
   if (activeFx) triggerWarRoomMatchMC(activeFx);
 
   // 3. Render Halftime Talk & Pelacak 3 Shout

@@ -21,6 +21,7 @@ function slimRosterForMc() {
     energy: p.energy, injured: Boolean(p.injured), suspended: Boolean(p.suspended),
     star: Boolean(p.star), top: Boolean(p.top), starAwarded: Boolean(p.starAwarded),
     mood: p.mood, moodTier: p.moodTier, minPct: p.minPct, fineSlump: p.fineSlump,
+    coachBond: p.coachBond, cb: p.cb, ent: p.ent, integration: p.integration, rx: p.rx,
     potCap: p.potCap, ap: p.ap || null, apv: p.apv || 0, mp: p.mp || null, swappedMain: Boolean(p.swappedMain),
     adaptedPos: p.adaptedPos || null, adaptingPos: p.adaptingPos || null, adaptStage: p.adaptStage || null,
   }));
@@ -85,6 +86,7 @@ function renderTab3UniversalMcResult(res) {
   </tr></thead>`;
 
   el.innerHTML = `
+    <div class="alert-item mb-8"><span class="badge b-warn">KUOTA ASING PERLU DICEK</span><div>Perbandingan ini memakai perkiraan kuota; aturan khusus kompetisi dan kewarganegaraan kedua belum diterapkan sepenuhnya.</div></div>
     <div style="background:var(--bg2);border:1px solid rgba(16,185,129,.45);border-radius:10px;padding:10px 12px;margin-bottom:8px">
       <div class="flex-between" style="gap:8px;flex-wrap:wrap">
         <div>
@@ -135,7 +137,7 @@ function runTab3UniversalMC(iterOverride) {
   const rawAct = (D.meta && D.meta.isCustomFormation && D.meta.activeFormationRaw) ? D.meta.activeFormationRaw : null;
   runner.run('runUniversalFormationMonteCarlo', slimRosterForMc(), {
     iterationsPerForm: n,
-    foreignCap: (D.meta && D.meta.foreignCap) || 7,
+    foreignCap: D.meta?.foreignCap ?? 7,
     userCountry: (D.meta && D.meta.country) || '',
     repLevel: (D.meta && D.meta.repLevel) !== undefined ? D.meta.repLevel : 3,
     rotationMode: xiMode === 'rot',
@@ -441,6 +443,11 @@ function renderTab3Pitch() {
   const diffEl = document.getElementById('t3-rot-diff');
   if (diffEl) {
     const fNote = (CFG && CFG.FORMATION_NOTES && CFG.FORMATION_NOTES[res.baseFormation || fk]) || '';
+    const foreignBanner = res.foreignRuleScope === 'nationality-cap-approximation'
+      ? '<div class="alert-item mb-8"><span class="badge b-warn">ATURAN ASING PERLU DICEK</span><div>Kuota memakai pendekatan nasionalitas. Pengecualian kompetisi dan kewarganegaraan kedua belum dipastikan.</div></div>' : '';
+    const validityBanner = res.valid === false
+      ? `<div class="alert-item CRITICAL mb-8"><span class="badge b-crit">XI BELUM LENGKAP</span><div>Slot kosong: ${esc((res.missingSlots || []).map(x => x.slot).join(', '))}. Periksa kiper, ketersediaan dan kuota.</div></div>`
+      : '';
     const bugBanner = res.hasFormationBug && res.formationBugInfo
       ? `<div class="alert-item CRITICAL mb-8"><span class="badge b-crit">BUG 3-4-3 (#34992)</span><div style="font-size:11px"><b>${esc(res.formationBugInfo.title)}:</b> ${esc(res.formationBugInfo.desc)}</div></div>`
       : (fNote ? `<div class="alert-item mb-8" style="border-color:rgba(56,189,248,.45)"><span class="badge b-info">CATATAN 4-2-4</span><div style="font-size:11px">${esc(fNote)}</div></div>` : '');
@@ -452,15 +459,15 @@ function renderTab3Pitch() {
           const outHtml = pout ? ` ⇄ <a class="clickable-name c-muted" onclick="openPlayerDrawer('roster','${escJs(pout.id)}')">${esc(pout.name)} ↓</a> (${pout.energy}%)` : '';
           return inHtml + outHtml;
         }).join(' &nbsp;·&nbsp; ');
-        diffEl.innerHTML = bugBanner + `<div class="rot-diff-banner">
+        diffEl.innerHTML = validityBanner + foreignBanner + bugBanner + `<div class="rot-diff-banner">
           <b>🔄 Diff Rotation XI (${rotInPlayers.length} dirotasi • Skor ${bestRef.avg} → ${res.avg}):</b><br/>
           <div style="margin-top:3px">${pairs}</div>
         </div>`;
       } else {
-        diffEl.innerHTML = bugBanner + `<div class="rot-diff-banner">🔄 Seluruh starter Best XI dalam kondisi bugar &amp; aman kartu — belum ada rotasi wajib untuk formasi ini.</div>`;
+        diffEl.innerHTML = validityBanner + foreignBanner + bugBanner + `<div class="rot-diff-banner">🔄 Seluruh starter Best XI dalam kondisi bugar &amp; aman kartu — belum ada rotasi wajib untuk formasi ini.</div>`;
       }
     } else {
-      diffEl.innerHTML = bugBanner;
+      diffEl.innerHTML = validityBanner + foreignBanner + bugBanner;
     }
   }
 

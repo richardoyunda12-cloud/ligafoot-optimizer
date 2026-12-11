@@ -1294,9 +1294,9 @@
       const isUser = tid === userId;
       const ctry = String((tObj && tObj.country) || cm.country || (isUser ? userCountry : '') || '').toUpperCase();
       const fkRaw = (tObj && tObj.formation) ? String(tObj.formation) : '4-3-3';
-      const fk = fkRaw.split('~')[0] || '4-3-3';
+      const fk = fkRaw || '4-3-3';
       const roster = tObj ? (R.extractTeamRoster(tObj, staticPlayers, isUser, tid, name, ctry, 1).roster || []) : [];
-      const xi = T.solveBestXi(roster, fk, isUser ? foreignCap : 99, isUser ? userCountry : '');
+      const xi = T.solveBestXi(roster, fk, isUser ? foreignCap : 99, isUser ? userCountry : '', null, false, 3, isUser);
       const powH = T.computeEngineSectorPower(xi, xi.formation, { isHome: true, crowdOver70: true, style: 'Balanced', marking: 'Light' });
       const powA = T.computeEngineSectorPower(xi, xi.formation, { isHome: false, crowdOver70: true, style: 'Balanced', marking: 'Light' });
       const entry = { id: tid, name, isUser, xi: xi.avgScore, powH, powA };
@@ -1468,7 +1468,8 @@
       : ((rawActiveFormation in C.FORMATIONS) ? rawActiveFormation : '4-3-3');
 
     const foreignLims = U.getForeignLimit(userCountry);
-    const foreignCap = C.FOREIGN_FIELD_LIMITS[userCountry] || foreignLims.field || 7;
+    const foreignLimitsOff = Boolean((save.gameOptions && save.gameOptions.foreignLimitsOff) || uTeam.foreignLimitsOff);
+    const foreignCap = foreignLimitsOff ? 11 : (C.FOREIGN_FIELD_LIMITS[userCountry] ?? foreignLims.field ?? 7);
     const foreignMax = foreignLims.max || 9;
     const foreignSquadMax = foreignLims.squadMax || null;
 
@@ -3064,8 +3065,10 @@
     const data = {
       cfg: C.getClientConfig(),
       meta: {
-        version: 'v8.21.0 Web PWA (Engine v1.2.0 • OTA 3.0.2 Verified)',
+        version: 'v8.22.0 Web PWA (Engine v1.2.0 • OTA 3.1.0 ? pemeriksaan parsial)',
         realScale: isRealScale,
+        fieldCurve: C._activeFieldCurve,
+        foreignLimitsOff,
         avgTop11Force: U.roundTo(avg11Senior, 2),
         generatedAt,
         parseSec,

@@ -238,6 +238,8 @@
   }
 
   function runWonderkidFarmSim(leagueInput, userRoster = [], bTeamRoster = [], meta = {}, opts = {}) {
+    if (meta.realScale !== undefined) C._activeRealScale = Boolean(meta.realScale);
+    if (meta.fieldCurve !== undefined) C._activeFieldCurve = U.safeInt(meta.fieldCurve, 1);
     const numGems = U.clamp(U.safeInt(opts.numGems, 4), 1, 5);
     const weakXiCutoff = U.safeNum(opts.weakXiCutoff, 45);
     const iterations = U.clamp(U.safeInt(opts.iterations, 3000), 200, 10000);
@@ -281,9 +283,9 @@
         seenGemIds.add(gem.id);
         replacedSlotIdx.add(bestIdx);
         const slot = farmSlots[bestIdx];
-        const compat = T.slotCompatFactor(gem.pos, slot.slot);
-        const effScore = U.roundTo(U.safeNum(gem.force, 20) * compat, 2);
-        farmSlots[bestIdx] = { ...slot, player: gem, score: effScore };
+        const ev = T.evalPlayerForSlot(gem, slot.slot, true, U.safeInt(meta.repLevel, 3), slot.ruleId, true);
+        farmSlots[bestIdx] = { ...slot, player: gem, score: ev.score, engineScore: ev.engineScore,
+          pickScore: ev.pickScore, compat: ev.compat, wrongFoot: ev.wrongFoot, fitStatus: ev.fitStatus };
         selectedGems.push(gem);
       }
     }
@@ -370,6 +372,8 @@
 
   function runTransferPortfolioOpt(input, opts = {}) {
     const inp = (input && typeof input === 'object') ? input : {};
+    if (inp.meta && inp.meta.realScale !== undefined) C._activeRealScale = Boolean(inp.meta.realScale);
+    if (inp.meta && inp.meta.fieldCurve !== undefined) C._activeFieldCurve = U.safeInt(inp.meta.fieldCurve, 1);
     const roster = Array.isArray(inp.roster) ? inp.roster : [];
     const scoutPool = Array.isArray(inp.scoutPool) ? inp.scoutPool : [];
     const meta = (inp.meta && typeof inp.meta === 'object') ? inp.meta : {};
@@ -389,6 +393,7 @@
     if (!roster.length || !scoutPool.length) return [];
 
     const baseXi = T.solveBestXi(roster, fk, fCap, hc);
+    if (!baseXi.valid) return [];
     const starterIds = new Set((baseXi.xi || []).map(s => s.player && s.player.id).filter(Boolean));
     const curForeign = roster.filter(p => Boolean(hc && p.nationality && !U.sameCountry(p.nationality, hc))).length;
     const gkCount = roster.filter(p => p.pos === 'G').length;
@@ -521,6 +526,7 @@
         const sellIds = new Set(sells.map(x => x.p.id));
         const trialRoster = rosterClean.filter(p => !sellIds.has(p.id)).concat(buys.map(b => b.simPlayer));
         const newXi = T.solveBestXi(trialRoster, fk, fCap, hc);
+        if (!newXi.valid) continue;
         const deltaXi = U.roundTo(newXi.avgScore - baseXi.avgScore, 2);
 
         if (mode === 'WIN' && deltaXi <= 0.05 && !buys.some(b => holeSet.has(b.pos))) continue;
@@ -586,7 +592,7 @@
     const toRawScale = (v) => {
       const n = U.safeNum(v, 30);
       if (!C._activeRealScale) return n;
-      return n > 99 ? (85 + (n - 99) * 15) : Math.max(1, U.fromScale100(n, C._activeFieldCurve || 2));
+      return Math.max(1, U.fieldForce(n, true, C._activeFieldCurve || 2));
     };
     const pickSec = (pow, fStr) => {
       const src = (pow && pow.engineSec) ? pow.engineSec : null;
@@ -918,6 +924,7 @@
     let maxScore = 0;
     for (const fk of formKeys) {
       const xi = T.solveBestXi(list, fk, foreignCap, userCountry, null, rotationMode, repLevel, true);
+      if (!xi.valid) throw new Error('Tidak dapat membentuk XI lengkap sesuai batas yang tersedia. Periksa pemain, kiper dan kuota asing.');
       xiMap[fk] = xi;
       if (!xi.hasFormationBug && xi.totalScore > maxScore) maxScore = xi.totalScore;
     }
@@ -1157,19 +1164,13 @@
     const xiAll = {};
     for (const fk of allFormKeys) {
       const xi = T.solveBestXi(list, fk, foreignCap, userCountry, excludeIds, safeRotate, repLevel, true);
+      if (!xi.valid) throw new Error('Tidak dapat membentuk XI lengkap sesuai batas yang tersedia. Periksa pemain, kiper dan kuota asing.');
       xiAll[fk] = xi;
       if (!xi.hasFormationBug && xi.totalScore > maxFormScore) maxFormScore = xi.totalScore;
     }
 
-    const seedCands = [
-      opts.recFormation, actRaw, '3-2-2-3 WM', '3-4-1-2', '3-5-2', '4-3-3', '4-2-3-1', '4-4-2', '4-3-3 Tiki', '4-2-1-3 Gegen', '5-3-2 Catenaccio',
-    ].filter(Boolean);
-    const candForms = [];
-    for (const f of seedCands) {
-      if ((f in xiAll) && !candForms.includes(f) && !xiAll[f].hasFormationBug) candForms.push(f);
-      if (candForms.length >= 7) break;
-    }
-    if (!candForms.length && allFormKeys.length) candForms.push(allFormKeys[0]);
+    // Screen every official formation plus the active custom formation.
+    const candForms = allFormKeys.filter(f => xiAll[f] && xiAll[f].valid);
 
     const healthy = list.filter(p => !p.injured && !p.suspended).sort((a, b) => (b.force || 0) - (a.force || 0));
     const top11 = healthy.length >= 11 ? healthy.slice(0, 11) : list.slice(0, 11);
@@ -1363,6 +1364,8 @@
     return {
       iterations,
       combosTested: comboDefs.length,
+      formationsScreened: candForms.length,
+      searchScope: 'all-formations-pruned-tactical-combinations',
       elapsedMs: Math.round(t1 - t0),
       aiStyleProbs: aiProbs,
       best,

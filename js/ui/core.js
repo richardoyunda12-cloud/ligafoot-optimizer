@@ -232,7 +232,7 @@ function solveBestXiJS(formKey, rotMode) {
   if (window.LFEngine && LFEngine.tactics && typeof LFEngine.tactics.solveBestXi === 'function') {
     const repLv = (D.meta && D.meta.repLevel) !== undefined ? D.meta.repLevel : 3;
     const res = LFEngine.tactics.solveBestXi(
-      D.roster || [], fk, (D.meta && D.meta.foreignCap) || 7,
+      D.roster || [], fk, D.meta?.foreignCap ?? 7,
       (D.meta && D.meta.country) || '', null, Boolean(rotMode), repLv
     );
     const xi = (res.xi || []).map(a => ({
@@ -250,6 +250,9 @@ function solveBestXiJS(formKey, rotMode) {
       formation: res.formation || fk,
       baseFormation: res.baseFormation || fk.split('~')[0],
       isCustom: Boolean(res.isCustom || isCustom),
+      valid: res.valid,
+      missingSlots: res.missingSlots || [],
+      foreignRuleScope: res.foreignRuleScope,
       atkMod: res.atkMod,
       defMod: res.defMod,
       xi,
@@ -300,7 +303,7 @@ function buildBadgeTips() {
     TRAP: 'Jebakan Potensi: Potential tampilan jauh lebih tinggi daripada PotCap asli (≥4 poin) — pertumbuhannya bakal mentok lebih cepat!',
     GEM: 'Hidden Gem / Permata Tersembunyi: PotCap asli lebih tinggi dari tampilan atau punya ruang tumbuh sangat besar.',
     SGEM: 'Super Gem: Wonderkid muda (≤22 thn) non-trap & non-stack-clash dengan PotCap ≥70 dan ruang tumbuh ≥15–20 Force!',
-    GOD: 'Kombinasi Skill Stack kelas atas (efek kedua skill menumpuk penuh di Match Engine).',
+    GOD: 'Grade perkiraan optimizer untuk kombinasi skill; efek sebenarnya bergantung posisi dan situasi pertandingan.',
     LOCAL: 'Pemain domestik (satu negara dengan klubmu) — tidak memakan kuota pemain asing & adaptasi 2x lebih cepat!',
     INJ: 'Pemain sedang cedera.',
     F9: 'False Nine: pasang pada 1 pemain ST/SS/CAM di lini depan untuk turun membantu lini tengah (-40% bobot ATK-nya → +50% ke MID jika punya PAS/PLY, atau +35% tanpa PAS/PLY). Tidak tersedia untuk winger (LW/RW); ideal saat lini depan ≥2 penyerang.',
@@ -756,7 +759,7 @@ function openPlayerDrawer(kind, id) {
       </div>
       <div class="pill-row">
         <span class="badge ${actB}">${esc(p.action)}</span>
-        ${p.coachBond === 'i' ? `<span class="badge b-ok">💚 IDOL (−15% Gaji)</span>` : (p.coachBond === 'd' ? `<span class="badge b-crit">💔 FOE (+30% Gaji)</span>` : (p.nearIdolGamesLeft > 0 ? `<span class="badge b-sky">💚 ${15 - p.nearIdolGamesLeft}/15 laga → Idol</span>` : ''))}
+        ${p.coachBond === 'idol' ? `<span class="badge b-ok">💚 IDOL (−15% Gaji)</span>` : (p.coachBond === 'foe' ? `<span class="badge b-crit">💔 FOE (+30% Gaji)</span>` : (p.nearIdolGamesLeft > 0 ? `<span class="badge b-sky">💚 ${15 - p.nearIdolGamesLeft}/15 laga → Idol</span>` : ''))}
         ${(p.endingSaleMul && p.endingSaleMul < 1) ? `<span class="badge b-warn">⏳ EndSale ${Math.round(p.endingSaleMul * 100)}%</span>` : ''}
         ${p.injured ? `<span class="badge b-crit">🏥 Cedera ${p.injuryDays}d</span>` : ''}
         ${p.fineSlump > 0 ? `<span class="badge b-crit">SLUMP -${p.fineSlumpPct}% (${p.fineSlumpDays}d)</span>` : ''}
@@ -843,10 +846,10 @@ function openPlayerDrawer(kind, id) {
         <div class="drawer-kv"><span>Aksi Kontrak Instan (3Th)</span><span class="mono">${p.contractDays <= 10
           ? `<b class="c-red">Zona Terlambat (+20%) → pakai Loophole Auto-Renew 0% (${fmtM(p.salary)}/bln)</b>`
           : (p.contractDays < 60
-            ? `<b class="c-green">GOLDEN 11–59h → ~${fmtM(p.renew3yrWinEst || Math.round(p.salary * 0.88 * (p.bondWageMul || 1)))}/bln (−12%${p.coachBond === 'i' ? ' · Idol -15%' : ''})</b>`
+            ? `<b class="c-green">GOLDEN 11–59h → ~${fmtM(p.renew3yrWinEst || Math.round(p.salary * 0.88 * (p.bondWageMul || 1)))}/bln (−12%${p.coachBond === 'idol' ? ' · Idol -15%' : ''})</b>`
             : `<b class="c-amber">Renew ≥60h (+5% = ${fmtM(p.renew3yrWinEst || Math.round(p.salary * 1.05 * (p.bondWageMul || 1)))}/bln)${p.contractDays <= 90 ? ' — tunggu 59h' : ''}</b>`)}</span></div>
         ${p.renewBonus30Est ? `<div class="drawer-kv"><span>Opsi DP Bonus −30% Gaji (1.2×)</span><span class="mono c-sky">Gaji jadi <b>${fmtM(p.renewBonus30Est.minimum)}/bln</b> (DP ${fmtM(p.renewBonus30Est.bonusCost)})</span></div>` : ''}
-        <div class="drawer-kv"><span>Coach Bond &amp; Kuota Gaji</span><span class="mono">${p.coachBond === 'i' ? '<b class="c-green">IDOL (0.85× gaji)</b>' : (p.coachBond === 'd' ? '<b class="c-red">FOE (1.30× gaji)</b>' : `<span class="c-muted">Netral (${p.coachBondSeasons || 0}/2 msm)</span>`)} · <span class="${p.salaryCutLocked ? 'c-red' : 'c-green'}">Potong ${p.salaryCuts || 0}/1</span></span></div>
+        <div class="drawer-kv"><span>Coach Bond &amp; Kuota Gaji</span><span class="mono">${p.coachBond === 'idol' ? '<b class="c-green">IDOL (0.85× gaji)</b>' : (p.coachBond === 'foe' ? '<b class="c-red">FOE (1.30× gaji)</b>' : `<span class="c-muted">Netral (${p.coachBondSeasons || 0}/2 msm)</span>`)} · <span class="${p.salaryCutLocked ? 'c-red' : 'c-green'}">Potong ${p.salaryCuts || 0}/1</span></span></div>
         <div class="drawer-kv"><span>Gaji Bulanan (Lantai ${Math.round((p.salaryFloorFactor || 0.90) * 100)}%)</span><b class="mono">${fmtM(p.salary)}/bln</b></div>
         ${p.benchCutSave ? `<div class="drawer-kv"><span>Trik Bangku Cadangan</span><b class="mono c-sky">Cadangan -12% floor → Hemat -${fmtM(p.benchCutSave)}/bln</b></div>` : ''}
         <div class="drawer-kv"><span>Market Value &amp; Ending Sale</span><span class="mono">${fmtM(p.marketValue)}${(p.endingSaleMul && p.endingSaleMul < 1) ? ` <b class="c-amber">(≤365h: ${Math.round(p.endingSaleMul * 100)}% → ${fmtM(p.effSellDialogMV)})</b>` : ''}${p.injured ? ` <b class="c-red">(Cedera ${Math.round((p.injurySaleMul || 1) * 100)}%)</b>` : ''}</span></div>

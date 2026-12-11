@@ -109,6 +109,26 @@
     return pts[pts.length - 1][0];
   }
 
+  // Match field curve is distinct from the inverse rating curve used by economy.
+  const FIELD_CURVE_V1 = [[1,.5],[30,1.5],[40,3],[50,5],[55,8],[60,12],[65,16.5],[70,20],[75,25.5],[77.5,31],[80,36],[82.5,40],[85,44],[87.5,48.5],[90,53],[92,57.5],[94,62.5],[96,68],[98,75],[99,85],[100,100]];
+  const FIELD_CURVE_V2 = [[1,0],[8,4],[15,8],[24,12],[35,17],[42,20],[52,24],[61,27],[70,29], ...FIELD_CURVE_V1.filter(p => p[0] >= 77.5)];
+  function fieldForce(value, realScale, curveVer) {
+    const v = safeNum(value, 0);
+    const rs = realScale !== undefined ? Boolean(realScale) : Boolean(C && C._activeRealScale);
+    if (!rs) return v;
+    const cv = curveVer !== undefined ? Number(curveVer) : Number(C._activeFieldCurve || 1);
+    const pts = cv === 2 ? FIELD_CURVE_V2 : FIELD_CURVE_V1;
+    const x = Math.min(100, v);
+    if (x <= pts[0][0]) return pts[0][1];
+    for (let i = 1; i < pts.length; i++) {
+      if (x <= pts[i][0]) {
+        const [x0, y0] = pts[i - 1], [x1, y1] = pts[i];
+        return y0 + (x - x0) * (y1 - y0) / (x1 - x0);
+      }
+    }
+    return pts[pts.length - 1][1];
+  }
+
   function legacyForce(val, realScale, curveVer) {
     const rs = realScale !== undefined ? Boolean(realScale) : Boolean(C && C._activeRealScale);
     const v = safeNum(val, 0);
@@ -1146,6 +1166,7 @@
     getSellWarnAge,
     toScale100,
     fromScale100,
+    fieldForce,
     legacyForce,
     saveForce,
     getOverCapLimit,

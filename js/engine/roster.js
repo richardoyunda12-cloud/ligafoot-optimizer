@@ -392,7 +392,9 @@
     const gameUiStalled = Boolean(force < potCap && age < declineAge && growthFrac >= 1);
     const stackNote = stackInfo.nonStack
       ? 'Skill duplikat (tidak menumpuk di Match Engine v1.2.0)'
-      : `Kombinasi skill memberi +${stackInfo.stackPct}% kontribusi sektor (Grade ${stackInfo.grade})`;
+      : (pos === 'G'
+        ? `Skill kiper memberi +${stackInfo.stackPct}% pengali penyelamatan (grade optimizer ${stackInfo.grade})`
+        : `Kombinasi skill memberi +${stackInfo.stackPct}% kontribusi sektor posisi alami (grade optimizer ${stackInfo.grade}); efek lain bergantung situasi`);
 
     return {
       id: pid,
