@@ -39,7 +39,7 @@ for(const [name,rules] of Object.entries(native.slots['3'])) {
   for(const rule of C.FORMATION_RULE_SLOTS[name]) actual[C.RULE_SLOT_INFO[rule].sec]++;
   assert.deepStrictEqual(actual,expected,name);formationsChecked++;
 }
-assert.equal(formationsChecked,25);
+assert.equal(formationsChecked,28);
 // With only one foreign place, reserve it for the only foreign outfielder;
 // a stronger foreign goalkeeper must not consume the quota.
 const tricky=positions.map(make).filter(p=>p.pos!=='ATA');

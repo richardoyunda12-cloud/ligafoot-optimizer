@@ -1,0 +1,506 @@
+{
+  "4-4-2": {
+    "name": "4-4-2",
+    "slots": [
+      "G",
+      "LD",
+      "ZD",
+      "ZE",
+      "LE",
+      "VOL",
+      "VOL",
+      "MA",
+      "MA",
+      "ATA",
+      "ATA"
+    ],
+    "atkMod": 0,
+    "defMod": 0
+  },
+  "4-4-2 def.": {
+    "name": "4-4-2 def.",
+    "slots": [
+      "G",
+      "LD",
+      "ZD",
+      "ZE",
+      "LE",
+      "VOL",
+      "VOL",
+      "VOL",
+      "MA",
+      "ATA",
+      "ATA"
+    ],
+    "atkMod": -3,
+    "defMod": 5
+  },
+  "4-4-2 ofe.": {
+    "name": "4-4-2 ofe.",
+    "slots": [
+      "G",
+      "LD",
+      "ZD",
+      "ZE",
+      "LE",
+      "VOL",
+      "MA",
+      "MA",
+      "MA",
+      "ATA",
+      "ATA"
+    ],
+    "atkMod": 5,
+    "defMod": -4
+  },
+  "4-3-3": {
+    "name": "4-3-3",
+    "slots": [
+      "G",
+      "LD",
+      "ZD",
+      "ZE",
+      "LE",
+      "VOL",
+      "MC",
+      "MC",
+      "PD",
+      "PE",
+      "ATA"
+    ],
+    "atkMod": 3,
+    "defMod": -2
+  },
+  "4-3-3 def.": {
+    "name": "4-3-3 def.",
+    "slots": [
+      "G",
+      "LD",
+      "ZD",
+      "ZE",
+      "LE",
+      "VOL",
+      "VOL",
+      "MA",
+      "PD",
+      "PE",
+      "ATA"
+    ],
+    "atkMod": 0,
+    "defMod": 3
+  },
+  "4-3-3 ofe.": {
+    "name": "4-3-3 ofe.",
+    "slots": [
+      "G",
+      "LD",
+      "ZD",
+      "ZE",
+      "LE",
+      "VOL",
+      "MC",
+      "MA",
+      "PD",
+      "PE",
+      "ATA"
+    ],
+    "atkMod": 5,
+    "defMod": -4
+  },
+  "4-2-3-1": {
+    "name": "4-2-3-1",
+    "slots": [
+      "G",
+      "LD",
+      "ZD",
+      "ZE",
+      "LE",
+      "VOL",
+      "VOL",
+      "MA",
+      "MA",
+      "MA",
+      "ATA"
+    ],
+    "atkMod": 2,
+    "defMod": 0
+  },
+  "4-2-3-1 Alas": {
+    "name": "4-2-3-1 Alas",
+    "slots": [
+      "G",
+      "LD",
+      "ZD",
+      "ZE",
+      "LE",
+      "VOL",
+      "VOL",
+      "PE",
+      "MA",
+      "PD",
+      "ATA"
+    ],
+    "atkMod": 3,
+    "defMod": -1
+  },
+  "4-5-1": {
+    "name": "4-5-1",
+    "slots": [
+      "G",
+      "LD",
+      "ZD",
+      "ZE",
+      "LE",
+      "PE",
+      "VOL",
+      "VOL",
+      "PD",
+      "MA",
+      "ATA"
+    ],
+    "atkMod": -2,
+    "defMod": 3
+  },
+  "4-1-4-1": {
+    "name": "4-1-4-1",
+    "slots": [
+      "G",
+      "LD",
+      "ZD",
+      "ZE",
+      "LE",
+      "VOL",
+      "MC",
+      "MC",
+      "PD",
+      "PE",
+      "ATA"
+    ],
+    "atkMod": -2,
+    "defMod": 3
+  },
+  "4-2-4": {
+    "name": "4-2-4",
+    "slots": [
+      "G",
+      "LD",
+      "ZD",
+      "ZE",
+      "LE",
+      "VOL",
+      "VOL",
+      "PD",
+      "PE",
+      "ATA",
+      "ATA"
+    ],
+    "atkMod": 5,
+    "defMod": -5
+  },
+  "4-4-1-1": {
+    "name": "4-4-1-1",
+    "slots": [
+      "G",
+      "LD",
+      "ZD",
+      "ZE",
+      "LE",
+      "MC",
+      "MC",
+      "PD",
+      "PE",
+      "SA",
+      "ATA"
+    ],
+    "atkMod": 1,
+    "defMod": 0
+  },
+  "5-4-1": {
+    "name": "5-4-1",
+    "slots": [
+      "G",
+      "LD",
+      "ZD",
+      "ZD",
+      "ZE",
+      "LE",
+      "VOL",
+      "VOL",
+      "MA",
+      "MA",
+      "ATA"
+    ],
+    "atkMod": -3,
+    "defMod": 5
+  },
+  "5-3-2": {
+    "name": "5-3-2",
+    "slots": [
+      "G",
+      "LD",
+      "ZD",
+      "ZD",
+      "ZE",
+      "LE",
+      "VOL",
+      "MA",
+      "MA",
+      "ATA",
+      "ATA"
+    ],
+    "atkMod": -1,
+    "defMod": 3
+  },
+  "3-5-2": {
+    "name": "3-5-2",
+    "slots": [
+      "G",
+      "ZD",
+      "ZD",
+      "ZE",
+      "PE",
+      "VOL",
+      "VOL",
+      "PD",
+      "MA",
+      "ATA",
+      "ATA"
+    ],
+    "atkMod": 1,
+    "defMod": -1
+  },
+  "3-4-3": {
+    "name": "3-4-3",
+    "slots": [
+      "G",
+      "ZD",
+      "ZD",
+      "ZE",
+      "PE",
+      "VOL",
+      "VOL",
+      "PD",
+      "ATA",
+      "ATA",
+      "ATA"
+    ],
+    "atkMod": 5,
+    "defMod": -4
+  },
+  "3-4-1-2": {
+    "name": "3-4-1-2",
+    "slots": [
+      "G",
+      "ZD",
+      "ZD",
+      "ZE",
+      "PE",
+      "VOL",
+      "MA",
+      "PD",
+      "SA",
+      "ATA",
+      "ATA"
+    ],
+    "atkMod": 2,
+    "defMod": -1
+  },
+  "3-4-2-1": {
+    "name": "3-4-2-1",
+    "slots": [
+      "G",
+      "ZD",
+      "ZD",
+      "ZE",
+      "PE",
+      "VOL",
+      "MC",
+      "PD",
+      "MA",
+      "SA",
+      "ATA"
+    ],
+    "atkMod": 0,
+    "defMod": 0
+  },
+  "3-2-4-1": {
+    "name": "3-2-4-1",
+    "slots": [
+      "G",
+      "ZD",
+      "ZD",
+      "ZE",
+      "VOL",
+      "VOL",
+      "PD",
+      "PE",
+      "MA",
+      "SA",
+      "ATA"
+    ],
+    "atkMod": 3,
+    "defMod": -2
+  },
+  "3-3-4": {
+    "name": "3-3-4",
+    "slots": [
+      "G",
+      "ZD",
+      "ZD",
+      "ZE",
+      "VOL",
+      "MC",
+      "MA",
+      "PE",
+      "PD",
+      "ATA",
+      "ATA"
+    ],
+    "atkMod": 5,
+    "defMod": -4
+  },
+  "4-3-3 Tiki": {
+    "name": "4-3-3 Tiki",
+    "slots": [
+      "G",
+      "LD",
+      "ZD",
+      "ZE",
+      "LE",
+      "VOL",
+      "MC",
+      "MA",
+      "PD",
+      "PE",
+      "SA"
+    ],
+    "atkMod": 2,
+    "defMod": -1
+  },
+  "4-3-3 Total": {
+    "name": "4-3-3 Total",
+    "slots": [
+      "G",
+      "LD",
+      "ZD",
+      "ZE",
+      "LE",
+      "MC",
+      "MC",
+      "MC",
+      "PD",
+      "PE",
+      "ATA"
+    ],
+    "atkMod": 2,
+    "defMod": -1
+  },
+  "4-2-1-3 Gegen": {
+    "name": "4-2-1-3 Gegen",
+    "slots": [
+      "G",
+      "LD",
+      "ZD",
+      "ZE",
+      "LE",
+      "VOL",
+      "VOL",
+      "MA",
+      "PD",
+      "PE",
+      "ATA"
+    ],
+    "atkMod": 3,
+    "defMod": -2
+  },
+  "3-2-2-3 WM": {
+    "name": "3-2-2-3 WM",
+    "slots": [
+      "G",
+      "ZD",
+      "ZD",
+      "ZE",
+      "VOL",
+      "VOL",
+      "MA",
+      "MA",
+      "PD",
+      "PE",
+      "ATA"
+    ],
+    "atkMod": 3,
+    "defMod": -3
+  },
+  "5-3-2 Catenaccio": {
+    "name": "5-3-2 Catenaccio",
+    "slots": [
+      "G",
+      "LD",
+      "ZD",
+      "ZD",
+      "ZE",
+      "LE",
+      "VOL",
+      "VOL",
+      "MC",
+      "ATA",
+      "ATA"
+    ],
+    "atkMod": -3,
+    "defMod": 4
+  },
+  "3-5-2 Conte": {
+    "name": "3-5-2 Conte",
+    "slots": [
+      "G",
+      "ZD",
+      "ZD",
+      "ZE",
+      "PE",
+      "VOL",
+      "MC",
+      "PD",
+      "MA",
+      "ATA",
+      "ATA"
+    ],
+    "atkMod": 2,
+    "defMod": -1
+  },
+  "4-2-4 Joga": {
+    "name": "4-2-4 Joga",
+    "slots": [
+      "G",
+      "LD",
+      "ZD",
+      "ZE",
+      "LE",
+      "VOL",
+      "MA",
+      "PD",
+      "PE",
+      "SA",
+      "ATA"
+    ],
+    "atkMod": 5,
+    "defMod": -4
+  },
+  "4-3-3 Tridente": {
+    "name": "4-3-3 Tridente",
+    "slots": [
+      "G",
+      "LD",
+      "ZD",
+      "ZE",
+      "LE",
+      "VOL",
+      "MC",
+      "MC",
+      "PD",
+      "PE",
+      "ATA"
+    ],
+    "atkMod": 4,
+    "defMod": -3
+  }
+}

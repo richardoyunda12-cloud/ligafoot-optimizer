@@ -50,4 +50,22 @@ const adapting={id:'p',force:80,position:'MC',pos:'MC',foot:'D',clubId:'ai',club
 const nativeAdapt=execute(21263,[adapting,9,false,3,null,new Set(),0],[imported])*10;
 const localAdapt=T.evalPlayerForSlot(adapting,'LE',true,3,5,false);
 assert.strictEqual(localAdapt.engineScore,nativeAdapt);assert.strictEqual(localAdapt.wrongFoot,false);
+// Every official formation slot is compared with the OTA player-value bytecode.
+const defs=require(path.join(root,'formation_definitions.json'));
+imported[1][2].adaptingPos=()=>null;imported[1][2].adaptStage=()=>null;
+let checked=0;const mismatches=[];
+for(const [name,def] of Object.entries(defs)) {
+  assert.deepStrictEqual(C.FORMATIONS[name],def.slots,name);
+  assert.deepStrictEqual(C.FORMATION_MODS[name],{atkMod:def.atkMod,defMod:def.defMod},name);
+  const rawRules=forms.slots[3][name];
+  for(let i=0;i<11;i++)for(const pos of ['G','LD','LE','ZD','ZE','VOL','MC','MA','PD','PE','ATA','SA'])for(const foot of ['D','E','A']) {
+    const player={id:'p',force:80,position:pos,pos,foot,clubId:'ai',clubRep:60,skill1:'',skill2:'',s1:'',s2:'',energy:100};
+    const native=execute(21263,[player,rawRules[i],false,3,null,new Set(),0],[imported])*10;
+    const actual=T.evalPlayerForSlot(player,def.slots[i],true,3,C.FORMATION_RULE_SLOTS[name][i],false).engineScore;
+    if(Math.abs(native-actual)>1e-8 && mismatches.length<12)mismatches.push({name,i,pos,foot,raw:rawRules[i],rule:C.FORMATION_RULE_SLOTS[name][i],native,actual});
+    checked++;
+  }
+}
+assert.deepStrictEqual(mismatches,[],JSON.stringify(mismatches));
+console.log(`PASS: ${checked} formation-slot/player/foot cases against OTA bytecode`);
 console.log('PASS: native field curves (398 inputs), slot penalties, skills, TOP and idol fixtures');

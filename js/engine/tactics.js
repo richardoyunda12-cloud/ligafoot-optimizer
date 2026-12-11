@@ -612,7 +612,7 @@
         return 1.00; // #3639: Slot 10 & 17 wildcard (category: null) menerima pemain tanpa penalti OOP
       }
       if (ri.cat === 0 || targetSlot === 'G') {
-        return playerPos === 'G' ? 1.00 : 0.20;
+        return playerPos === 'G' ? 1.00 : 0.70;
       }
       if (playerPos === 'G') {
         return 0.70;
@@ -624,7 +624,7 @@
       return pCat5 === ri.cat ? 1.00 : 0.70;
     }
     if (targetSlot === 'G') {
-      return playerPos === 'G' ? 1.00 : 0.20;
+      return playerPos === 'G' ? 1.00 : 0.70;
     }
     if (playerPos === 'G') {
       return 0.70;
@@ -762,8 +762,9 @@
       : (compatList.includes(normPos) || (apDone ? compatList.includes(apDone) : false));
     const isWildcard = Boolean(ri && ri.wildcard);
     const fitStatus = isExact ? 'exact' : (isSlotCompat ? 'compat' : (isWildcard ? 'wildcard' : 'oop'));
-    const pickDelta = isExact ? 0.4 : (isSlotCompat ? 0.2 : (isWildcard ? 0.0 : -30.0));
-    const pickScore = engineScore + pickDelta;
+    // Compatibility and wrong-foot effects are already reflected in engineScore.
+    // Do not add invented positional penalties or bonuses to the optimizer.
+    const pickScore = engineScore;
 
     return {
       score,
@@ -1121,6 +1122,13 @@
     const source = 0, localNode = 1, foreignNode = 2, playerBase = 3;
     const slotBase = playerBase + avail.length, sink = slotBase + slots.length;
     const graph = Array.from({ length: sink + 1 }, () => []);
+    const sectorSeen = { D: 0, M: 0, A: 0 };
+    const slotWeights = ruleSlots.map(rule => {
+      const sec = C.RULE_SLOT_INFO[rule]?.sec;
+      if (sec === 'D' || sec === 'M') return ++sectorSeen[sec] <= 5 ? 0.6 : 0;
+      if (sec === 'A') return ++sectorSeen.A <= 3 ? 1 : 0;
+      return sec === 'G' ? 1 : 0;
+    });
     function edge(a, b, cap, cost, data = null) {
       const f = { to: b, rev: graph[b].length, cap, cost, data };
       const r = { to: a, rev: graph[a].length, cap: 0, cost: -cost, data: null };
@@ -1136,7 +1144,9 @@
         const slot = slots[j], rule = ruleSlots[j];
         if ((slot === 'G') !== (p.pos === 'G')) continue;
         const ev = evalPlayerForSlot(p, slot, true, repLevel, rule, isHuman);
-        let value = ev.pickScore;
+        // The match engine divides DEF/MID by five and ATK by three; X is
+        // discarded. Weight assignment by the actual sector contribution.
+        let value = ev.pickScore * slotWeights[j];
         if (rotationMode) {
           value += (U.safeNum(p.energy, 100) - 80) * 0.35;
           if (p.moodTier === 1 && U.safeNum(p.minPct, 100) < 12) value += 4.5;
@@ -2226,7 +2236,7 @@
       const optFocus = simC.xPts >= simW.xPts ? 'Center' : 'Wings';
       const sim = optFocus === 'Center' ? simC : simW;
       const spec = resolveFormationSpec(fk);
-      const score = sim.xPts * 40.0 + res.avgScore * 0.05 - res.wrongFootCount * 0.45 - (res.hasFormationBug ? 18.0 : 0.0);
+      const score = sim.xPts * 40.0;
       return {
         key: spec.key,
         base: spec.base,
@@ -2451,10 +2461,8 @@
       const midVsMid = uPow.MID - oppPow.MID;
       const defVsAtk = uPow.DEF - oppPow.ATK;
 
-      // Penalti untuk bug #34992 (3-4-3 membuang slot ke-11 ke sektor 'X') & wrong-foot fullback
-      const bugPenalty = res.hasFormationBug ? -18.0 : 0.0;
-      const wfPenalty = res.wrongFootCount * 0.45;
-      const h2hScore = sim.xPts * 40.0 + res.avgScore * 0.05 - wfPenalty + bugPenalty;
+      // Slot loss and wrong-foot effects already enter the simulated sector powers.
+      const h2hScore = sim.xPts * 40.0;
 
       const enginePow = {
         ...uPow,

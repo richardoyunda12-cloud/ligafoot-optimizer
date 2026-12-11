@@ -1483,7 +1483,7 @@
       : null;
 
 
-    prog(25, `Membedah skuad ${userName} & menghitung Best XI (16 formasi)...`);
+    prog(25, `Membedah skuad ${userName} & menghitung Best XI (28 formasi)...`);
     const { roster: userRoster, youth: userYouth } = R.extractTeamRoster(
       uTeam, staticPlayers, true, userId, userName, userCountry, userDiv
     );
@@ -3076,7 +3076,7 @@
     const data = {
       cfg: C.getClientConfig(),
       meta: {
-        version: 'v8.22.0 Web PWA (Engine v1.2.0 • OTA 3.1.0 ? pemeriksaan parsial)',
+        version: 'v8.23.0 Web PWA (Engine v1.2.0 • OTA 3.1.0 ? pemeriksaan parsial)',
         realScale: isRealScale,
         fieldCurve: C._activeFieldCurve,
         foreignLimitsOff,

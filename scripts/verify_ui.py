@@ -81,7 +81,7 @@ def run_desktop_checks(browser, url, save_path, expected_ver):
     page.evaluate("() => { goToView('t3', 't3-xi'); }")
     page.wait_for_selector('#t3-mc-body .tbl-wrap', timeout=8000)
     t3_form_txt = page.text_content('#t3-form-tbl') or ''
-    assert 'Great Fit' in t3_form_txt, 'Badge Great Fit tidak tampil di tabel 25 formasi Tab 3A'
+    assert 'Great Fit' in t3_form_txt, 'Badge Great Fit tidak tampil di tabel 28 formasi Tab 3A'
 
     # 1. Tab 3C: Pelacak Progresi Wonderkid + SVG + Selector + Scope Tabs
     page.evaluate("() => { goToView('t3', 't3-train'); }")

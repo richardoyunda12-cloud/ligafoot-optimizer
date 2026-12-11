@@ -730,65 +730,28 @@
   }
 
   function screenTacticalCombosMC(xi, fk, oppPow, opts) {
-    const {
-      allStyles, isHome, neutral, baseMarking, oppFocus, oppStyle, missMul, uCondOpts,
-    } = opts;
+    const { allStyles, isHome, neutral, oppFocus, oppStyle, missMul, uCondOpts } = opts;
     const f9Opts = getEligibleFalseNineListMC(xi);
-    const byStyle = [];
+    const bestByStyle = [];
     for (const st of allStyles) {
-      let bestBase = null;
-      for (const [line, pass] of LP_ALL_GRID) {
-        const uP = T.computeEngineSectorPower(xi, fk, {
-          isHome, neutral, crowdOver70: true, style: st, marking: baseMarking,
-          defenseLine: line, passStyle: pass, ...uCondOpts,
+      let best = null;
+      for (const [line, pass] of LP_ALL_GRID) for (const marking of MARKINGS_ALL) for (const f9 of f9Opts) {
+        const uPow = T.computeEngineSectorPower(xi, fk, {
+          isHome, neutral, crowdOver70: true, style: st, marking,
+          defenseLine: line, passStyle: pass, falseNineId: f9 ? f9.id : null, ...uCondOpts,
         });
         for (const focus of ['Center', 'Wings']) {
-          const sim = T.simulateMatchExpectation(uP, oppPow, {
+          const sim = T.simulateMatchExpectation(uPow, oppPow, {
             isHome, neutral, focus, oppFocus, style: st, oppStyle, missMul,
           });
-          if (!bestBase || sim.xPts > bestBase.xPts || (sim.xPts === bestBase.xPts && sim.winPct > bestBase.winPct)) {
-            bestBase = { fk, xi, st, line, pass, focus, marking: baseMarking, falseNine: null, uPow: uP, xPts: sim.xPts, winPct: sim.winPct };
+          if (!best || sim.xPts > best.xPts || (sim.xPts === best.xPts && sim.winPct > best.winPct)) {
+            best = { fk, xi, st, line, pass, focus, marking, falseNine: f9, uPow, xPts: sim.xPts, winPct: sim.winPct };
           }
         }
       }
-      if (bestBase) byStyle.push(bestBase);
+      if (best) bestByStyle.push(best);
     }
-    byStyle.sort((a, b) => (b.xPts - a.xPts) || (b.winPct - a.winPct));
-
-    // Refine top-3 styles across 3 Marking × False Nine (when eligible) × Attack Focus
-    const refined = [];
-    for (let i = 0; i < byStyle.length; i++) {
-      const base = byStyle[i];
-      if (i < 3) {
-        let bestRef = null;
-        for (const mk of MARKINGS_ALL) {
-          for (const f9 of f9Opts) {
-            const uP = T.computeEngineSectorPower(xi, fk, {
-              isHome, neutral, crowdOver70: true, style: base.st, marking: mk,
-              defenseLine: base.line, passStyle: base.pass,
-              falseNineId: f9 ? f9.id : null, ...uCondOpts,
-            });
-            for (const focus of ['Center', 'Wings']) {
-              const sim = T.simulateMatchExpectation(uP, oppPow, {
-                isHome, neutral, focus, oppFocus, style: base.st, oppStyle, missMul,
-              });
-              const minGain = f9 && (!bestRef || !bestRef.falseNine) ? 0.005 : 0;
-              if (!bestRef || sim.xPts > bestRef.xPts + minGain || (sim.xPts === bestRef.xPts && !f9 && bestRef.falseNine) || (sim.xPts === bestRef.xPts && Boolean(f9) === Boolean(bestRef.falseNine) && sim.winPct > bestRef.winPct)) {
-                bestRef = {
-                  fk, xi, st: base.st, line: base.line, pass: base.pass, focus,
-                  marking: mk, falseNine: f9, uPow: uP, xPts: sim.xPts, winPct: sim.winPct,
-                };
-              }
-            }
-          }
-        }
-        refined.push(bestRef || base);
-      } else {
-        refined.push(base);
-      }
-    }
-    refined.sort((a, b) => (b.xPts - a.xPts) || (b.winPct - a.winPct));
-    return refined;
+    return bestByStyle.sort((a, b) => (b.xPts - a.xPts) || (b.winPct - a.winPct));
   }
 
   function sampleWeightedStyleMC(aiProbs, rnd) {
@@ -912,7 +875,7 @@
     const baseMarking = normalizeMarkKeyMC(opts.marking || 'Heavy');
     const rnd = makeRng(opts.seed || 20331130);
 
-    const healthy = list.filter(p => !p.injured && !p.suspended).sort((a, b) => (b.force || 0) - (a.force || 0));
+    const healthy = list.filter(p => !p.injured && !p.suspended && !p.natDuty).sort((a, b) => (b.force || 0) - (a.force || 0));
     const topPool = healthy.length >= 11 ? healthy.slice(0, 11) : list.slice(0, 11);
     const userTop11Avg = topPool.length ? topPool.reduce((s, p) => s + U.safeNum(p.force, 20), 0) / topPool.length : 40;
 
@@ -962,6 +925,8 @@
         skipRedMul: true, cardMul: 1.0,
       });
       const uRed = uPowH.redProb !== undefined ? uPowH.redProb : redProbForMC(uPowH, 1.0);
+      // Reuse the same seed for every candidate to reduce ranking noise.
+      const candidateRnd = makeRng((opts.seed || 20331130) ^ 0x51f15e);
       let wins = 0, draws = 0, losses = 0, totGf = 0, totGa = 0, cs = 0, uReds = 0;
       const tierStats = [{ w: 0, n: 0 }, { w: 0, n: 0 }, { w: 0, n: 0 }];
       for (let it = 0; it < scenarios.length; it++) {
@@ -969,7 +934,7 @@
         const uPow = sc.isHome ? uPowH : uPowA;
         const uRates = computeSideLanceRatesMC(uPow, sc.oppPow, sc.isHome, false, cfg.focus, cfg.st, 1.0);
         const oRates = computeSideLanceRatesMC(sc.oppPow, uPow, !sc.isHome, false, sc.oppFocus, sc.oppStyle, 1.0);
-        const res = simulateMatchOnceMC(uRates, oRates, uRed, sc.oppRed, rnd);
+        const res = simulateMatchOnceMC(uRates, oRates, uRed, sc.oppRed, candidateRnd);
         totGf += res.gf;
         totGa += res.ga;
         if (res.ga === 0) cs++;
@@ -1009,10 +974,12 @@
         oppFocus: 'Center', oppStyle: 'Balanced', missMul: 1.0, uCondOpts: { cardMul: 1.0 },
       });
       screenedByForm[fk] = refined;
-      const bestCfg = refined[0] || {
+      const tested = refined.map(cfg => ({ cfg, stats: simOnScenarios(xi, fk, cfg) }));
+      tested.sort((a, b) => (b.stats.xPts - a.stats.xPts) || (b.stats.winPct - a.stats.winPct));
+      const bestCfg = tested[0]?.cfg || {
         fk, xi, st: 'Balanced', line: 'normal', pass: 'mixed', focus: 'Center', marking: baseMarking, falseNine: null,
       };
-      const stats = simOnScenarios(xi, fk, bestCfg);
+      const stats = tested[0]?.stats || simOnScenarios(xi, fk, bestCfg);
       const lineLbl = bestCfg.line === 'high' ? 'Tinggi' : (bestCfg.line === 'low' ? 'Rendah' : 'Normal');
       const passLbl = bestCfg.pass === 'short' ? 'Pendek' : (bestCfg.pass === 'long' ? 'Panjang' : 'Campur');
       rows.push({
@@ -1049,7 +1016,6 @@
     }
 
     rows.sort((a, b) => {
-      if (a.hasFormationBug !== b.hasFormationBug) return a.hasFormationBug ? 1 : -1;
       return (b.xPts - a.xPts) || (b.winPct - a.winPct);
     });
 
@@ -1087,7 +1053,7 @@
     const t1 = (typeof performance !== 'undefined' && performance.now) ? performance.now() : Date.now();
     return {
       iterationsPerForm,
-      totalMatches: rows.length * iterationsPerForm,
+      totalMatches: (rows.length * allStyles.length + markingCompare.length + styleRankTop.length) * iterationsPerForm,
       elapsedMs: Math.round(t1 - t0),
       bestOverall: rows[0] || null,
       bestGreatFit: rows.find(r => r.fitTier === 'great' && !r.hasFormationBug) || rows[0] || null,
@@ -1141,16 +1107,16 @@
 
     let excludeIds = null;
     if (opts.excludeIds instanceof Set && opts.excludeIds.size) {
-      if (list.filter(p => !p.injured && !p.suspended && !opts.excludeIds.has(p.id)).length >= 14) {
+      if (list.filter(p => !p.injured && !p.suspended && !p.natDuty && !opts.excludeIds.has(p.id)).length >= 14) {
         excludeIds = opts.excludeIds;
       }
     } else if (Array.isArray(opts.excludeIds) && opts.excludeIds.length) {
       const candSet = new Set(opts.excludeIds);
-      if (list.filter(p => !p.injured && !p.suspended && !candSet.has(p.id)).length >= 14) {
+      if (list.filter(p => !p.injured && !p.suspended && !p.natDuty && !candSet.has(p.id)).length >= 14) {
         excludeIds = candSet;
       }
     } else if (safeRotate) {
-      const availNonYellow = list.filter(p => !p.injured && !p.suspended && !p.yellowRisk);
+      const availNonYellow = list.filter(p => !p.injured && !p.suspended && !p.natDuty && !p.yellowRisk);
       if (availNonYellow.length >= 14) {
         excludeIds = new Set(list.filter(p => p.yellowRisk).map(p => p.id));
       }
@@ -1172,7 +1138,7 @@
     // Screen every official formation plus the active custom formation.
     const candForms = allFormKeys.filter(f => xiAll[f] && xiAll[f].valid);
 
-    const healthy = list.filter(p => !p.injured && !p.suspended).sort((a, b) => (b.force || 0) - (a.force || 0));
+    const healthy = list.filter(p => !p.injured && !p.suspended && !p.natDuty).sort((a, b) => (b.force || 0) - (a.force || 0));
     const top11 = healthy.length >= 11 ? healthy.slice(0, 11) : list.slice(0, 11);
     const userTop11 = top11.length ? top11.reduce((s, p) => s + U.safeNum(p.force, 20), 0) / top11.length : 40;
     const oppAvg = U.safeNum(oppXi.avgScore, 20);
@@ -1208,7 +1174,7 @@
         oppFocus, oppStyle: aiInfo.aiStyle, missMul, uCondOpts,
       });
       screenedByForm[fk] = refined;
-      for (const pick of refined.slice(0, 2)) {
+      for (const pick of refined) {
         comboDefs.push(pick);
       }
     }
@@ -1271,13 +1237,14 @@
         };
       }
 
+      const candidateRnd = makeRng((opts.seed || 20331201) ^ 0x51f15e);
       let wins = 0, draws = 0, losses = 0, totGf = 0, totGa = 0, cs = 0, btts = 0, uReds = 0, oReds = 0;
       const scoreCounts = Object.create(null);
 
       for (let it = 0; it < iterations; it++) {
         const ost = rolledOppStyles[it];
         const pr = pairRates[ost];
-        const mRes = simulateMatchOnceMC(pr.u, pr.o, uRed, pr.oRed, rnd);
+        const mRes = simulateMatchOnceMC(pr.u, pr.o, uRed, pr.oRed, candidateRnd);
         totGf += mRes.gf;
         totGa += mRes.ga;
         if (mRes.ga === 0) cs++;
@@ -1365,7 +1332,7 @@
       iterations,
       combosTested: comboDefs.length,
       formationsScreened: candForms.length,
-      searchScope: 'all-formations-pruned-tactical-combinations',
+      searchScope: 'all-formations-full-tactical-screen-one-candidate-per-style',
       elapsedMs: Math.round(t1 - t0),
       aiStyleProbs: aiProbs,
       best,
@@ -1388,6 +1355,7 @@
     runWonderkidFarmSim,
     runTransferPortfolioOpt,
     runUniversalFormationMonteCarlo,
+    screenTacticalCombosMC,
     runMatchupMonteCarlo,
   };
 

@@ -128,7 +128,7 @@ function triggerWarRoomMatchMC(fx, optsState = {}) {
     <div class="flex-between mb-8" style="gap:6px;flex-wrap:wrap">
       <div>
         <span class="kpi-lbl" style="margin:0">🎲 Monte Carlo Khusus Melawan ${esc(fx.oppName)}</span>
-        <div class="c-muted" style="font-size:10.5px">Simulasi stokastik 96-lance (Formasi × 10 Style × 3 Marking × 9 Line/Pass × F9) vs XI &amp; probabilitas AI lawan.</div>
+        <div class="c-muted" style="font-size:10.5px">Menyaring kombinasi taktik, lalu mensimulasikan satu kandidat per gaya melawan perkiraan XI dan gaya AI. Hasil adalah estimasi, bukan jaminan terbaik global.</div>
       </div>
       <div style="display:flex;gap:5px;flex-wrap:wrap">${btnBar}</div>
     </div>
@@ -1565,7 +1565,7 @@ function renderTab2() {
     </div>
     <div style="font-size:13px;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">Uji Lawan Bebas</div>
     <div class="c-muted" style="font-size:10px;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">
-      ${list.length ? 'Tes 25 formasi vs rival' : 'Jeda musim — aktif'}
+      ${list.length ? 'Tes 28 formasi vs rival' : 'Jeda musim — aktif'}
     </div>
   </button>`;
 
@@ -1585,7 +1585,7 @@ function renderTab2() {
       <div class="wr-sim-bar">
         <div style="font-size:12px">
           <span class="badge b-accent">MODE SIMULASI LAWAN</span>
-          <span class="c-muted" style="margin-left:5px">${!list.length ? 'Jadwal resmi selesai — uji persiapan musim depan!' : 'Uji 25 formasi & taktik melawan klub mana pun (11 starter penuh).'}</span>
+          <span class="c-muted" style="margin-left:5px">${!list.length ? 'Jadwal resmi selesai — uji persiapan musim depan!' : 'Uji 28 formasi & taktik melawan klub mana pun (11 starter penuh).'}</span>
         </div>
         <select id="wr-sim-opp" onchange="setWarSimOpp(this.value)">
           ${simOpps.map(o => {

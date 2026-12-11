@@ -81,7 +81,7 @@ function renderTab3UniversalMcResult(res) {
     </details>` : '';
 
   const hdr = `<thead><tr>
-    <th># · Formasi &amp; Fit</th><th>Setting Optimal</th><th>Win%</th><th>xPts</th>
+    <th># · Formasi &amp; Fit</th><th>Setting Terpilih</th><th>Win%</th><th>xPts</th>
     <th class="col-hide-mob">Lemah</th><th>Sepadan</th><th class="col-hide-mob">Kuat</th><th class="col-hide-mob">xG</th>
   </tr></thead>`;
 
@@ -90,7 +90,7 @@ function renderTab3UniversalMcResult(res) {
     <div style="background:var(--bg2);border:1px solid rgba(16,185,129,.45);border-radius:10px;padding:10px 12px;margin-bottom:8px">
       <div class="flex-between" style="gap:8px;flex-wrap:wrap">
         <div>
-          <span class="badge b-good">🏆 BEST UNIVERSAL SKUAD INI (${res.totalMatches.toLocaleString('id-ID')} Laga MC · ${res.elapsedMs}ms)</span>
+          <span class="badge b-good">🏆 TERATAS DARI KANDIDAT YANG DIUJI (${res.totalMatches.toLocaleString('id-ID')} Laga MC · ${res.elapsedMs}ms)</span>
           <div style="margin-top:4px;font-size:15px;font-weight:900">
             <span class="mono c-green">${esc(fmtForm(best.formation))}</span>
             ${fitBadgeHtml(best.fitTier, best.fitLabel, best.fitPct)}
