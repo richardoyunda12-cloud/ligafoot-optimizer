@@ -76,13 +76,32 @@ def run_drive_timeout_check(browser, url):
     page.goto(url, wait_until='domcontentloaded')
     page.wait_for_function("() => window.LFApp && window.LFGDrive")
     page.evaluate("() => { LFApp.syncGoogleDrive(true,{force:true}); LFApp.syncGoogleDrive(true,{force:true}); }")
+    page.wait_for_selector('#drive-progress:not(.app-hidden)', timeout=5000)
+    assert page.locator('#drive-progress').evaluate("el => { const r = el.getBoundingClientRect(); return r.top >= 0 && r.bottom <= innerHeight; }"), 'Progress Drive harus terlihat dalam layar HP'
     page.wait_for_function("() => document.getElementById('loader-prog-txt').textContent.includes('Mencari save')", timeout=10000)
+    assert 'Mencari save' in page.locator('#drive-progress').inner_text(), 'Progress Drive harus menunjukkan tahap pencarian'
     page.wait_for_function("() => document.getElementById('loader-err').textContent.includes('batas waktu')", timeout=10000)
     assert page.evaluate("() => window.__driveRequests") == 1, 'Klik ganda tidak boleh membuat dua permintaan Drive'
     assert page.locator('#loader-prog-wrap').evaluate("el => el.classList.contains('app-hidden')"), 'Progress harus ditutup setelah timeout Drive'
+    assert page.locator('#drive-progress').evaluate("el => el.classList.contains('app-hidden')"), 'Progress Drive harus ditutup setelah timeout'
     page.evaluate("() => LFApp.syncGoogleDrive(true,{force:true})")
     page.wait_for_function("() => window.__driveRequests === 2", timeout=10000)
-    print('  Drive timeout PASS: status pencarian, klik ganda dan percobaan ulang.')
+    page.wait_for_selector('#drive-progress.app-hidden', state='attached', timeout=10000)
+    page.evaluate("""() => {
+      document.getElementById('webapp-loader-screen').classList.add('app-hidden');
+      document.getElementById('webapp-dashboard-shell').classList.remove('app-hidden');
+      LFGDrive.fetchNewestSave = opts => {
+        window.__driveStage = opts.onProgress;
+        return new Promise(resolve => { window.__finishDrive = resolve; });
+      };
+      LFApp.syncGoogleDrive(true, {force:true});
+    }""")
+    assert page.locator('#drive-progress').is_visible(), 'Progress Drive harus terlihat dari dashboard'
+    page.evaluate("() => window.__driveStage('download')")
+    assert 'Mengunduh save' in page.locator('#drive-progress').inner_text(), 'Tahap unduhan harus tampil di dashboard'
+    page.evaluate("() => window.__finishDrive({upToDate:true,meta:{name:'save.ligafoot',modifiedTime:''}})")
+    page.wait_for_function("() => document.getElementById('drive-progress').classList.contains('app-hidden')")
+    print('  Drive timeout PASS: progress mobile dan dashboard, klik ganda dan percobaan ulang.')
     ctx.close()
 
 

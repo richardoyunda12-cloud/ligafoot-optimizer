@@ -406,6 +406,23 @@ main { padding-bottom: 86px; }
 
 /* === v8.0 WEB APP & PWA SHELL + MOBILE BOTTOM NAVIGATION === */
 .app-hidden { display: none !important; }
+.drive-progress {
+  position: fixed;
+  left: 12px;
+  right: 12px;
+  bottom: max(12px, env(safe-area-inset-bottom));
+  z-index: 100;
+  max-width: 520px;
+  margin: 0 auto;
+  padding: 12px 14px;
+  border: 1px solid rgba(16,185,129,.65);
+  border-radius: 12px;
+  background: #10231f;
+  box-shadow: 0 6px 24px rgba(0,0,0,.5);
+  color: #ecfdf5;
+  font-size: 12px;
+}
+.drive-progress .prog-bar-bg { margin-top: 8px; }
 
 /* Loader / Welcome Overlay */
 .loader-screen {

@@ -39,6 +39,15 @@
   }
 
   function setProgress(pct, msg) {
+    const driveWrap = $('drive-progress');
+    if (driveWrap && (isDriveSyncing || pct === null)) {
+      driveWrap.classList.toggle('app-hidden', pct === null);
+      if (pct !== null) {
+        $('drive-progress-txt').textContent = msg || 'Memproses...';
+        $('drive-progress-pct').textContent = Math.round(pct) + '%';
+        $('drive-progress-bar').style.width = Math.max(2, Math.min(100, pct)) + '%';
+      }
+    }
     const wrap = $('loader-prog-wrap');
     const bar = $('loader-prog-bar');
     const txt = $('loader-prog-txt');
@@ -266,7 +275,7 @@
     if (!file || isBusy) return;
     isBusy = true;
     showError('');
-    setProgress(5, `Membaca ${file.name} (${(file.size / (1024 * 1024)).toFixed(2)} MB)...`);
+    setProgress(metaOpts.source === 'gdrive' ? 18 : 5, `Membaca ${file.name} (${(file.size / (1024 * 1024)).toFixed(2)} MB)...`);
 
     try {
       await yieldFrame();
@@ -526,7 +535,7 @@
   window.LFApp = {
     openSavePicker() {
       showError('');
-      setProgress(null);
+      if (!isDriveSyncing) setProgress(null);
       renderResumeCard();
       renderGDriveUi();
       showLoaderScreen(true);
@@ -660,22 +669,19 @@
       }
 
       const inDashboard = !$('webapp-dashboard-shell').classList.contains('app-hidden');
-      const onLoader = !$('webapp-loader-screen').classList.contains('app-hidden');
       const skipIfSame = opts.skipIfSame !== undefined
         ? Boolean(opts.skipIfSame)
         : (inDashboard && !opts.force && cachedLastDashboard && cachedLastDashboard.source === 'gdrive');
 
       showError('');
       isDriveSyncing = true;
-      if (onLoader) setProgress(6, 'Menghubungkan ke Google Drive...');
-      else if (typeof showToast === 'function') showToast('☁️ Mengecek save terbaru di Google Drive...');
+      setProgress(6, 'Menghubungkan ke Google Drive...');
 
       try {
         const res = await GD.fetchNewestSave({
           interactive,
           skipIfSame,
           onProgress: stage => {
-            if (!onLoader) return;
             if (stage === 'auth') setProgress(6, 'Menunggu izin akun Google...');
             else if (stage === 'list') setProgress(9, 'Mencari save di Google Drive...');
             else if (stage === 'download') setProgress(13, 'Mengunduh save dari Google Drive...');
@@ -698,7 +704,7 @@
         showError(msg);
         if (typeof showToast === 'function') showToast('⚠️ ' + msg);
       } finally {
-        if (onLoader) setProgress(null);
+        setProgress(null);
         isDriveSyncing = false;
       }
     },
