@@ -2150,6 +2150,7 @@
 
     const possPct = (rU.duelProb / Math.max(0.01, rU.duelProb + rO.duelProb)) * 100;
     return {
+      ...(opts.includeGoalDistribution ? { goalDistGF: dpU, goalDistGA: dpO } : {}),
       winPct: U.roundTo(pWin * 100, 1),
       drawPct: U.roundTo(pDraw * 100, 1),
       lossPct: U.roundTo(pLoss * 100, 1),

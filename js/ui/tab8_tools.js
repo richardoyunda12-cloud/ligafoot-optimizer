@@ -22,11 +22,11 @@ function fillPfOptimal() {
   const sEl = document.getElementById('c-pf-shop');
   const mEl = document.getElementById('c-pf-mem');
   const dEl = document.getElementById('c-pf-disc');
-  if (sEl) sEl.value = '1.00';
-  if (mEl) mEl.value = '1.05';
-  if (dEl) dEl.value = '6';
+  if (sEl && D.shop) sEl.value = Number(D.shop.opt_m ?? 1).toFixed(2);
+  if (mEl && D.member) mEl.value = Number(D.member.opt_m ?? 1).toFixed(2);
+  if (dEl && D.member) dEl.value = D.member.opt_d ?? 0;
   calcAll();
-  showToast('Diisi ke puncak optimal v1.2.0 (#21255: Shop 1.00x / Member 1.05x · Diskon 6%)');
+  showToast('Diisi dari rekomendasi model untuk save ini');
 }
 
 function fillCalcFromPlayer(kind, pid) {
@@ -99,21 +99,18 @@ function calcAll() {
   const sal = parseFloat((document.getElementById('c-sal') || {}).value) || 0;
   const renewLastDays = CFG.RENEWAL_LAST_DAYS || 10;
   const effDays = isNaN(days) ? 30 : days;
-  const selBond = calcSelectedRenewPlayer ? calcSelectedRenewPlayer.coachBond : null;
-  const bondMul = (typeof LFEngine !== 'undefined' && LFEngine.utils && LFEngine.utils.bondWageMul)
-    ? LFEngine.utils.bondWageMul(selBond) : 1;
   let muls, msg, cls, extraNote = '';
   if (effDays <= renewLastDays) {
-    muls = (CFG.RENEWAL_RAISE_LAST || [0.25, 0.30, 0.35, 0.20]).map(d => (1 + d) * bondMul);
+    muls = (CFG.RENEWAL_RAISE_LAST || [0.25, 0.30, 0.35, 0.20]).map(d => (1 + d));
     msg = `🚨 ZONA TERLAMBAT (<=${renewLastDays} hari) — Manual naik +20% s.d. +35%!`;
     cls = 'c-red';
     extraNote = `<div class="c-sky" style="margin-top:4px">💎 <b>Loophole Auto-Renew 0% (#37498):</b> Nyalakan Auto-Renew sementara (tandai <code>noAutoRenew</code> di cadangan) → saat 0 hari otomatis diperpanjang <b>+180 hari dengan gaji lama (${sal.toFixed(1)}K, 0% naik)</b>!</div>`;
   } else if (effDays < renewDiscDays) {
-    muls = (CFG.RENEWAL_DISCOUNT || [-0.01, -0.03, -0.05, -0.12]).map(d => (1 + d) * bondMul);
+    muls = (CFG.RENEWAL_DISCOUNT || [-0.01, -0.03, -0.05, -0.12]).map(d => (1 + d));
     msg = `✅ GOLDEN WINDOW AKTIF (${renewLastDays + 1}–${renewDiscDays - 1} hari) — RENEW 3 TAHUN (${Math.round((CFG.RENEWAL_DISCOUNT ? CFG.RENEWAL_DISCOUNT[3] : -0.12) * 100)}% GAJI GRATIS!)`;
     cls = 'c-green';
   } else {
-    muls = (CFG.RENEWAL_RAISE_MID || [0.10, 0.12, 0.15, 0.05]).map(d => (1 + d) * bondMul);
+    muls = (CFG.RENEWAL_RAISE_MID || [0.10, 0.12, 0.15, 0.05]).map(d => (1 + d));
     msg = `⚠ ZONA REGULER (>=${renewDiscDays} hari) — Renew sekarang naik +5% s.d. +15%! Tunggu <${renewDiscDays} hari (Golden 11–59h) atau <=10h (Loophole 0%).`;
     cls = 'c-amber';
   }
@@ -121,11 +118,10 @@ function calcAll() {
     ? LFEngine.utils.renewalWithBonus : null;
   if (rwbFn && sal > 0) {
     const bOpts = [1, 2, 3].map(idx => {
-      const r = rwbFn(sal * 1000, effDays, 3, idx, selBond);
-      return `-${Math.round(r.cut * 100)}% → <b>${(r.minimum / 1000).toFixed(1)}K</b> (DP ${fmtM(r.bonusCost)})`;
+      const r = rwbFn(sal * 1000, effDays, 3, idx);
+      return `-${Math.round(r.cut * 100)}% → <b>${(r.minimum / 1000).toFixed(1)}K</b> (DP ${fmtM(r.bonus)})`;
     });
-    const bondTag = selBond === 'i' ? ' · <b class="c-green">IDOL 0.85×</b>' : (selBond === 'd' ? ' · <b class="c-red">FOE 1.30×</b>' : '');
-    extraNote += `<div class="c-muted" style="margin-top:4px">💸 <b>Opsi Bonus DP 3Th (1.2×)${bondTag}:</b> ${bOpts.join(' · ')}</div>`;
+    extraNote += `<div class="c-muted" style="margin-top:4px">💸 <b>Opsi Bonus DP 3Th (1.2×):</b> ${bOpts.join(' · ')}</div>`;
   }
   const pAge = calcSelectedRenewPlayer ? calcSelectedRenewPlayer.age : 25;
   const pCuts = calcSelectedRenewPlayer ? calcSelectedRenewPlayer.salaryCuts : 0;
@@ -136,6 +132,15 @@ function calcAll() {
     ? LFEngine.utils.salaryCutFloorMul(true, pAge, pCuts, pRefs) : 0.792;
   const benchSalCut = sal * resFloor;
   const isStarterSel = !calcSelectedRenewPlayer || calcSelectedRenewPlayer.squadRank <= 11;
+  const longBase = calcSelectedRenewPlayer && (calcSelectedRenewPlayer.age > 24 || calcSelectedRenewPlayer.potentialExact)
+    && D.meta?.renewalSalaryContext && LFEngine.utils.longContractBaseSalary
+    ? LFEngine.utils.longContractBaseSalary({ ...calcSelectedRenewPlayer, salary: sal * 1000 }, D.meta.renewalSalaryContext) : null;
+  const longRenewText = (years, idx, maxAge) => {
+    if (calcSelectedRenewPlayer && calcSelectedRenewPlayer.age > maxAge) return `${years} tahun: tidak tersedia (usia >${maxAge})`;
+    if (longBase == null || !rwbFn) return `${years} tahun: gaji belum tersedia; data pemain atau konteks klub belum lengkap`;
+    const result = rwbFn(sal * 1000, effDays, idx, 0, { longBaseSalary: longBase });
+    return `${years} tahun: <b>${(result.minimum / 1000).toFixed(1)}K/bln</b> tanpa bonus`;
+  };
   const benchNote = isStarterSel
     ? `<div class="c-sky" style="margin-top:4px;font-size:11px">🪑 <b>Trik Potong Gaji Cadangan (#24160):</b> Geser starter ke cadangan sebelum negosiasi potong gaji → lantai turun dari <b>${Math.round(stFloor * 100)}%</b> ke <b>${(resFloor * 100).toFixed(1)}%</b> (estimasi <b class="mono c-green">${benchSalCut.toFixed(1)}K/bln</b>, maks 1x potong)!</div>`
     : `<div class="c-muted" style="margin-top:4px;font-size:11px">Pemain ini sudah di luar Top-11 (lantai potong gaji cadangan ${(resFloor * 100).toFixed(1)}% aktif).</div>`;
@@ -143,6 +148,7 @@ function calcAll() {
   document.getElementById('c-renew-out').innerHTML = `
     <div class="${cls}" style="font-weight:800;margin-bottom:4px">${msg}</div>
     <div class="mono">6B: ${(sal * muls[0]).toFixed(1)}K · 1Th: ${(sal * muls[1]).toFixed(1)}K · 2Th: ${(sal * muls[2]).toFixed(1)}K · <b class="c-green">3Th: ${(sal * muls[3]).toFixed(1)}K</b></div>
+    <div class="c-muted" style="margin-top:4px">${longRenewText(4, 4, 32)}. ${longRenewText(5, 5, 30)}.</div>
     ${extraNote}${benchNote}`;
 
   // 3. Sponsor Negotiation (#20720, #20730, #20732: maxAsk = 0.02 + rng*0.06 + 0.07*perf + (tier===3?0.02:0), annoyed > maxAsk*1.3 + 0.03)
@@ -278,7 +284,7 @@ async function renderPwaManager() {
   } catch (_) {}
 
   const shortCnt = (typeof shortlistMap === 'object' && shortlistMap) ? Object.keys(shortlistMap).length : 0;
-  const verTxt = (D.meta && D.meta.version) || 'v8.27.0 PWA';
+  const verTxt = (D.meta && D.meta.version) || 'v8.28.0 PWA';
   const gd = window.LFGDrive;
   const gdCfg = gd ? gd.loadConfig() : null;
   const gdReady = Boolean(gd && gd.isConfigured(gdCfg));
@@ -545,7 +551,7 @@ function renderQuantLab() {
           <div class="kpi"><span class="kpi-lbl">Peluang Top 4</span><span class="kpi-val mono c-sky">${u.top4Pct}%</span><span class="kpi-sub mono">Top 2: ${u.top2Pct}%</span></div>
           <div class="kpi"><span class="kpi-lbl">Risiko Degradasi</span><span class="kpi-val mono ${u.relegPct > 5 ? 'c-red' : 'c-green'}">${u.relegPct}%</span><span class="kpi-sub mono">${res.unplayedCount} sisa laga</span></div>
         </div>
-        <div class="c-muted mb-8" style="font-size:11px">Proyeksi perkiraan: ${res.fastMatchesCount || 0} laga AI memakai rumus cepat dengan XI perkiraan; cuaca dan kondisi laga yang belum tersedia tidak disimulasikan secara pasti.</div>
+        <div class="c-muted mb-8" style="font-size:11px">Proyeksi perkiraan: ${res.fastMatchesCount || 0} laga AI memakai rumus cepat dengan XI perkiraan; cuaca dan kondisi laga yang belum tersedia tidak disimulasikan secara pasti. ${['pl','efl','nl','fr','sc','pt','it','tr','br'].includes(res.tieBreakMode) ? 'Head-to-head memakai skor terdahulu dan hasil simulasi; kartu laga mendatang belum diproyeksikan.' : res.tieBreakMode === 'lc' ? 'Fair play memakai kartu historis yang tersedia; kartu laga mendatang belum diproyeksikan.' : 'Head-to-head dan fair play untuk kompetisi ini belum lengkap.'} Pemeringkatan memakai aturan umum jika aturan kompetisi tidak tersedia.${res.missingResultsCount ? ` ${res.missingResultsCount} hasil laga terdahulu tidak tersedia; klasemen awal tidak lengkap.` : ''}${res.missingCardsCount ? ` Data kartu tidak tersedia pada ${res.missingCardsCount} laga terdahulu.` : ''}</div>
         <div class="tbl-wrap tbl-sticky" style="max-height:320px;overflow-y:auto">
           <table><thead><tr><th>#</th><th>Klub</th><th>Best XI</th><th>xPts</th><th>xSG</th><th>Juara%</th><th>Top4%</th><th>Degr%</th></tr></thead><tbody>${tblRows}</tbody></table>
         </div>`;
@@ -571,14 +577,14 @@ function renderQuantLab() {
       return;
     }
     const bRoster = (D.bTeamInfo && Array.isArray(D.bTeamInfo.roster)) ? D.bTeamInfo.roster : [];
-    const cKey = JSON.stringify(['FARM', quantFarmGems, qi.league, D.roster, bRoster, D.meta, D.lastLineup?.captainId]);
+    const cKey = JSON.stringify(['FARM', quantFarmGems, qi.league, D.roster, bRoster, D.meta, D.lastLineup?.captainId, D.trainAudit?.currentIds, D.trainAudit?.gkStaffBoost]);
     const drawFarm = (res) => {
       if (!res) return;
       const gBtns = [1, 2, 3, 4, 5].map(n =>
         `<button type="button" class="qchip ${quantFarmGems === n ? 'active' : ''}" onclick="setQuantFarmGems(${n})">${n} Super Gem</button>`
       ).join('');
       const gPills = (res.gems || []).map(g =>
-        `<span class="tl-pill" onclick="openPlayerDrawer('${escJs(g.source)}','${escJs(g.id)}')"><b>${esc(g.name)}</b> <span class="mono">${fmtPos(g.pos)} ${g.age}th · F${g.force}→+${g.gainF}</span> <b class="c-green mono">+${fmtM(g.mvGain)} MV</b></span>`
+        `<span class="tl-pill" onclick="openPlayerDrawer('${escJs(g.source)}','${escJs(g.id)}')"><b>${esc(g.name)}</b> <span class="mono">${fmtPos(g.pos)} ${g.age}th · F${g.force}→+${g.gainF}</span> <b class="${g.mvGain >= 0 ? 'c-green' : 'c-red'} mono">${g.mvGain >= 0 ? '+' : ''}${fmtM(g.mvGain)} MV</b></span>`
       ).join('');
       const pRows = (res.policies || []).map(p => `
         <tr>
@@ -591,8 +597,9 @@ function renderQuantLab() {
       box.innerHTML = `
         <div class="flex-between mb-8" style="gap:6px;flex-wrap:wrap">
           <div class="quick-chips-bar" style="margin:0">${gBtns}</div>
-          <span class="badge b-good mono">Total +1 Musim MV: +${fmtM(res.totalMvGain)} (${fmtM(res.totalMvNow)} → ${fmtM(res.totalMvNext)}) · Farm XI ${res.farmXiAvg} (dr ${res.fullXiAvg})</span>
+          <span class="badge ${res.totalMvGain >= 0 ? 'b-good' : 'b-crit'} mono">Skenario MV 1 tahun: ${res.totalMvGain >= 0 ? '+' : ''}${fmtM(res.totalMvGain)} (${fmtM(res.totalMvNow)} → ${fmtM(res.totalMvNext)}) · Farm XI ${res.farmXiAvg} (dr ${res.fullXiAvg})</span>
         </div>
+        <div class="c-muted mb-8">Skenario satu tahun memakai model pertumbuhan dengan konteks save, slot latihan, dan asumsi pemain mendapat menit setiap pekan. Nilai pasar masih perkiraan; perbedaan menit antarstrategi belum dihitung dalam angka MV.</div>
         <div style="display:flex;flex-wrap:wrap;gap:5px;margin-bottom:8px">${gPills || '<span class="c-muted">Tidak ada kandidat U-22 dengan gap ≥10.</span>'}</div>
         <div class="tbl-wrap">
           <table><thead><tr><th>Strategi Rotasi Liga</th><th>Laga Farm</th><th>xPts</th><th>Juara%</th><th>Top4%</th></tr></thead><tbody>${pRows}</tbody></table>
@@ -603,7 +610,7 @@ function renderQuantLab() {
       return;
     }
     box.innerHTML = '<div class="c-muted">⏳ Menghitung trade-off % Trofi vs Nilai Pasar Wonderkid (3.000 musim)...</div>';
-    runner.run('runWonderkidFarmSim', qi.league, D.roster || [], bRoster, D.meta || {}, { numGems: quantFarmGems, iterations: 3000, captainId: D.lastLineup?.captainId || null })
+    runner.run('runWonderkidFarmSim', qi.league, D.roster || [], bRoster, D.meta || {}, { numGems: quantFarmGems, iterations: 3000, captainId: D.lastLineup?.captainId || null, trainingIds: D.trainAudit?.currentIds || [], gkBoost: D.trainAudit?.gkStaffBoost || 0 })
       .then(res => {
         if (runId !== quantRunId || D !== dataRef) return;
         quantCache[cKey] = res;
@@ -1201,13 +1208,13 @@ window.LFInitDashboard = function () {
   calcSelectedRenewPlayer = null;
   calcSelectedOfferPlayer = null;
 
-  document.title = `${D.meta.teamName} — LigaFoot Optimizer v8.27.0`;
-  document.getElementById('hdr-title').innerHTML = `${esc(D.meta.teamName)} <span class="hdr-app-suffix">— LigaFoot Optimizer v8.27.0</span>`;
+  document.title = `${D.meta.teamName} — LigaFoot Optimizer v8.28.0`;
+  document.getElementById('hdr-title').innerHTML = `${esc(D.meta.teamName)} <span class="hdr-app-suffix">— LigaFoot Optimizer v8.28.0</span>`;
   const rsTag = D.meta.realScale ? ' • 📏 Real 0–100' : '';
   document.getElementById('hdr-sub').innerHTML =
     `<span class="hdr-sub-mob">${esc(D.meta.currentDate)} • M${D.meta.season} P${D.meta.week}${rsTag}</span>` +
     `<span class="hdr-sub-desk">${esc(D.meta.currentDate)} • Musim ${D.meta.season} Pekan ${D.meta.week} • Div ${D.meta.division} (${esc(D.meta.country)})${rsTag} • ${esc(D.meta.version)}</span>`;
-  document.getElementById('hdr-badge').textContent = `v8.27.0 • ${D.meta.parseSec}s • ${D.meta.scoutPoolCount} Scout`;
+  document.getElementById('hdr-badge').textContent = `v8.28.0 • ${D.meta.parseSec}s • ${D.meta.scoutPoolCount} Scout`;
 
   const _steps = [
     ['Tab1', renderTab1],

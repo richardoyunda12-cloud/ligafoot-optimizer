@@ -1,4 +1,4 @@
-# LigaFoot Optimizer v8.27.0 — Web App & PWA
+# LigaFoot Optimizer v8.28.0 — Web App & PWA
 
 Optimizer 360° untuk **LigaFoot Manager** (menggunakan sebagian aturan yang diperiksa terhadap bytecode OTA 3.1.0) yang berjalan **100% lokal di browser HP/PC tanpa backend server** dan mendukung mode **offline (PWA)**.
 
@@ -19,6 +19,14 @@ Setiap pembaruan engine, OTA LigaFoot, atau tampilan dapat langsung diuji dalam 
 node scripts/verify_e2e.js path/to/ligafoot_slot1.ligafoot
 ```
 *(Gunakan `--skip-ui` untuk menjalankan tes syntax + engine Node saja tanpa Playwright Chromium.)*
+
+Tes menyeluruh membutuhkan Python dan `../disasm_v9.hasm`; pemeriksaan bytecode gagal jika acuan tersebut tidak ada. Pemeriksaan ini mencakup fixture tertentu dan bukan bukti bahwa seluruh aturan game sudah identik.
+
+## Cakupan ekonomi dan proyeksi
+
+Kontrak panjang dihitung bila data potensi pemain dan konteks klub tersedia. Target Bosman yang belum datang tidak dihitung sebagai pemain langsung; bonus dapat dihitung dari gaji tawaran yang dimasukkan, sementara tanggal kedatangan dan nilai tawaran otomatis belum lengkap. Proyeksi anggota, nilai pasar dan pertumbuhan pemain adalah perkiraan. Proyeksi wonderkid menggunakan skenario bermain mingguan dan belum menghitung menit yang berbeda untuk setiap strategi rotasi.
+
+Klasemen membaca skor historis pada save dan memakai aturan kompetisi yang tersedia. Head-to-head dan kartu historis digunakan pada mode yang didukung; kartu laga mendatang belum diproyeksikan, dan data hasil atau kartu yang hilang ditandai di UI.
 
 ## Cakupan model pertandingan
 

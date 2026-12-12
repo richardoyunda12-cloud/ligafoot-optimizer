@@ -88,6 +88,14 @@ function isBosmanTarget(r) {
   return fl.includes('BOSMAN') && !fl.includes('KEY_LOCK');
 }
 
+function updatePreContractBonus(input) {
+  const output = input.parentElement?.querySelector('[data-precontract-bonus]');
+  if (!output) return;
+  const value = input.value.trim();
+  const amount = value && window.LFEngine?.utils?.preContractBonus(Number(value));
+  output.textContent = amount === null || amount === '' || amount === false ? 'Masukkan gaji tawaran.' : `Bonus tanda tangan: ${fmtM(amount)}`;
+}
+
 function isBlockedTransfer(r) {
   if (!r) return false;
   const fl = String(r[18] || '');
@@ -256,7 +264,9 @@ function getCartMetrics() {
     if (hc && p.nationality && p.nationality !== hc) fDelta -= 1;
   });
   const inList = Object.values(cartIn || {});
-  inList.forEach(r => {
+  const pendingBosman = inList.filter(r => cartInBosman[r[19]] && isBosmanTarget(r));
+  const immediateIn = inList.filter(r => !pendingBosman.includes(r));
+  immediateIn.forEach(r => {
     cashOut += getEffectiveBuyCost(r);
     salDelta += Math.round(r[12] * 0.95);
     const scFn = window.LFEngine && window.LFEngine.utils && window.LFEngine.utils.sameCountry;
@@ -274,10 +284,10 @@ function getCartMetrics() {
   const projBudget = D.meta.budget + cashIn - cashOut;
   const buyingPower = D.meta.budget + cashIn;
   const outCount = Object.keys(cartOut).length;
-  const inCount = inList.length + bInList.length;
+  const inCount = immediateIn.length + bInList.length;
   return {
     cashIn, cashOut, salDelta, fDelta, curForeign, projForeign, projBudget, buyingPower,
-    inList, bInList, outCount, inCount, scoutInCount: inList.length, bInCount: bInList.length,
+    inList, immediateIn, pendingBosman, bInList, outCount, inCount, scoutInCount: immediateIn.length, bInCount: bInList.length,
   };
 }
 
@@ -500,8 +510,8 @@ function renderDealCard(it, badgeTitle, badgeCls) {
   const pinned = isShortlisted(pid);
 
   let affordBadge = '<span class="badge b-crit">✗ BUTUH JUAL</span>';
-  if (inC) affordBadge = `<span class="badge b-good">${isBosFree ? '✓ BOSMAN 0€' : '✓ DI CART BELI'}</span>`;
-  else if (it.affordCode === 'BOSMAN') affordBadge = '<span class="badge b-good">🆓 0€ PRA-KONTRAK</span>';
+  if (inC) affordBadge = `<span class="badge b-good">${isBosFree ? '✓ BOSMAN · TRANSFER 0€' : '✓ DI CART BELI'}</span>`;
+  else if (it.affordCode === 'BOSMAN') affordBadge = '<span class="badge b-good">PRA-KONTRAK · TRANSFER 0€</span>';
   else if (it.affordCode === 'CASH') affordBadge = '<span class="badge b-good">✓ KAS CUKUP</span>';
   else if (it.affordCode === 'SWAP') affordBadge = '<span class="badge b-info">⇄ CUKUP + SWAP</span>';
 
@@ -544,7 +554,7 @@ function renderDealCard(it, badgeTitle, badgeCls) {
       </div>
       <div class="flex-between" style="margin-top:8px">
         ${it.isBosman
-          ? `<button type="button" class="btn btn-sm ${isBosFree ? 'btn-amber' : 'btn-green'}" style="flex:1" onclick="toggleCartIn('${pidJs}', true)">${isBosFree ? '✓ Bosman 0€ (Batal)' : '🆓 + Bosman (0€)'}</button>`
+          ? `<button type="button" class="btn btn-sm ${isBosFree ? 'btn-amber' : 'btn-green'}" style="flex:1" onclick="toggleCartIn('${pidJs}', true)">${isBosFree ? '✓ Bosman (Batal)' : '+ Pra-kontrak'}</button>`
           : `<button type="button" class="btn btn-sm ${inC ? 'btn-amber' : 'btn-green'}" style="flex:1" onclick="toggleCartIn('${pidJs}', false)">${inC ? '✓ Di Cart (Batal)' : '+ Beli Saja'}</button>`}
         ${sw ? `<button type="button" class="btn btn-sm" style="flex:1;border-color:rgba(56,189,248,.6)" onclick="swapToCart('${pidJs}','${repIdJs}', ${it.isBosman ? 'true' : 'false'})">⇄ Pasang Swap</button>` : ''}
       </div>
@@ -732,6 +742,7 @@ function renderScoutBlueprint() {
       return;
     }
     const ctrlBar = `
+      <div class="c-muted mb-8" style="font-size:11px">Paket untuk skuad saat ini tidak memasukkan prakontrak Bosman karena pemain bergabung kemudian dan biaya penandatanganan belum dihitung.</div>
       <div class="flex-between mb-8" style="gap:8px;flex-wrap:wrap">
         <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center">
           <button type="button" class="btn btn-sm ${bundleMode === 'WIN' ? 'btn-green' : ''}" onclick="setBundleMode('WIN')">🏆 Max Upgrade Best XI</button>
@@ -935,7 +946,7 @@ function renderScoutBlueprint() {
       bargainOriginFilter === 'LOCAL' ? !x.isForeign : (bargainOriginFilter === 'FOREIGN' ? x.isForeign : true)
     );
     for (const x of ranked.slice(0, 8)) {
-      const tag = x.flags.includes('FREE') ? 'FREE AGENT (0€)' : (x.isBosman ? (x.r[15] <= 180 ? 'BOSMAN 0€ ≤180H' : 'BOSMAN 0€ (HABIS MUSIM)') : 'UNHAPPY (-15%)');
+      const tag = x.flags.includes('FREE') ? 'FREE AGENT (0€)' : (x.isBosman ? (x.r[15] <= 180 ? 'BOSMAN · TRANSFER 0€ ≤180H' : 'BOSMAN · TRANSFER 0€ (HABIS MUSIM)') : 'UNHAPPY (-15%)');
       picks.push({ it: x, lbl: tag, cls: 'b-info' });
     }
   }
@@ -1106,7 +1117,7 @@ function renderScoutBlueprint() {
                   <div style="min-width:0">
                     <a class="clickable-name" onclick="openPlayerDrawer('scout','${escJs(r[19])}')"><b>${esc(r[0])}</b></a> ${r[20] === 1 ? '⭐' : ''}
                     <span class="mono c-green">(${fmtPos(r[1])}·${r[2]}th·F${r[5]}→<b>Pot ${r[7]}</b>)</span>
-                    <div class="c-muted mono" style="font-size:10px">${cr.isBosman ? '🆓 Bosman 0€' : fmtM(cr.estBuy)} · ${esc(r[16])}</div>
+                    <div class="c-muted mono" style="font-size:10px">${cr.isBosman ? 'Bosman · transfer 0€' : fmtM(cr.estBuy)} · ${esc(r[16])}</div>
                   </div>
                   <button type="button" class="btn btn-sm ${locked ? '' : 'btn-green'}" onclick="swapToCart('${escJs(r[19])}','${escJs(p.id)}',${cr.isBosman ? 'true' : 'false'})">${topR === cr ? '⇄ Swap' : '+Pilih'}</button>
                 </div>`;
@@ -1186,11 +1197,11 @@ function renderShortlistTab() {
 
       let lbl = '⭐ TARGET SHORTLIST';
       let cls = 'b-accent';
-      if (newBos) { lbl = '🆕 BARU JADI BOSMAN 0€!'; cls = 'b-good'; }
+      if (newBos) { lbl = '🆕 BARU JADI BOSMAN · TRANSFER 0€!'; cls = 'b-good'; }
       else if (newUnh) { lbl = '🆕 BARU UNHAPPY -15%!'; cls = 'b-good'; }
       else if (diffP < -20000) { lbl = `⭐ TURUN ${fmtM(-diffP)}!`; cls = 'b-good'; }
       else if (diffF > 0) { lbl = `⭐ FORCE NAIK +${diffF}!`; cls = 'b-info'; }
-      else if (it.isBosman) { lbl = '⭐ BOSMAN 0€'; cls = 'b-good'; }
+      else if (it.isBosman) { lbl = '⭐ BOSMAN · TRANSFER 0€'; cls = 'b-good'; }
       activeCards.push(renderDealCard(it, lbl, cls));
     } else {
       archivedRows.push(`<div class="alert-item"><span class="badge b-muted">TIDAK DI POOL</span><div style="flex:1"><b>${esc(saved.name || pid)}</b> (${esc(fmtPos(saved.pos))} • ${esc(saved.club || '-')}) — tidak muncul di top scout pool save ini (disimpan ${esc(saved.savedAt || '-')}).</div><button type="button" class="btn btn-sm" onclick="toggleShortlist('${escJs(pid)}')">Hapus</button></div>`);
@@ -1202,7 +1213,7 @@ function renderShortlistTab() {
       <div class="shortlist-summary-bar">
         <div class="mono">
           <b>${activeCnt} Target</b> · Est. Tebus Tunai: <b class="c-amber">${fmtM(totCashBuy)}</b>
-          ${bosmanCnt ? ` · <b class="c-green">Bosman 0€: ${bosmanCnt}</b>` : ''}
+          ${bosmanCnt ? ` · <b class="c-green">Bosman: ${bosmanCnt}</b>` : ''}
           · Total Gaji 3Th: <b class="c-sky">${fmtM(totSal3y)}/bln</b>
         </div>
         <button type="button" class="btn btn-sm btn-green" onclick="addAllShortlistToCart()">🛒 Masukkan Semua ke Cart</button>
@@ -1832,7 +1843,7 @@ function renderCart() {
       if (ctx && ctx.base && Eng && Eng.tactics) {
         const simRoster = (D.roster || [])
           .filter(p => !cartOut[p.id])
-          .concat(inList.map(scoutRowToSimPlayer))
+          .concat(cm.immediateIn.map(scoutRowToSimPlayer))
           .concat(bInList.map(bTeamPlayerToSimPlayer));
         const aft = simRoster.length >= 11
           ? Eng.tactics.evaluateSquadImpact(simRoster, ctx.oppPow, ctx.opts)
@@ -1905,6 +1916,8 @@ function renderCart() {
     }
 
     impEl.innerHTML = `
+      ${cm.pendingBosman.length ? `<div class="alert-item mb-8"><span class="badge b-warn">PRA-KONTRAK TERTUNDA</span><div>${cm.pendingBosman.length} pemain belum dihitung pada XI atau kas saat ini. Untuk menghitung bonus, masukkan gaji bulanan dari tawaran di game; tanggal kedatangan dan bonus belum dimasukkan ke proyeksi kas.
+        ${cm.pendingBosman.map(r => `<label style="display:block;margin-top:6px">${esc(r[0])}: <input type="number" min="0" step="1" placeholder="Gaji bulanan (€)" oninput="updatePreContractBonus(this)" style="width:150px"> <span data-precontract-bonus>Masukkan gaji tawaran.</span></label>`).join('')}</div></div>` : ''}
       <div class="cart-impact-strip">
         <div class="mono">
           📊 Proyeksi Skuad: <b>${curSq} → ${projSq} pemain</b> ·

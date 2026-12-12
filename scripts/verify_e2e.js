@@ -66,7 +66,7 @@ function runStage1Syntax() {
     execFileSync(process.execPath, ['--check', f], { stdio: 'pipe' });
   }
   console.log(`  PASS: ${files.length} file JavaScript lolos node --check.`);
-  for (const test of ['test_player_scoring.cjs','test_xi_assignment.cjs','test_tactical_search.cjs','test_match_alignment.cjs','test_fast_league.cjs','test_player_worker.cjs','test_cache_context.cjs','test_ota_precontract.cjs']) {
+  for (const test of ['test_player_scoring.cjs','test_xi_assignment.cjs','test_tactical_search.cjs','test_match_alignment.cjs','test_economy_ota.cjs','test_fast_league.cjs','test_player_worker.cjs','test_cache_context.cjs','test_ota_precontract.cjs']) {
     execFileSync(process.execPath, [path.join(REPO_ROOT, 'scripts', test)], { stdio: 'inherit' });
   }
 
@@ -95,17 +95,20 @@ function runStage2Engine(savePath) {
   console.log(`  Version parity OK: ${expectedVer}`);
 
   const parityPy = path.join(REPO_ROOT, 'scripts', 'check_bytecode_parity.py');
-  if (fs.existsSync(parityPy)) {
-    const pyRunners = process.platform === 'win32' ? [['python', []], ['py', ['-3']]] : [['python3', []], ['python', []]];
-    for (const [cmd, prefix] of pyRunners) {
-      const pr = spawnSync(cmd, [...prefix, parityPy], { cwd: REPO_ROOT, stdio: 'inherit' });
-      if (pr.error && pr.error.code === 'ENOENT') continue;
-      if (pr.status !== 0) {
-        throw new Error(`Bytecode parity check gagal (exit code ${pr.status})`);
-      }
-      break;
+  if (!fs.existsSync(parityPy)) throw new Error(`Bytecode parity script tidak ditemukan: ${parityPy}`);
+  const pyRunners = process.platform === 'win32' ? [['python', []], ['py', ['-3']]] : [['python3', []], ['python', []]];
+  let parityRan = false;
+  for (const [cmd, prefix] of pyRunners) {
+    const pr = spawnSync(cmd, [...prefix, parityPy, '--strict'], { cwd: REPO_ROOT, stdio: 'inherit' });
+    if (pr.error && pr.error.code === 'ENOENT') continue;
+    if (pr.error) throw pr.error;
+    if (pr.status !== 0) {
+      throw new Error(`Bytecode parity check gagal (exit code ${pr.status})`);
     }
+    parityRan = true;
+    break;
   }
+  if (!parityRan) throw new Error('Python tidak ditemukan; bytecode parity check wajib dijalankan.');
 
   global.window = global;
   for (const f of ['config', 'utils', 'conditions', 'tactics', 'economy', 'roster', 'scout', 'club', 'quant']) {
@@ -135,6 +138,32 @@ function runStage2Engine(savePath) {
   const res1 = global.LFEngine.club.analyzeSave(save, db, {});
   const D = res1.data;
   const uid = D.meta.userId;
+
+  // OTA computeTable receives the current stage's meta.tb, not the cup's
+  // knockout tiebreak setting. Exercise the complete save-to-worker input.
+  const leagueComp = save.world?.comps?.[String(save.league || uTeam.league || '')];
+  const leagueStage = leagueComp?.stages?.[Number(leagueComp.stageIdx || 0)] || leagueComp?.stages?.[0];
+  if (D.quantInputs?.league && leagueStage) {
+    if (['uefa','lc','pl','efl','nl','fr','sc','pt','it','tr','br'].includes(leagueStage.meta?.tb))
+      assert.strictEqual(D.quantInputs.league.tieBreakMode, leagueStage.meta.tb, 'save competition tiebreak must reach league simulator');
+    const matchList = [...(leagueStage.matches || []), ...(leagueStage.rounds || []).flatMap(r => Array.isArray(r) ? r : (r.matches || []))];
+    const playedResult = matchList.find(m => m.played && Number.isFinite(m.result?.homeGoals) && Number.isFinite(m.result?.awayGoals));
+    if (playedResult) {
+      const teamId = playedResult.home;
+      const ownMatches = matchList.filter(m => m.played && Number.isFinite(m.result?.homeGoals ?? m.hg ?? m.homeGoals ?? m.scoreH) && Number.isFinite(m.result?.awayGoals ?? m.ag ?? m.awayGoals ?? m.scoreA) && (m.home === teamId || m.away === teamId));
+      const expectedGF = ownMatches.reduce((n,m)=>n+(m.home === teamId ? (m.result?.homeGoals ?? m.hg ?? m.homeGoals ?? m.scoreH) : (m.result?.awayGoals ?? m.ag ?? m.awayGoals ?? m.scoreA)),0);
+      assert.strictEqual(D.quantInputs.league.teams.find(t=>t.id===teamId).gf,expectedGF,'played scores in result must reach the projected standings');
+    }
+    const previousMeta = leagueStage.meta;
+    const previousResult = playedResult?.result;
+    leagueStage.meta = { ...(previousMeta || {}), tb: 'lc' };
+    if (playedResult && playedResult.hg == null && playedResult.homeGoals == null && playedResult.scoreH == null) playedResult.result = null;
+    try {
+      const changed = global.LFEngine.club.analyzeSave(save, db, {}).data;
+      assert.strictEqual(changed.quantInputs.league.tieBreakMode, 'lc');
+      if (playedResult && playedResult.result === null) assert.strictEqual(changed.quantInputs.league.missingResultsCount, D.quantInputs.league.missingResultsCount + 1);
+    } finally { leagueStage.meta = previousMeta; if (playedResult) playedResult.result = previousResult; }
+  }
 
   // 1. Metadata & Core Sync (save 4.6k+ klub / 117k+ pemain; batas 7.0s mencegah flake beban CPU Windows)
   assert(D.meta.parseSec < 7.0, `Parse terlalu lambat: ${D.meta.parseSec}s (>= 7.0s)`);
@@ -630,7 +659,7 @@ function runStage2Engine(savePath) {
   assert.strictEqual(polCeil.ceilMult, 1.0);
   assert.strictEqual(T.refusesStatus({ force: 70, top: true }, 18, 13, 1, 0), true);
   assert.strictEqual(T.refusesDistance({ age: 35, nationality: 'IT' }, 'IT', 'JP', 15, 13, 0, 1), true);
-  assert(U.computeMarketValue({ force: 60, age: 20, potCap: 75, pos: 'ATA', star: true }, { level: 21, country: 'ES' }) > 10000000);
+  assert(U.computeMarketValue({ force: 60, age: 20, potCap: 75, pos: 'ATA', star: true }, { level: 21, country: 'ES', realScale: false }) > 10000000);
   assert(D.bTeamInfo.creationCost >= 2600000, 'bTeamCost minimum 2.6M tanpa cap 2M');
   assert(Array.isArray(D.rivalYouthTargets), 'D.rivalYouthTargets harus ada');
 
@@ -829,7 +858,7 @@ function runStage2Engine(savePath) {
 
     const farm = Q.runWonderkidFarmSim(D.quantInputs.league, D.roster, D.bTeamInfo.roster || [], D.meta, { numGems: 4, iterations: 500 });
     assert(Array.isArray(farm.policies) && farm.policies.length === 4 && Array.isArray(farm.gems), 'Wonderkid Farming Sim harus mengembalikan 4 kebijakan dan daftar pemain');
-    assert(Number.isFinite(farm.totalMvGain) && farm.totalMvGain >= 0, 'Kenaikan MV farming harus berupa angka non-negatif');
+    assert(Number.isFinite(farm.totalMvGain), 'Perubahan MV farming harus berupa angka');
     if (farm.gems.length === 0) assert.strictEqual(farm.totalMvGain, 0, 'Tanpa pemain eligible, kenaikan MV harus nol');
 
     const foreignLim = D.meta.foreignCountSquad > D.meta.foreignCap ? Math.min(D.meta.foreignCountSquad, D.meta.foreignMax || 9) : D.meta.foreignCap;

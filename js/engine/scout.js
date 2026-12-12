@@ -639,7 +639,7 @@
       // #21911: Estimasi resale memakai formula kuadratik resmi computeMarketValue
       let baseResaleMv = p.marketValue;
       if (projGain > 0 || p.marketValue <= 0) {
-        const futClubCtx = sellerClubCtx || { level: userLevel, country: userCountry, europeTop5: U.countryGroup(userCountry) === 0 && userLevel >= 21 };
+        const futClubCtx = sellerClubCtx || { level: userLevel, country: userCountry, europeTop5: U.isTop5Country(userCountry) };
         _mvScratch.force = p.force + projGain;
         _mvScratch.potCap = p.potCap;
         _mvScratch.potential = p.potential;
@@ -744,7 +744,7 @@
         captain: cobj.captain || '',
         players: cRoster,
         bPlayers: [],
-        europeTop5: U.countryGroup(ccountry) === 0 && sellerLevel >= 21,
+        europeTop5: U.isTop5Country(ccountry),
         _meta: sellerMeta,
       };
 

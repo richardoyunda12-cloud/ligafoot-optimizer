@@ -15,7 +15,7 @@ function execute(fid,args=[],parents=[],opts={}) {
     if(x.address===opts.stop)return r[opts.resultReg];
     let jump=false,op=x.op.replace(/Long$/,'');
     if(opts.trace)trace.push({pc:x.address,op:x.op});
-    if(op==='CreateFunctionEnvironment')set([]);
+    if(op==='CreateFunctionEnvironment'||op==='CreateTopLevelEnvironment')set([]);
     else if(op==='CreateClosure') { const env=v(1), fid=a[2]; set((...args)=>execute(fid,args,[env,...parents])); }
     else if(op==='LoadParam')set(args[a[1]-1]);
     else if(op==='LoadConstUndefined')set(undefined);
@@ -38,6 +38,11 @@ function execute(fid,args=[],parents=[],opts={}) {
     else if(op==='NewArray')set(new Array(a[1]));
     else if(op==='PutOwnBySlotIdx'||op==='PutOwnBySlotIdxLong')v(0)[Object.keys(v(0))[a[2]]]=v(1);
     else if(op==='DefineOwnInDenseArray')v(0)[a[2]]=v(1);
+    else if(op==='DefineOwnById') {
+      const key={169:'level',143:'force'}[a[3]];
+      if(!key)throw Error('Unsupported DefineOwnById '+a[3]);
+      v(0)[key]=v(1);
+    }
     else if(op.startsWith('Store')&&op.includes('ToEnvironment'))v(0)[a[1]]=v(2);
     else if(/^Call[1-4]$/.test(op))set(Reflect.apply(v(1),v(2),a.slice(3).map(id=>r[id])));
     else if(op==='IteratorBegin') {
@@ -55,6 +60,7 @@ function execute(fid,args=[],parents=[],opts={}) {
     else if(op==='IteratorClose') {
       if(v(0)!==undefined&&typeof v(0)!=='number')throw Error('Audit close supports array index only');
     }
+    else if(op==='CallBuiltin' && a[1]===46) { Object.assign(r[22],r[21]); set(r[22]); }
     else if(op==='CallBuiltin' && a[1]===48) { r[11].push(...r[10]); set(r[11].length); }
     else if(op==='CallBuiltin' && a[1]===49) set(Reflect.apply(r[11],r[9],r[10]));
     else if(op==='Ret')return opts.trace?{value:v(0),trace}:v(0);

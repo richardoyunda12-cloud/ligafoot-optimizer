@@ -375,6 +375,7 @@
         country,
         ctLevel,
         inTrain,
+        gkBoost: U.safeNum(ctx.trainAudit && ctx.trainAudit.gkStaffBoost, 0),
         played: src === 'youth' ? true : ((pl.seasonMinutes || 0) > 0 || (pl.gamesPlayed || 0) > 0),
         unhappy: pl.mood === 'unhappy' || Boolean(pl.roleSore) || Boolean(pl.raiseSore),
         realScale: Boolean(C && C._activeRealScale),
@@ -1332,7 +1333,7 @@
       return list;
     }
 
-    function buildCompInput(comp, teamIds, matches, advanceTop) {
+    function buildCompInput(comp, teamIds, matches, advanceTop, stage) {
       const idxOf = new Map();
       const teams = [];
       for (let i = 0; i < teamIds.length; i++) {
@@ -1343,6 +1344,9 @@
         teams.push({ ...tp, pts: 0, w: 0, d: 0, l: 0, gf: 0, ga: 0, played: 0 });
       }
       const unplayed = [];
+      const playedResults = [];
+      let missingResultsCount = 0;
+      let missingCardsCount = 0;
       for (let i = 0; i < matches.length; i++) {
         const m = matches[i];
         if (!m) continue;
@@ -1351,11 +1355,18 @@
         const hi = idxOf.get(h);
         const ai = idxOf.get(a);
         if (hi === undefined || ai === undefined) continue;
-        const hg = m.hg ?? m.homeGoals ?? m.scoreH;
-        const ag = m.ag ?? m.awayGoals ?? m.scoreA;
+        const hg = m.result?.homeGoals ?? m.hg ?? m.homeGoals ?? m.scoreH;
+        const ag = m.result?.awayGoals ?? m.ag ?? m.awayGoals ?? m.scoreA;
         if (m.played || (typeof hg === 'number' && typeof ag === 'number')) {
+          if (!Number.isFinite(hg) || !Number.isFinite(ag)) { missingResultsCount++; continue; }
           const g1 = Number(hg) || 0;
           const g2 = Number(ag) || 0;
+          const cards = Array.isArray(m.result?.c) ? m.result.c : null;
+          if (!cards || cards.length < 4) missingCardsCount++;
+          playedResults.push({ h: hi, a: ai, hg: g1, ag: g2,
+            ycH: cards ? U.safeInt(cards[0], 0) : 0, rcH: cards ? U.safeInt(cards[1], 0) : 0,
+            ycA: cards ? U.safeInt(cards[2], 0) : 0, rcA: cards ? U.safeInt(cards[3], 0) : 0,
+            cardsKnown: Boolean(cards && cards.length >= 4) });
           teams[hi].played++; teams[ai].played++;
           teams[hi].gf += g1; teams[hi].ga += g2;
           teams[ai].gf += g2; teams[ai].ga += g1;
@@ -1370,8 +1381,13 @@
         compId: String(comp.id || ''),
         compName: U.translateCompName(comp.id, comp.name || comp.id),
         kind: String(comp.kind || ''),
+        tieBreakMode: ['uefa', 'lc', 'pl', 'efl', 'nl', 'fr', 'sc', 'pt', 'it', 'tr', 'br'].includes(stage?.meta?.tb) ? stage.meta.tb
+          : (['uefa', 'lc', 'pl', 'efl', 'nl', 'fr', 'sc', 'pt', 'it', 'tr', 'br'].includes(comp.tieBreakMode) ? comp.tieBreakMode : 'standard'),
         advance: advanceTop,
+        missingResultsCount,
+        missingCardsCount,
         teams,
+        playedResults,
         unplayed,
       };
     }
@@ -1382,7 +1398,7 @@
       const st = Array.isArray(lgComp.stages) ? (lgComp.stages[U.safeInt(lgComp.stageIdx, 0)] || lgComp.stages[0]) : null;
       const matches = collectStageMatches(st);
       if (matches.length) {
-        league = buildCompInput(lgComp, lgComp.teams, matches, 4);
+        league = buildCompInput(lgComp, lgComp.teams, matches, 4, st);
       }
     }
 
@@ -1399,7 +1415,7 @@
         if (!ug) continue;
         const gSet = new Set(ug.teams.map(String));
         const grpMatches = allMatches.filter(m => m && (ug.label ? m.grp === ug.label : (gSet.has(String(m.home || '')) && gSet.has(String(m.away || '')))));
-        const built = buildCompInput(c, ug.teams, grpMatches, U.safeInt(st.advance, 2));
+        const built = buildCompInput(c, ug.teams, grpMatches, U.safeInt(st.advance, 2), st);
         if (built.teams.length >= 2 && built.unplayed.length > 0) {
           built.groupLabel = ug.label || st.name || 'Grup';
           tournaments.push(built);
@@ -3088,7 +3104,7 @@
     const data = {
       cfg: C.getClientConfig(),
       meta: {
-        version: 'v8.27.0 Web PWA (Engine v1.2.0 • OTA 3.1.0 ? pemeriksaan parsial)',
+        version: 'v8.28.0 Web PWA (Engine v1.2.0 • OTA 3.1.0 ? pemeriksaan parsial)',
         realScale: isRealScale,
         fieldCurve: C._activeFieldCurve,
         foreignLimitsOff,
@@ -3113,6 +3129,13 @@
         reputation: Math.round(reputation),
         repLevel,
         userTeamLevel,
+        renewalSalaryContext: nativeXiRuleKnown ? {
+          division: Math.min(5, Math.round(Number(uTeam.econDiv) >= 1 ? Number(uTeam.econDiv) : compTier)),
+          level: userTeamLevel,
+          europeTop5: U.isTop5Country(userCountry),
+          realScale: isRealScale,
+          fieldCurve: C._activeFieldCurve,
+        } : null,
         buyerForceCeiling: buyerCeiling,
         boardConf: Math.round(boardConf),
         fanConf: Math.round(fanConf),

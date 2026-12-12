@@ -146,8 +146,8 @@ function renderTab6() {
   document.getElementById('t6-member').innerHTML = `
     <div class="mb-8">Basis Member: <b class="mono">${(mb.n || 0).toLocaleString('id-ID')}</b> (Cap <b class="mono">${(mb.cap || 60000).toLocaleString('id-ID')}</b> • Bayar <b class="mono c-sky">${(mb.cur_paying || mb.n || 0).toLocaleString('id-ID')}</b>)</div>
     <div class="mb-8">Setelan Kini: <b class="mono">${(mb.cur_m || 1).toFixed(2)}x</b> • Diskon <b class="mono">${mb.cur_d || 0}%</b> → <b class="mono c-green">${fmtM(mb.cur_parcel || 0)}/bln</b></div>
-    <div class="mb-8">Optimal v1.2.0 (#21255): <span class="badge b-good">${(mb.opt_m || 1.05).toFixed(2)}x + Diskon ${mb.opt_d ?? 6}%</span> ${mb.is_optimal ? '<span class="c-green">✓ Optimal</span>' : `<span class="c-amber">+${mb.gain_pct}% (${fmtM(mb.opt_parcel || 0)}/bln)</span>`}</div>
-    <div class="c-muted">Puncak <code>memberDemand × memberNet</code> di <b>${(mb.opt_m || 1.05).toFixed(2)}x / Diskon ${mb.opt_d ?? 6}%</b> (Indeks ${(mb.opt_yield || 101.14).toFixed(2)}%, ${(mb.opt_paying || 0).toLocaleString('id-ID')} anggota membayar).</div>`;
+    <div class="mb-8">Rekomendasi model perkiraan: <span class="badge b-good">${(mb.opt_m || 1.05).toFixed(2)}x + Diskon ${mb.opt_d ?? 6}%</span> ${mb.is_optimal ? '<span class="c-green">✓ Sesuai model</span>' : `<span class="c-amber">+${mb.gain_pct}% (${fmtM(mb.opt_parcel || 0)}/bln)</span>`}</div>
+    <div class="c-muted">Pendapatan bulanan tertinggi yang diuji dalam model: <b>${(mb.opt_m || 1.05).toFixed(2)}x / Diskon ${mb.opt_d ?? 6}%</b> (indeks ${(mb.opt_yield || 0).toFixed(2)}%, ${(mb.opt_paying || 0).toLocaleString('id-ID')} anggota membayar). Hasil bergantung pada asumsi permintaan dan batas anggota.</div>`;
 
   const nm = D.naming;
   const needSponsorCalc = (D.sponsors || []).length < 3 || !nm || (nm.monthsLeft <= 3);
@@ -593,7 +593,7 @@ function calcStadiumRoiSim() {
   }
 
   const userCostM = parseFloat(costEl && costEl.value);
-  const costVal = (!isNaN(userCostM) && userCostM > 0) ? (userCostM * 1_000_000) : Math.max(100000, tierCost);
+  const costVal = (!isNaN(userCostM) && userCostM > 0) ? (userCostM * 1_000_000) : tierCost;
   const opsAddYr = deltaOpsMonth * 12;
   const grossYr = Math.round(deltaRevMatch * gamesYr);
   const netYr = grossYr - opsAddYr;
@@ -602,7 +602,7 @@ function calcStadiumRoiSim() {
   const paybackSeasons = netYr > 0 ? (costVal / netYr).toFixed(1) : '∞';
   const roiPctYr = costVal > 0 ? Math.round((netYr / costVal) * 100) : 0;
   const saturatedWarn = deltaRevMatch <= 0
-    ? `<div class="c-red" style="margin-top:4px"><b>⚠️ Peringatan Permintaan (#19915):</b> Sektor ini sudah melampaui <code>BASE_ATTENDANCE</code> di reputasi klub saat ini — kursi baru belum terisi penuh di laga liga normal!</div>`
+    ? `<div class="c-red" style="margin-top:4px"><b>⚠️ Perkiraan permintaan:</b> Model tidak memperkirakan tambahan pendapatan tiket dari ekspansi ini dalam kondisi yang digunakan.</div>`
     : '';
 
   outEl.innerHTML = `
@@ -624,9 +624,9 @@ function calcStadiumRoiSim() {
       </div>
     </div>
     <div class="c-muted" style="font-size:11px">
-      ΔGate Riil (#19915): <b class="mono ${deltaRevMatch > 0 ? 'c-green' : 'c-red'}">${deltaRevMatch >= 0 ? '+' : ''}${fmtM(deltaRevMatch)}/laga</b> × <b>${gamesYr}</b> laga = Gross <b class="mono">${fmtM(grossYr)}/thn</b> (Fill baru <b>${newFillPct}%</b> · Est. Biaya Tier: <b class="mono">${fmtM(tierCost)}</b>).
+      ΔGate perkiraan: <b class="mono ${deltaRevMatch > 0 ? 'c-green' : 'c-red'}">${deltaRevMatch >= 0 ? '+' : ''}${fmtM(deltaRevMatch)}/laga</b> × <b>${gamesYr}</b> laga = Gross <b class="mono">${fmtM(grossYr)}/thn</b> (Fill baru <b>${newFillPct}%</b> · Est. Biaya Tier: <b class="mono">${fmtM(tierCost)}</b>).
       ${saturatedWarn}
-      <br/>💡 <b>Tip Engine:</b> Prioritaskan <b>Boxes VIP (camarotes)</b> &amp; <b>Seats (cadeiras)</b> karena margin tiket per kursi tertinggi dibanding biaya ops 35/kursi/bln.
+      <br/>Hasil bergantung pada asumsi permintaan, harga tiket optimal, jumlah laga, dan biaya yang dimasukkan.
     </div>`;
 }
 
@@ -640,7 +640,8 @@ function onRoiSectorPreset() {
     const secs = (D.stadium && D.stadium.sections) || {};
     const div = (D.meta && D.meta.division) || 1;
     const tc = LFEngine.economy.calcExpansionCost(sec, secs[sec] || 0, defSeats, div, true);
-    costEl.value = Math.max(0.2, +(tc / 1_000_000).toFixed(2));
+    costEl.value = '';
+    costEl.placeholder = (tc / 1_000_000).toFixed(2);
   }
   calcStadiumRoiSim();
 }
@@ -780,8 +781,8 @@ function renderCashChartAndRoi() {
         <label class="roi-calc-field">Tambahan Kursi
           <input id="roi-seats" class="input" type="number" min="10" step="50" value="100" oninput="calcStadiumRoiSim()" />
         </label>
-        <label class="roi-calc-field">Est. Biaya di Game (Juta / M)
-          <input id="roi-cost" class="input" type="number" min="0.1" step="0.1" value="2.6" oninput="calcStadiumRoiSim()" />
+        <label class="roi-calc-field">Biaya manual (Juta / M, opsional)
+          <input id="roi-cost" class="input" type="number" min="0.1" step="0.1" placeholder="Otomatis dari stadion" oninput="calcStadiumRoiSim()" />
         </label>
         <label class="roi-calc-field">Laga Kandang / Musim
           <input id="roi-games" class="input" type="number" min="1" max="40" value="22" oninput="calcStadiumRoiSim()" />

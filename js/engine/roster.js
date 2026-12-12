@@ -415,6 +415,7 @@
       aheadOfAge,
       gameUiStalled,
       potential,
+      potentialExact: potIn !== undefined && potIn !== null && Number.isFinite(Number(potIn)),
       potCap,
       potGap,
       hash: hashVal,

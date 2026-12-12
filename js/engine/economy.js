@@ -92,17 +92,20 @@
     const curPaying = membersPaying(curM, curD);
     const curParcel = membersParcel(curM, curD);
 
-    let bestM = C.MEMBER_OPTIMAL_MUL;
-    let bestD = C.MEMBER_OPTIMAL_DISC;
-    let bestYield = -1.0;
+    let bestM = curM;
+    let bestD = curD;
+    let bestYield = curYield;
+    let bestParcel = curParcel;
     const gridRows = [];
 
     for (let mi = 50; mi <= 200; mi += 5) {
       const mVal = U.roundTo(mi / 100.0, 2);
       for (let dVal = 0; dVal <= C.MEMBER_DISC_MAX; dVal++) {
         const y = yieldIndex(mVal, dVal);
-        if (y > bestYield) {
+        const parcel = membersParcel(mVal, dVal);
+        if (parcel > bestParcel) {
           bestYield = y;
+          bestParcel = parcel;
           bestM = mVal;
           bestD = dVal;
         }
@@ -120,7 +123,7 @@
 
     const optPaying = membersPaying(bestM, bestD);
     const optParcel = membersParcel(bestM, bestD);
-    const gainPct = curYield > 0 ? ((bestYield - curYield) / curYield) * 100.0 : 0.0;
+    const gainPct = curParcel > 0 ? ((optParcel - curParcel) / curParcel) * 100.0 : 0.0;
     const isOptimal = Math.abs(curM - bestM) <= 0.01 && Math.abs(curD - bestD) <= 1;
 
     return {
@@ -794,8 +797,8 @@
     const rate = rates[m] ?? 0.18;
     const dp = Math.min(p, Math.ceil(p * 0.25));
     const principal = Math.max(0, p - dp);
-    const totalFinanced = Math.round(principal * (1 + rate));
-    const interestCost = totalFinanced - principal;
+    const interestCost = Math.round(principal * rate);
+    const totalFinanced = principal + interestCost;
     const monthly = m > 0 ? Math.floor(totalFinanced / m) : totalFinanced;
     return { months: m, rate, dp, principal, interestCost, totalFinanced, monthly, totalPay: dp + totalFinanced };
   }

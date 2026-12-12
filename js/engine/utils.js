@@ -266,6 +266,11 @@
     return g !== undefined ? g : -1;
   }
 
+  // OTA buildValueContext uses this exact set, not all of Europe.
+  function isTop5Country(code) {
+    return ['ES', 'EN', 'GB', 'IT', 'DE', 'FR'].includes(String(code || '').toUpperCase());
+  }
+
   // Bytecode #21515 sameCountry (UK_CODES diperlakukan satu negara)
   function sameCountry(a, b) {
     const ca = String(a || '').toUpperCase();
@@ -332,7 +337,7 @@
   // termIdx: 0=6bln (180d), 1=1th (365d), 2=2th (730d), 3=3th (1095d).
   function renewalSalaryDelta(contractDays, termIdx = 3) {
     const d = safeInt(contractDays, 0);
-    const i = Math.max(0, Math.min(3, safeInt(termIdx, 3)));
+    const i = Math.max(0, Math.min((C.RENEWAL_TERMS_DAYS || []).length - 1, safeInt(termIdx, 3)));
     const lastDays = C.RENEWAL_LAST_DAYS !== undefined ? C.RENEWAL_LAST_DAYS : 10;
     const discBelow = C.RENEWAL_DISCOUNT_FROM_DAYS !== undefined ? C.RENEWAL_DISCOUNT_FROM_DAYS : 60;
     if (d <= lastDays) return C.RENEWAL_RAISE_LAST[i];
@@ -340,17 +345,75 @@
     return C.RENEWAL_RAISE_MID[i];
   }
 
+  // OTA #19643: projected monthly salary used by long renewals.
+  function projectedMonthlySalary(player, context = {}) {
+    const p = player || {}, c = context || {};
+    const force = Math.max(1, Math.round(legacyForce(safeNum(p.force, 20), c.realScale, c.fieldCurve)));
+    const div = clamp(Math.round(safeNum(c.division, 0)), 0, 5);
+    const base = (c.europeTop5 ? [350, 750, 550, 500, 450, 450] : [350, 600, 500, 450, 400, 400])[div];
+    const pos = String(p.position || p.pos || '').toUpperCase();
+    const adj = pos === 'G' ? -70 : ['LD', 'LE'].includes(pos) ? -30
+      : ['ZD', 'ZE'].includes(pos) ? -40 : ['ATA', 'PD', 'PE', 'SA'].includes(pos) ? -50 : 0;
+    let weekly = 2 * force * Math.round((base + (safeNum(c.level, 0) >= 21 ? 50 : 0) + adj) * 0.5);
+    weekly -= Math.max(0, safeInt(p.age, 25) - 32) * 300;
+    const star = Boolean(p.star || p.top || p.starAwarded);
+    if (star) weekly += force * 250;
+    weekly = Math.max(500, weekly);
+    if (p.top) weekly = Math.round(weekly * 1.4);
+    if (c.europeTop5 && safeNum(c.level, 0) >= 20 && !p.isYouth && star) weekly = Math.round(weekly * 1.05);
+    return weekly * 4;
+  }
+
+  // The game projects half of the force-to-potential gap until age 24.
+  // When potential is absent or equals force the game derives it from player
+  // identity and age; do not substitute an estimated cap for that branch.
+  function longContractBaseSalary(player, context) {
+    const p = player || {};
+    if (!context || typeof context !== 'object' || !Number.isFinite(Number(context.division)) ||
+        !Number.isFinite(Number(context.level)) || typeof context.europeTop5 !== 'boolean') return null;
+    const force = safeNum(p.force, NaN), age = safeNum(p.age, NaN), salary = safeNum(p.salary, NaN);
+    if (![force, age, salary].every(Number.isFinite) || !p.pos && !p.position) return null;
+    let potential = force;
+    if (age <= 24) {
+      potential = safeNum(p.potential, NaN);
+      if (!Number.isFinite(potential) || !potential || potential === force) return null;
+      potential = Math.max(force, potential);
+    }
+    const projectedForce = Math.round(force + (potential - force) * 0.5);
+    return Math.max(salary, projectedMonthlySalary({ ...p, force: projectedForce }, context));
+  }
+
+  // OTA #22788 returns a signing bonus equal to twice the offered monthly salary.
+  function preContractBonus(monthlySalary) {
+    const salary = Number(monthlySalary);
+    return Number.isFinite(salary) && salary >= 0 ? salary * 2 : null;
+  }
+
   // Bytecode #22388 renewalWithBonus: hitung gaji minimum & signing bonus (luvas) upfront
-  function renewalWithBonus(salary, contractDays, termIdx = 3, bonusIdx = 0) {
+  function contractLengthAllowed(age, termDays) {
+    if (termDays < 1460) return true;
+    const maxAge = { 1460: 32, 1825: 30 }[termDays];
+    return maxAge !== undefined && (Number(age) || 25) <= maxAge;
+  }
+
+  function renewalWithBonus(salary, contractDays, termIdx = 3, bonusIdx = 0, options = {}) {
     const baseSal = Math.max(0, safeNum(salary, 0));
-    const tIdx = Math.max(0, Math.min(3, safeInt(termIdx, 3)));
-    const terms = C.RENEWAL_TERMS_DAYS || [180, 365, 730, 1095];
+    const terms = C.RENEWAL_TERMS_DAYS || [180, 365, 730, 1095, 1460, 1825];
+    const tIdx = Math.max(0, Math.min(terms.length - 1, safeInt(termIdx, 3)));
     const termDays = terms[tIdx] || 1095;
     const rb = C.RENEW_BONUS || { cuts: [0, 0.1, 0.2, 0.3], premium: 1.2, daysPerMonth: 30.4 };
     const cuts = Array.isArray(rb.cuts) ? rb.cuts : [0, 0.1, 0.2, 0.3];
     const bIdx = Math.max(0, Math.min(cuts.length - 1, Math.round(safeNum(bonusIdx, 0))));
-    const baseMin = Math.round(baseSal * (1 + renewalSalaryDelta(contractDays, tIdx)));
     const cut = cuts[bIdx] || 0;
+    // For 4/5 years the game uses longContractBase, which depends on the
+    // player's potential and the buying club's salary context. Do not invent
+    // that base when it has not been provided.
+    const longBase = options && typeof options === 'object' ? options.longBaseSalary : undefined;
+    if (termDays >= 1460 && (longBase == null || !Number.isFinite(Number(longBase)))) {
+      return { baseMin: null, minimum: null, bonus: null, cut, termDays, requiresLongBase: true };
+    }
+    const salaryBase = termDays >= 1460 ? Math.max(baseSal, Number(longBase)) : baseSal;
+    const baseMin = Math.round(salaryBase * (1 + renewalSalaryDelta(contractDays, tIdx)));
     const minimum = Math.round(baseMin * (1 - cut));
     const months = termDays / (rb.daysPerMonth || 30.4);
     const bonus = Math.round((baseMin - minimum) * months * (rb.premium || 1.2));
@@ -645,6 +708,8 @@
     if (ct >= 4) rate += 0.01;
     if (ct >= 2 && age <= 23) rate += 0.015;
     if (inTrain) rate += 0.015 + (ct - 1) * 0.0015;
+    // OTA #21827 adds the goalkeeper coach bonus before the unhappy multiplier.
+    if (String(pl.position || pl.pos || '').toUpperCase() === 'G') rate += safeNum(o.gkBoost, 0);
     if (unhappy) rate *= (C.UNHAPPY_GROWTH || 0.5);
 
     return roundTo(Math.max(0.01, rate), 4);
@@ -668,8 +733,12 @@
   function computeMarketValue(p, clubCtx = {}) {
     const pl = (p && typeof p === 'object') ? p : {};
     const ctx = (clubCtx && typeof clubCtx === 'object') ? clubCtx : {};
-    const f = Math.max(1, Math.round(safeNum(pl.force, 20)));
-    const pot = Math.max(f, safeNum(pl.potCap !== undefined ? pl.potCap : pl.potential, f));
+    // #19637 converts displayed 100-scale force back to the economy/rules
+    // scale before computing the quadratic value term.
+    const rawForce = safeNum(pl.force, 20);
+    const f = Math.max(1, Math.round(legacyForce(rawForce, ctx.realScale, ctx.fieldCurve)));
+    const rawPotential = safeNum(pl.potential !== undefined ? pl.potential : pl.potCap, rawForce);
+    const pot = Math.max(f, legacyForce(rawPotential, ctx.realScale, ctx.fieldCurve));
     const age = Math.max(16, safeInt(pl.age, 22));
     const lv = clamp(safeInt(ctx.level !== undefined ? ctx.level : pl.clubLevel, 15), 1, 25);
     const cgClub = countryGroup(ctx.country || pl.clubCountry || '');
@@ -718,7 +787,7 @@
         ageMul = 1 + bonus;
       }
     }
-    const euroBonus = (ctx.europeTop5 && lv >= (C.EURO_TOP_MIN_LEVEL || 21) && !pl.isYouth && (isStar || pl.top))
+    const euroBonus = ((ctx.europeTop5 !== undefined ? ctx.europeTop5 : isTop5Country(ctx.country || pl.clubCountry)) && lv >= (C.EURO_TOP_MIN_LEVEL || 20) && !pl.isYouth && (isStar || pl.top))
       ? (C.EURO_TOP_BONUS || 1.4)
       : 1.0;
     const clubCountryFactor = (cgClub >= 0 && cgClub !== 0 && lv >= 12) ? 1.0 : 1.0;
@@ -1181,12 +1250,17 @@
     payrollRef,
     estimatePayrollRef,
     countryGroup,
+    isTop5Country,
     sameCountry,
     hasAffinity,
     teamLevelOf,
     getForeignLimit,
     terminationFeeRate,
   renewalSalaryDelta,
+  projectedMonthlySalary,
+  longContractBaseSalary,
+  preContractBonus,
+  contractLengthAllowed,
   renewalWithBonus,
   endingSaleFactor,
   bondWageMul,

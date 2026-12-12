@@ -763,10 +763,10 @@
   // Plus RENEW_BONUS (#1903): bayar signing bonus upfront (1.2× selisih/bln × durasi bln) untuk potong gaji -10%/-20%/-30%.
   const RENEWAL_LAST_DAYS = 10;
   const RENEWAL_ALERT_DAYS = 90;
-  const RENEWAL_TERMS_DAYS = [180, 365, 730, 1095];
+  const RENEWAL_TERMS_DAYS = [180, 365, 730, 1095, 1460, 1825];
   const RENEWAL_RAISE_LAST = [0.25, 0.30, 0.35, 0.20, 0.40, 0.48];
-  const RENEWAL_RAISE_MID = [0.10, 0.12, 0.15, 0.05];
-  const RENEWAL_DISCOUNT = [-0.01, -0.03, -0.05, -0.12];
+  const RENEWAL_RAISE_MID = [0.10, 0.12, 0.15, 0.05, 0.20, 0.28];
+  const RENEWAL_DISCOUNT = [-0.01, -0.03, -0.05, -0.12, 0.03, 0.10];
   const RENEWAL_DISCOUNT_FROM_DAYS = 60;
   const RENEW_GOLDEN_MIN = 11;
   const RENEW_GOLDEN_MAX = 59;

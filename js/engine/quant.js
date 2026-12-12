@@ -124,6 +124,45 @@
     return out;
   }
 
+  // First comparator fields of OTA #40307. Exact ties can still require
+  // competition-specific head-to-head or fair-play data.
+  function compareLeagueRows(a, b, mode = 'standard') {
+    if (['pt','it','tr'].includes(mode)) return b.points - a.points;
+    if (mode === 'lc') return (b.points - a.points) || (b.gd - a.gd) || (b.won - a.won) || (b.gf - a.gf);
+    if (['pl', 'efl', 'nl', 'fr', 'sc'].includes(mode)) return (b.points - a.points) || (b.gd - a.gd)
+      || (mode === 'fr' ? 0 : b.gf - a.gf) || (mode === 'nl' ? b.won - a.won : 0);
+    return (b.points - a.points) || (mode === 'uefa'
+      ? ((b.gd - a.gd) || (b.gf - a.gf) || (b.won - a.won))
+      : ((b.won - a.won) || (b.gd - a.gd) || (b.gf - a.gf)));
+  }
+
+  function sampleGoalDistribution(dist, rnd) {
+    let x = rnd();
+    for (let i = 0; i < dist.length; i++) {
+      x -= dist[i];
+      if (x <= 0) return i;
+    }
+    return Math.max(0, dist.length - 1);
+  }
+
+  function comparePlHead(a, b) { return (b.pts - a.pts) || (b.away - a.away); }
+
+  // First criteria of OTA #59200; final equality falls back to input order.
+  function compareLeagueHead(a, b, mode, groupSize = 2) {
+    if (mode === 'pl') return comparePlHead(a, b);
+    if (mode === 'lc') return (a.yc + 3*a.rc) - (b.yc + 3*b.rc);
+    if (mode === 'br') return (groupSize === 2 ? ((b.pts - a.pts) || (b.gd - a.gd)) : 0)
+      || (a.rc - b.rc) || (a.yc - b.yc);
+    let d = (b.pts - a.pts) || (b.gd - a.gd);
+    if (['pt','it','tr'].includes(mode)) return d || (mode === 'tr' ? b.gf - a.gf : 0)
+      || (b.totalGD - a.totalGD) || (mode === 'pt' ? b.won - a.won : 0) || (b.totalGF - a.totalGF);
+    if (mode === 'fr') return d || (b.totalGF - a.totalGF) || (b.won - a.won)
+      || (b.totalAway - a.totalAway) || ((a.yc + 3*a.rc) - (b.yc + 3*b.rc));
+    d = d || (b.gf - a.gf);
+    if (mode === 'efl') return d || (b.won - a.won) || (b.totalAway - a.totalAway) || (a.rc - b.rc);
+    return d;
+  }
+
   function runLeagueMonteCarlo(leagueInput, opts = {}) {
     const t0 = (typeof performance !== 'undefined' && performance.now) ? performance.now() : Date.now();
     const inp = (leagueInput && typeof leagueInput === 'object') ? leagueInput : {};
@@ -184,10 +223,10 @@
         fastMatchesCount++;
         continue;
       }
-      const sim = T.simulateMatchExpectation(hPow, aPow, { isHome: !neutral, neutral });
+      const sim = T.simulateMatchExpectation(hPow, aPow, { isHome: !neutral, neutral, includeGoalDistribution: true });
       const pW = U.clamp(U.safeNum(sim.winPct, 33.3) / 100, 0, 1);
       const pD = U.clamp(U.safeNum(sim.drawPct, 33.3) / 100, 0, Math.max(0, 1 - pW));
-      matchProbs.push({ hi, ai, pW, pD, xGF: U.safeNum(sim.xGF, 1.2), xGA: U.safeNum(sim.xGA, 1.0) });
+      matchProbs.push({ hi, ai, pW, pD, goalDistGF: sim.goalDistGF, goalDistGA: sim.goalDistGA, xGF: U.safeNum(sim.xGF, 1.2), xGA: U.safeNum(sim.xGA, 1.0) });
     }
 
     const ptsSum = new Float64Array(M);
@@ -201,19 +240,27 @@
     const userPtsArr = userIdx >= 0 ? new Int16Array(iterations) : null;
 
     const pts = new Int16Array(M);
-    const gd = new Float32Array(M);
+    const gd = new Int32Array(M);
+    const goalsFor = new Int32Array(M);
     const wins = new Int16Array(M);
     const basePts = teams.map(t => U.safeInt(t.pts, 0));
     const baseGd = teams.map(t => U.safeInt(t.gf, 0) - U.safeInt(t.ga, 0));
     const baseW = teams.map(t => U.safeInt(t.w, 0));
+    const baseGF = teams.map(t => U.safeInt(t.gf, 0));
+    const tieBreakMode = ['uefa', 'lc', 'pl', 'efl', 'nl', 'fr', 'sc', 'pt', 'it', 'tr', 'br'].includes(inp.tieBreakMode) ? inp.tieBreakMode : 'standard';
     const order = Array.from({ length: M }, (_, i) => i);
     const rnd = makeRng(opts.seed || 20330629);
     const relegCut = M - relegCount;
 
     for (let it = 0; it < iterations; it++) {
+      const matchResults = ['pl','efl','nl','fr','sc','pt','it','tr','lc','br'].includes(tieBreakMode) ? (Array.isArray(inp.playedResults) ? inp.playedResults.slice() : []) : null;
       for (let i = 0; i < M; i++) {
+        // Stable sorting must start from the original table order on every
+        // simulation, not inherit the ranking from the previous season draw.
+        order[i] = i;
         pts[i] = basePts[i];
         gd[i] = baseGd[i];
+        goalsFor[i] = baseGF[i];
         wins[i] = baseW[i];
       }
       for (let k = 0; k < matchProbs.length; k++) {
@@ -221,32 +268,53 @@
         if (mp.fast) {
           const homeGoals = sampleFastPoisson(mp.xGF, 16, rnd);
           const awayGoals = sampleFastPoisson(mp.xGA, 16, rnd);
+          if (matchResults) matchResults.push({ h: mp.hi, a: mp.ai, hg: homeGoals, ag: awayGoals });
           gd[mp.hi] += homeGoals - awayGoals;
           gd[mp.ai] += awayGoals - homeGoals;
+          goalsFor[mp.hi] += homeGoals;
+          goalsFor[mp.ai] += awayGoals;
           if (homeGoals > awayGoals) { pts[mp.hi] += 3; wins[mp.hi]++; }
           else if (homeGoals < awayGoals) { pts[mp.ai] += 3; wins[mp.ai]++; }
           else { pts[mp.hi]++; pts[mp.ai]++; }
           continue;
         }
-        const r = rnd();
-        if (r < mp.pW) {
-          pts[mp.hi] += 3;
-          wins[mp.hi]++;
-          const margin = Math.max(1, Math.round(1 + Math.max(0, mp.xGF - mp.xGA) + (rnd() - 0.5)));
-          gd[mp.hi] += margin;
-          gd[mp.ai] -= margin;
-        } else if (r < mp.pW + mp.pD) {
-          pts[mp.hi]++;
-          pts[mp.ai]++;
-        } else {
-          pts[mp.ai] += 3;
-          wins[mp.ai]++;
-          const margin = Math.max(1, Math.round(1 + Math.max(0, mp.xGA - mp.xGF) + (rnd() - 0.5)));
-          gd[mp.ai] += margin;
-          gd[mp.hi] -= margin;
+        if (Array.isArray(mp.goalDistGF) && Array.isArray(mp.goalDistGA)) {
+          const homeGoals = sampleGoalDistribution(mp.goalDistGF, rnd);
+          const awayGoals = sampleGoalDistribution(mp.goalDistGA, rnd);
+          if (matchResults) matchResults.push({ h: mp.hi, a: mp.ai, hg: homeGoals, ag: awayGoals });
+          goalsFor[mp.hi] += homeGoals; goalsFor[mp.ai] += awayGoals;
+          gd[mp.hi] += homeGoals - awayGoals; gd[mp.ai] += awayGoals - homeGoals;
+          if (homeGoals > awayGoals) { pts[mp.hi] += 3; wins[mp.hi]++; }
+          else if (homeGoals < awayGoals) { pts[mp.ai] += 3; wins[mp.ai]++; }
+          else { pts[mp.hi]++; pts[mp.ai]++; }
         }
       }
-      order.sort((a, b) => (pts[b] - pts[a]) || (wins[b] - wins[a]) || (gd[b] - gd[a]));
+      order.sort((a, b) => compareLeagueRows(
+        { points: pts[a], won: wins[a], gd: gd[a], gf: goalsFor[a] },
+        { points: pts[b], won: wins[b], gd: gd[b], gf: goalsFor[b] }, tieBreakMode));
+      // OTA engSort makes a mini-table for each group tied on its primary criteria.
+      if (matchResults) for (let start = 0; start < M;) {
+        let end = start + 1;
+        const row = i => ({ points: pts[i], won: wins[i], gd: gd[i], gf: goalsFor[i] });
+        while (end < M && compareLeagueRows(row(order[start]),row(order[end]),tieBreakMode) === 0) end++;
+        if (end - start > 1) {
+          const group = order.slice(start, end), members = new Set(group), head = new Map(group.map(i => [i, {
+            pts: 0, gd: 0, gf: 0, away: 0, totalAway: 0, totalGF: goalsFor[i], totalGD: gd[i], won: wins[i], yc: 0, rc: 0,
+          }]));
+          for (const m of matchResults) {
+            const h = head.get(m.h), a = head.get(m.a);
+            if (h) { h.yc += U.safeInt(m.ycH,0); h.rc += U.safeInt(m.rcH,0); }
+            if (a) { a.totalAway += m.ag; a.yc += U.safeInt(m.ycA,0); a.rc += U.safeInt(m.rcA,0); }
+            if (!members.has(m.h) || !members.has(m.a)) continue;
+            if (m.hg > m.ag) h.pts += 3; else if (m.hg < m.ag) a.pts += 3; else { h.pts++; a.pts++; }
+            h.gd += m.hg - m.ag; a.gd += m.ag - m.hg;
+            h.gf += m.hg; a.gf += m.ag; a.away += m.ag;
+          }
+          group.sort((a,b) => compareLeagueHead(head.get(a),head.get(b),tieBreakMode,group.length) || (a-b));
+          for (let j = 0; j < group.length; j++) order[start+j] = group[j];
+        }
+        start = end;
+      }
       for (let pos = 0; pos < M; pos++) {
         const ti = order[pos];
         ptsSum[ti] += pts[ti];
@@ -278,7 +346,7 @@
       advancePct: U.roundTo((advCnt[i] * 100) / iterations, 1),
       top4Pct: U.roundTo((advCnt[i] * 100) / iterations, 1),
       relegPct: U.roundTo((relegCnt[i] * 100) / iterations, 1),
-    })).sort((a, b) => (b.expPts - a.expPts) || (b.expGD - a.expGD));
+    })).sort((a, b) => (a.expPos - b.expPos) || (b.expPts - a.expPts) || (b.expGD - a.expGD));
 
     let userSummary = null;
     if (userIdx >= 0 && userPtsArr) {
@@ -299,8 +367,12 @@
       compName: inp.compName || '',
       iterations,
       unplayedCount: matchProbs.length,
+      missingResultsCount: Math.max(0, U.safeInt(inp.missingResultsCount, 0)),
+      missingCardsCount: Math.max(0, U.safeInt(inp.missingCardsCount, 0)),
       farmMatchesCount,
       fastMatchesCount,
+      tieBreakMode,
+      tieBreakPartial: true,
       elapsedMs: Math.round(t1 - t0),
       table,
       userSummary,
@@ -406,18 +478,25 @@
     const clubCtx = {
       level: U.safeInt(meta && meta.userTeamLevel, 8),
       country,
-      europeTop5: U.countryGroup(country) === 0 && U.safeInt(meta && meta.userTeamLevel, 1) >= 21,
+      europeTop5: U.isTop5Country(country),
     };
     let totalMvNow = 0;
     let totalMvNext = 0;
+    const trained = new Set(Array.isArray(opts.trainingIds) ? opts.trainingIds : []);
     const gemsSummary = selectedGems.map(g => {
       const mvNow = g.marketValue > 0 ? g.marketValue : U.computeMarketValue({ ...g, isYouth: false }, clubCtx);
-      const gainF = Math.min(Math.max(0, U.safeInt(g.potCap, g.force) - g.force), g.age <= 19 ? 6 : 5);
+      // One-year scenario: a player is assumed to play each week. This is a
+      // growth model, not a simulation of each rotation policy's minutes.
+      const projection = U.calcGrowthProjection(g, { clubLevel: clubCtx.level, country, ctLevel: U.safeInt(meta.ctLevel, 1),
+        played: true, inTrain: trained.has(g.id), gkBoost: U.safeNum(opts.gkBoost, 0),
+        realScale: meta.realScale, fieldCurve: meta.fieldCurve });
+      const projectedForce = Math.max(g.force, Math.min(U.safeInt(g.potCap, g.force), Math.floor(U.safeNum(projection.projectedCurve?.[3]?.eff, g.force))));
+      const gainF = projectedForce - g.force;
       const mvNext = U.computeMarketValue({ ...g, force: g.force + gainF, age: g.age + 1, isYouth: false }, clubCtx);
-      const scaleMv = (g.marketValue > 0 && U.computeMarketValue({ ...g, isYouth: false }, clubCtx) > 0)
-        ? Math.round(mvNow * (mvNext / U.computeMarketValue({ ...g, isYouth: false }, clubCtx)))
+      const modelNow = U.computeMarketValue({ ...g, isYouth: false }, clubCtx);
+      const finalNext = (g.marketValue > 0 && modelNow > 0)
+        ? Math.round(mvNow * (mvNext / modelNow))
         : mvNext;
-      const finalNext = Math.max(mvNext, scaleMv);
       totalMvNow += mvNow;
       totalMvNext += finalNext;
       return {
@@ -433,7 +512,7 @@
         source: bGems.some(b => b.id === g.id) ? 'bteam' : 'roster',
         mvNow,
         mvNext: finalNext,
-        mvGain: Math.max(0, finalNext - mvNow),
+        mvGain: finalNext - mvNow,
       };
     });
 
@@ -470,7 +549,7 @@
       gems: gemsSummary,
       totalMvNow,
       totalMvNext,
-      totalMvGain: Math.max(0, totalMvNext - totalMvNow),
+      totalMvGain: totalMvNext - totalMvNow,
       policies,
     };
     } finally {
@@ -534,18 +613,24 @@
       const fl = String(r[18] || '');
       if (fl.includes('REFUSE') || fl.includes('LAST_POS') || fl.includes('KEY_LOCK') || fl.includes('TRAP') || fl.includes('INJ')) continue;
       const isBosman = fl.split(',').includes('BOSMAN');
-      const isFree = fl.includes('FREE');
-      const effBuy = (isBosman || isFree) ? 0 : Math.max(0, U.safeNum(r[14], 0));
+      const isFree = fl.split(',').includes('FREE');
+      // A pre-contract arrives later and its signing terms are not present in
+      // this compact scout row. Exclude it from immediate-XI bundles.
+      if (isBosman && !isFree) continue;
+      const effBuy = isFree ? 0 : Math.max(0, U.safeNum(r[14], 0));
       const canInst = includeInstallments && !banned && !isBosman && !isFree && effBuy > 0 && U.safeInt(r[15], 999) > 180;
-      const dpCost = canInst ? Math.round(effBuy * 0.25) : effBuy;
-      const debtAdd = canInst ? (effBuy - dpCost) : 0;
+      const plan = canInst && LF.economy && typeof LF.economy.computeInstallmentPlan === 'function'
+        ? LF.economy.computeInstallmentPlan(effBuy, 24) : null;
+      const dpCost = plan ? plan.dp : effBuy;
+      const debtAdd = plan ? plan.totalFinanced : 0;
       if (debtAdd > debtRoom) continue;
 
       const age = U.safeInt(r[2], 24);
       const force = U.safeInt(r[5], 20);
       const potCap = U.safeInt(r[7], force);
       const estResale = Math.max(0, U.safeNum(r[21], 0));
-      const estProfit = estResale - effBuy;
+      const acquisitionCost = plan ? plan.totalPay : effBuy;
+      const estProfit = estResale - acquisitionCost;
       const isF = Boolean(hc && r[4] && !U.sameCountry(r[4], hc));
       const sal3y = Math.round(U.safeNum(r[12], 0) * 0.95);
 
@@ -555,7 +640,7 @@
         if (age > 22 || r[11] === 1 || estProfit < 1500000) continue;
       }
 
-      const roiPct = effBuy > 0 ? Math.round((estProfit * 100) / effBuy) : (estProfit > 0 ? 999 : 0);
+      const roiPct = acquisitionCost > 0 ? Math.round((estProfit * 100) / acquisitionCost) : (estProfit > 0 ? 999 : 0);
       const preScore = mode === 'WIN'
         ? (force * 2.2 + (potCap - force) * 0.35 + (holeSet.has(r[1]) ? 12 : 0) + (isF ? -5 : 4) - (dpCost / 8e6))
         : ((estProfit / 1e6) * 2.4 + Math.min(300, roiPct) * 0.05 + (fl.includes('SGEM') ? 8 : 0) + (potCap - force) * 0.5 - (dpCost / 1e7));
@@ -563,8 +648,8 @@
       rawBuys.push({
         id: r[19], name: r[0], pos: r[1], age, foot: r[3], nat: r[4], force, potCap,
         s1: r[8], s2: r[9], stackPct: r[10] || 0, nonStack: Boolean(r[11]),
-        salary: sal3y, marketValue: r[13] || 0, estBuy: r[14] || 0, isBosman: isBosman || isFree,
-        effBuy, dpCost, debtAdd, estResale, estProfit, roiPct, isForeign: isF, club: r[16] || '', flags: fl, preScore,
+        salary: sal3y, marketValue: r[13] || 0, estBuy: r[14] || 0, isBosman: false, isFree,
+        effBuy, acquisitionCost, dpCost, debtAdd, estResale, estProfit, roiPct, isForeign: isF, club: r[16] || '', flags: fl, preScore,
         simPlayer: {
           id: r[19], name: r[0], pos: r[1], age, foot: r[3], nationality: r[4], force,
           s1: r[8], s2: r[9], stackPct: r[10] || 0, nonStack: Boolean(r[11]),
@@ -617,7 +702,7 @@
       const buyF = buys.reduce((s, b) => s + (b.isForeign ? 1 : 0), 0);
       const buySal = buys.reduce((s, b) => s + b.salary, 0);
       const estFlipProfit = buys.reduce((s, b) => s + b.estProfit, 0);
-      const totalEffBuy = buys.reduce((s, b) => s + b.effBuy, 0);
+      const totalEffBuy = buys.reduce((s, b) => s + b.acquisitionCost, 0);
       if (totalDebtAdd > debtRoom) continue;
 
       for (let si = 0; si < sellCombos.length; si++) {
@@ -1663,6 +1748,9 @@
     fastGoalMultiplier,
     fastMatchXg,
     sampleFastPoisson,
+    compareLeagueRows,
+    comparePlHead,
+    compareLeagueHead,
     simulateMatchOnceMC,
     scaleSectorPow,
     runLeagueMonteCarlo,
