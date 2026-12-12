@@ -278,7 +278,7 @@ async function renderPwaManager() {
   } catch (_) {}
 
   const shortCnt = (typeof shortlistMap === 'object' && shortlistMap) ? Object.keys(shortlistMap).length : 0;
-  const verTxt = (D.meta && D.meta.version) || 'v8.25.0 PWA';
+  const verTxt = (D.meta && D.meta.version) || 'v8.26.0 PWA';
   const gd = window.LFGDrive;
   const gdCfg = gd ? gd.loadConfig() : null;
   const gdReady = Boolean(gd && gd.isConfigured(gdCfg));
@@ -462,6 +462,7 @@ function renderTab8Extras() {
 // ==================== QUANT LAB: MONTE CARLO LIGA, FARMING ROI & TURNAMEN (v8.12.0) ====================
 let quantActiveTab = 'LEAGUE'; // LEAGUE | FARM | TOURNEY
 let quantCache = {};
+let quantRunId = 0;
 let quantWhatIfShift = 0; // 0 | -0.04 | 0.05 | -0.15
 let quantFarmGems = 4;
 let quantTourneyIdx = 0;
@@ -469,6 +470,7 @@ let quantTourneyIdx = 0;
 function resetQuantUiState() {
   quantActiveTab = 'LEAGUE';
   quantCache = {};
+  quantRunId++;
   quantWhatIfShift = 0;
   quantFarmGems = 4;
   quantTourneyIdx = 0;
@@ -501,6 +503,7 @@ function setQuantTourney(idx) {
 function renderQuantLab() {
   const box = document.getElementById('t6-quant-body');
   if (!box) return;
+  const runId = ++quantRunId, dataRef = D;
   const qi = D.quantInputs || {};
   const runner = window.LFQuantRunner;
   if (!runner) {
@@ -513,7 +516,7 @@ function renderQuantLab() {
       box.innerHTML = '<div class="c-muted">Jadwal liga belum tersedia di save ini.</div>';
       return;
     }
-    const cKey = `LEAGUE_${quantWhatIfShift}`;
+    const cKey = JSON.stringify(['LEAGUE', quantWhatIfShift, qi.league]);
     const drawLeague = (res) => {
       if (!res || !res.userSummary) return;
       const u = res.userSummary;
@@ -542,6 +545,7 @@ function renderQuantLab() {
           <div class="kpi"><span class="kpi-lbl">Peluang Top 4</span><span class="kpi-val mono c-sky">${u.top4Pct}%</span><span class="kpi-sub mono">Top 2: ${u.top2Pct}%</span></div>
           <div class="kpi"><span class="kpi-lbl">Risiko Degradasi</span><span class="kpi-val mono ${u.relegPct > 5 ? 'c-red' : 'c-green'}">${u.relegPct}%</span><span class="kpi-sub mono">${res.unplayedCount} sisa laga</span></div>
         </div>
+        <div class="c-muted mb-8" style="font-size:11px">Proyeksi perkiraan: ${res.fastMatchesCount || 0} laga AI memakai rumus cepat dengan XI perkiraan; cuaca dan kondisi laga yang belum tersedia tidak disimulasikan secara pasti.</div>
         <div class="tbl-wrap tbl-sticky" style="max-height:320px;overflow-y:auto">
           <table><thead><tr><th>#</th><th>Klub</th><th>Best XI</th><th>xPts</th><th>xSG</th><th>Juara%</th><th>Top4%</th><th>Degr%</th></tr></thead><tbody>${tblRows}</tbody></table>
         </div>`;
@@ -553,10 +557,11 @@ function renderQuantLab() {
     box.innerHTML = '<div class="c-muted">⏳ Menjalankan 5.000 simulasi musim di background Web Worker...</div>';
     runner.run('runLeagueMonteCarlo', qi.league, { iterations: 5000, userPowerShift: quantWhatIfShift })
       .then(res => {
+        if (runId !== quantRunId || D !== dataRef) return;
         quantCache[cKey] = res;
         if (quantActiveTab === 'LEAGUE') drawLeague(res);
       })
-      .catch(err => { box.innerHTML = `<div class="c-red">Gagal menjalankan simulasi: ${esc(err && err.message ? err.message : String(err))}</div>`; });
+      .catch(err => { if (runId === quantRunId && D === dataRef) box.innerHTML = `<div class="c-red">Gagal menjalankan simulasi: ${esc(err && err.message ? err.message : String(err))}</div>`; });
     return;
   }
 
@@ -565,7 +570,8 @@ function renderQuantLab() {
       box.innerHTML = '<div class="c-muted">Jadwal liga belum tersedia untuk simulasi Farming.</div>';
       return;
     }
-    const cKey = `FARM_${quantFarmGems}`;
+    const bRoster = (D.bTeamInfo && Array.isArray(D.bTeamInfo.roster)) ? D.bTeamInfo.roster : [];
+    const cKey = JSON.stringify(['FARM', quantFarmGems, qi.league, D.roster, bRoster, D.meta, D.lastLineup?.captainId]);
     const drawFarm = (res) => {
       if (!res) return;
       const gBtns = [1, 2, 3, 4, 5].map(n =>
@@ -597,13 +603,13 @@ function renderQuantLab() {
       return;
     }
     box.innerHTML = '<div class="c-muted">⏳ Menghitung trade-off % Trofi vs Nilai Pasar Wonderkid (3.000 musim)...</div>';
-    const bRoster = (D.bTeamInfo && Array.isArray(D.bTeamInfo.roster)) ? D.bTeamInfo.roster : [];
-    runner.run('runWonderkidFarmSim', qi.league, D.roster || [], bRoster, D.meta || {}, { numGems: quantFarmGems, iterations: 3000 })
+    runner.run('runWonderkidFarmSim', qi.league, D.roster || [], bRoster, D.meta || {}, { numGems: quantFarmGems, iterations: 3000, captainId: D.lastLineup?.captainId || null })
       .then(res => {
+        if (runId !== quantRunId || D !== dataRef) return;
         quantCache[cKey] = res;
         if (quantActiveTab === 'FARM') drawFarm(res);
       })
-      .catch(err => { box.innerHTML = `<div class="c-red">Gagal simulasi farming: ${esc(err && err.message ? err.message : String(err))}</div>`; });
+      .catch(err => { if (runId === quantRunId && D === dataRef) box.innerHTML = `<div class="c-red">Gagal simulasi farming: ${esc(err && err.message ? err.message : String(err))}</div>`; });
     return;
   }
 
@@ -615,7 +621,7 @@ function renderQuantLab() {
   }
   const idx = Math.min(quantTourneyIdx, tourneys.length - 1);
   const tData = tourneys[idx];
-  const cKey = `TOURNEY_${tData.compId}_${idx}`;
+  const cKey = JSON.stringify(['TOURNEY', idx, tData]);
   const drawTourney = (res) => {
     if (!res || !res.baseline) return;
     const tBtns = tourneys.map((t, ti) =>
@@ -652,10 +658,11 @@ function renderQuantLab() {
   box.innerHTML = `<div class="c-muted">⏳ Mensimulasikan fase grup ${esc(tData.name)} (5.000 turnamen)...</div>`;
   runner.run('runGroupTournamentMonteCarlo', tData, { iterations: 5000 })
     .then(res => {
+      if (runId !== quantRunId || D !== dataRef) return;
       quantCache[cKey] = res;
       if (quantActiveTab === 'TOURNEY') drawTourney(res);
     })
-    .catch(err => { box.innerHTML = `<div class="c-red">Gagal simulasi turnamen: ${esc(err && err.message ? err.message : String(err))}</div>`; });
+    .catch(err => { if (runId === quantRunId && D === dataRef) box.innerHTML = `<div class="c-red">Gagal simulasi turnamen: ${esc(err && err.message ? err.message : String(err))}</div>`; });
 }
 
 // ==================== SUB-TAB 6T: FORENSIK MATCHLOG (TIER 2 #5) ====================
@@ -891,7 +898,7 @@ function renderNationSection() {
     const effWeather = natWarState.weather === 'AUTO' ? (acN.weather || 'clear') : natWarState.weather;
     const effRef = natWarState.ref === 'AUTO' ? (acN.refStyle || 'normal') : natWarState.ref;
     const condF = Tac.resolveMatchCondFactors
-      ? Tac.resolveMatchCondFactors({ weather: effWeather, refStyle: effRef, alt: acN.alt || 0, altHit: acN.altHit || 0, varOn: acN.varOn }, mp.isHome, Boolean(mp.neutral))
+      ? Tac.resolveMatchCondFactors({ weather: effWeather, refStyle: effRef, alt: acN.alt || 0, altHit: acN.altHit || 0, varOn: acN.varOn, goalMul: acN.goalMul }, mp.isHome, Boolean(mp.neutral))
       : { weather: effWeather, refStyle: effRef, altHit: 0, missMul: 1, userEnergyMul: 1, oppEnergyMul: 1, userCardMul: 1, oppCardMul: 1 };
 
     const calledOnly = natPoolAll.filter(p => p.called && !p.injured && !p.suspended);
@@ -928,7 +935,7 @@ function renderNationSection() {
         for (const fcTry of tryFocuses) {
           const sim = Tac.simulateMatchExpectation(uPow, oPowLive, {
             isHome: mp.isHome, neutral: Boolean(mp.neutral), style: stTry, focus: fcTry,
-            oppStyle: 'Balanced', oppFocus: 'Center', missMul: condF.missMul,
+            oppStyle: 'Balanced', oppFocus: 'Center', missMul: condF.missMul, goalMul: condF.goalMul,
           });
           if (!bestNatSim || sim.xPts > bestNatSim.sim.xPts) {
             bestNatSim = { fk, xi, stTry, fcTry, uPow: { ...uPow, ATK: sim.effAtkUser }, sim };
@@ -1194,13 +1201,13 @@ window.LFInitDashboard = function () {
   calcSelectedRenewPlayer = null;
   calcSelectedOfferPlayer = null;
 
-  document.title = `${D.meta.teamName} — LigaFoot Optimizer v8.25.0`;
-  document.getElementById('hdr-title').innerHTML = `${esc(D.meta.teamName)} <span class="hdr-app-suffix">— LigaFoot Optimizer v8.25.0</span>`;
+  document.title = `${D.meta.teamName} — LigaFoot Optimizer v8.26.0`;
+  document.getElementById('hdr-title').innerHTML = `${esc(D.meta.teamName)} <span class="hdr-app-suffix">— LigaFoot Optimizer v8.26.0</span>`;
   const rsTag = D.meta.realScale ? ' • 📏 Real 0–100' : '';
   document.getElementById('hdr-sub').innerHTML =
     `<span class="hdr-sub-mob">${esc(D.meta.currentDate)} • M${D.meta.season} P${D.meta.week}${rsTag}</span>` +
     `<span class="hdr-sub-desk">${esc(D.meta.currentDate)} • Musim ${D.meta.season} Pekan ${D.meta.week} • Div ${D.meta.division} (${esc(D.meta.country)})${rsTag} • ${esc(D.meta.version)}</span>`;
-  document.getElementById('hdr-badge').textContent = `v8.25.0 • ${D.meta.parseSec}s • ${D.meta.scoutPoolCount} Scout`;
+  document.getElementById('hdr-badge').textContent = `v8.26.0 • ${D.meta.parseSec}s • ${D.meta.scoutPoolCount} Scout`;
 
   const _steps = [
     ['Tab1', renderTab1],

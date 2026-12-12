@@ -26,6 +26,34 @@
     };
   }
 
+  // OTA 3.1.0 AI-fast path (#20221, #22423, #22417). This path is
+  // separate from the event-based match model used for the user's match.
+  function fastGoalMultiplier(cond) {
+    const weather = cond && cond.weather;
+    const weatherMul = weather === 'rain' ? 0.97 : (weather === 'snow' ? 0.955 : 1);
+    return weatherMul * ((cond && cond.goalMul) || 1);
+  }
+
+  function fastMatchXg(homeStrength, awayStrength, homeEdge = 0, awayEdge = 0, cond = null) {
+    const gap = U.clamp(gapDampMC((homeStrength - awayStrength) / 10) * 10 + homeEdge - awayEdge, -35, 35);
+    const goalMul = fastGoalMultiplier(cond);
+    return { homeXg: Math.exp(0.4583 + 0.0219 * gap) * goalMul,
+      awayXg: Math.exp(0.2028 - 0.0286 * gap) * goalMul };
+  }
+
+  function sampleFastPoisson(lambda, cap, rnd) {
+    const threshold = Math.exp(-lambda);
+    let product = 1, count = 0, next;
+    do {
+      next = count + 1;
+      const draw = product * rnd();
+      if (draw <= threshold) break;
+      product = draw;
+      count = next;
+    } while (count < cap);
+    return next - 1;
+  }
+
   function scaleSectorPow(pow, factor) {
     if (!pow || factor === 1) return pow;
     const out = {
@@ -70,6 +98,7 @@
     const userIdx = teams.findIndex(t => Boolean(t && t.isUser));
 
     let farmMatchesCount = 0;
+    let fastMatchesCount = 0;
     const matchProbs = [];
     for (let k = 0; k < unplayedRaw.length; k++) {
       const m = unplayedRaw[k];
@@ -98,6 +127,16 @@
         if (isUserA) aPow = scaleSectorPow(aPow, 1 + userPowerShift);
       }
 
+      const hs = teams[hi].fastStrength, as = teams[ai].fastStrength;
+      if (!isUserH && !isUserA && hs != null && as != null && Number.isFinite(Number(hs)) && Number.isFinite(Number(as))) {
+        const altHit = neutral ? 0 : U.safeNum(m.cond && m.cond.altHit, 0);
+        const awayStrength = Number(as) * (1 - 0.12 * altHit);
+        const xg = fastMatchXg(Number(hs), awayStrength, U.safeNum(teams[hi].fastEdge, 0),
+          U.safeNum(teams[ai].fastEdge, 0), m.cond || null);
+        matchProbs.push({ hi, ai, fast: true, xGF: xg.homeXg, xGA: xg.awayXg });
+        fastMatchesCount++;
+        continue;
+      }
       const sim = T.simulateMatchExpectation(hPow, aPow, { isHome: !neutral, neutral });
       const pW = U.clamp(U.safeNum(sim.winPct, 33.3) / 100, 0, 1);
       const pD = U.clamp(U.safeNum(sim.drawPct, 33.3) / 100, 0, Math.max(0, 1 - pW));
@@ -132,6 +171,16 @@
       }
       for (let k = 0; k < matchProbs.length; k++) {
         const mp = matchProbs[k];
+        if (mp.fast) {
+          const homeGoals = sampleFastPoisson(mp.xGF, 16, rnd);
+          const awayGoals = sampleFastPoisson(mp.xGA, 16, rnd);
+          gd[mp.hi] += homeGoals - awayGoals;
+          gd[mp.ai] += awayGoals - homeGoals;
+          if (homeGoals > awayGoals) { pts[mp.hi] += 3; wins[mp.hi]++; }
+          else if (homeGoals < awayGoals) { pts[mp.ai] += 3; wins[mp.ai]++; }
+          else { pts[mp.hi]++; pts[mp.ai]++; }
+          continue;
+        }
         const r = rnd();
         if (r < mp.pW) {
           pts[mp.hi] += 3;
@@ -204,6 +253,7 @@
       iterations,
       unplayedCount: matchProbs.length,
       farmMatchesCount,
+      fastMatchesCount,
       elapsedMs: Math.round(t1 - t0),
       table,
       userSummary,
@@ -238,17 +288,19 @@
   }
 
   function runWonderkidFarmSim(leagueInput, userRoster = [], bTeamRoster = [], meta = {}, opts = {}) {
+    const prevRs = C._activeRealScale, prevFc = C._activeFieldCurve;
+    try {
     if (meta.realScale !== undefined) C._activeRealScale = Boolean(meta.realScale);
     if (meta.fieldCurve !== undefined) C._activeFieldCurve = U.safeInt(meta.fieldCurve, 1);
     const numGems = U.clamp(U.safeInt(opts.numGems, 4), 1, 5);
     const weakXiCutoff = U.safeNum(opts.weakXiCutoff, 45);
     const iterations = U.clamp(U.safeInt(opts.iterations, 3000), 200, 10000);
-    const fk = (meta && meta.activeFormation) || '4-3-3';
+    const fk = (meta && (meta.activeFormationRaw || meta.activeFormation)) || '4-3-3';
     const fCap = U.safeInt(meta && meta.foreignCap, 7);
     const country = (meta && meta.country) || '';
-    const fullXi = T.solveBestXi(userRoster, fk, meta.xiForeignRule || fCap, country);
+    const fullXi = T.solveBestXi(userRoster, fk, meta.xiForeignRule || fCap, country, null, false, U.safeInt(meta.repLevel, 3));
 
-    const eligibleFilter = p => p && !p.isTrap && !p.injured && U.safeInt(p.age, 25) <= 22 && (U.safeInt(p.potCap, 0) - U.safeInt(p.force, 0)) >= 10;
+    const eligibleFilter = p => p && !p.isTrap && !p.injured && !p.suspended && !p.natDuty && U.safeInt(p.age, 25) <= 22 && (U.safeInt(p.potCap, 0) - U.safeInt(p.force, 0)) >= 10;
     const scoreGem = (a, b) => ((b.isSuperGem ? 1 : 0) - (a.isSuperGem ? 1 : 0))
       || (U.safeInt(b.potCap, 0) - U.safeInt(a.potCap, 0))
       || (U.safeInt(b.force, 0) - U.safeInt(a.force, 0));
@@ -264,15 +316,21 @@
     const selectedGems = [];
     const farmSlots = (fullXi.xi || []).map(s => ({ ...s }));
     const replacedSlotIdx = new Set();
+    const foreign = p => meta.xiForeignRule ? T.isForeignForRule(p, meta.xiForeignRule)
+      : Boolean(country && p?.nationality && p.nationality !== country);
+    const foreignLimit = U.safeInt(fullXi.starterForeignCap, fCap);
 
     for (let i = 0; i < pickedPool.length && selectedGems.length < numGems; i++) {
       const gem = pickedPool[i];
-      if (!gem || seenGemIds.has(gem.id)) continue;
+      if (!gem || seenGemIds.has(gem.id) || starterIds.has(gem.id)) continue;
       let bestIdx = -1;
       let bestScore = Infinity;
       for (let si = 0; si < farmSlots.length; si++) {
         if (replacedSlotIdx.has(si)) continue;
         const slot = farmSlots[si];
+        const foreignAfter = farmSlots.reduce((count, item) => count + (foreign(item.player) ? 1 : 0), 0)
+          - (foreign(slot.player) ? 1 : 0) + (foreign(gem) ? 1 : 0);
+        if (foreignAfter > foreignLimit) continue;
         const compat = T.slotCompatFactor(gem.pos, slot.slot);
         if (compat >= 0.85 && slot.player && slot.player.force < bestScore) {
           bestScore = slot.player.force;
@@ -295,8 +353,8 @@
       xi: farmSlots,
       avgScore: farmSlots.length ? U.roundTo(farmSlots.reduce((s, x) => s + U.safeNum(x.score, 0), 0) / farmSlots.length, 2) : fullXi.avgScore,
     };
-    const farmPowH = T.computeEngineSectorPower(farmXiObj, farmXiObj.formation, { isHome: true, crowdOver70: true });
-    const farmPowA = T.computeEngineSectorPower(farmXiObj, farmXiObj.formation, { isHome: false, crowdOver70: true });
+    const farmPowH = T.computeEngineSectorPower(farmXiObj, farmXiObj.formation, { isHome: true, crowdOver70: true, captainId: opts.captainId });
+    const farmPowA = T.computeEngineSectorPower(farmXiObj, farmXiObj.formation, { isHome: false, crowdOver70: true, captainId: opts.captainId });
 
     const clubCtx = {
       level: U.safeInt(meta && meta.userTeamLevel, 8),
@@ -368,9 +426,14 @@
       totalMvGain: Math.max(0, totalMvNext - totalMvNow),
       policies,
     };
+    } finally {
+      C._activeRealScale = prevRs; C._activeFieldCurve = prevFc;
+    }
   }
 
   function runTransferPortfolioOpt(input, opts = {}) {
+    const prevRs = C._activeRealScale, prevFc = C._activeFieldCurve;
+    try {
     const inp = (input && typeof input === 'object') ? input : {};
     if (inp.meta && inp.meta.realScale !== undefined) C._activeRealScale = Boolean(inp.meta.realScale);
     if (inp.meta && inp.meta.fieldCurve !== undefined) C._activeFieldCurve = U.safeInt(inp.meta.fieldCurve, 1);
@@ -382,7 +445,7 @@
     const maxSells = U.clamp(U.safeInt(opts.maxSells, 2), 0, 2);
     const includeInstallments = Boolean(opts.includeInstallments);
 
-    const fk = meta.activeFormation || '4-3-3';
+    const fk = meta.activeFormationRaw || meta.activeFormation || '4-3-3';
     const fCap = U.safeInt(meta.foreignCap, 7);
     const fMax = U.safeInt(meta.foreignMax, 9);
     const hc = String(meta.country || '').toUpperCase();
@@ -392,7 +455,7 @@
 
     if (!roster.length || !scoutPool.length) return [];
 
-    const baseXi = T.solveBestXi(roster, fk, meta.xiForeignRule || fCap, hc);
+    const baseXi = T.solveBestXi(roster, fk, meta.xiForeignRule || fCap, hc, null, false, U.safeInt(meta.repLevel, 3));
     if (!baseXi.valid) return [];
     const starterIds = new Set((baseXi.xi || []).map(s => s.player && s.player.id).filter(Boolean));
     const curForeign = roster.filter(p => Boolean(hc && p.nationality && !U.sameCountry(p.nationality, hc))).length;
@@ -525,7 +588,7 @@
 
         const sellIds = new Set(sells.map(x => x.p.id));
         const trialRoster = rosterClean.filter(p => !sellIds.has(p.id)).concat(buys.map(b => b.simPlayer));
-        const newXi = T.solveBestXi(trialRoster, fk, meta.xiForeignRule || fCap, hc);
+        const newXi = T.solveBestXi(trialRoster, fk, meta.xiForeignRule || fCap, hc, null, false, U.safeInt(meta.repLevel, 3));
         if (!newXi.valid) continue;
         const deltaXi = U.roundTo(newXi.avgScore - baseXi.avgScore, 2);
 
@@ -578,6 +641,9 @@
       out.push(b);
     }
     return out;
+    } finally {
+      C._activeRealScale = prevRs; C._activeFieldCurve = prevFc;
+    }
   }
 
   function gapDampMC(diffEngine) {
@@ -655,8 +721,8 @@
     const mm = Math.max(0.8, U.safeNum(missMul, 1.0));
     const mkConv = (numC, gkDen) => {
       const other = gkDen * gkF + 15 * missF * mm;
-      const goal = T.scaleGoalWeight(numC * convMul, other, goalMul);
-      return goal / (goal + other);
+      return [0.125, 0.25, 0.45, 1.05].map(early =>
+        T.goalConversionProbability(numC, other, convMul, early, goalMul));
     };
 
     return {
@@ -665,6 +731,9 @@
       conv34: mkConv(4.9, 40.55),
       conv5: mkConv(4.5, 40.55),
       conv69: mkConv(4.0, 40.55),
+      conv69Lead8: mkConv(3.2, 40.55),
+      convUnderdog: mkConv(3.0, 40.55),
+      convUnderdogLead8: mkConv(2.4, 40.55),
       aGK,
     };
   }
@@ -676,7 +745,7 @@
     return Math.min(0.35, 0.045 * markM * (1.0 - capCut) * stCard * Math.max(0.5, U.safeNum(cardMul, 1.0)));
   }
 
-  function simulateMatchOnceMC(uRates, oRates, uRedProb, oRedProb, rnd) {
+  function simulateMatchOnceMC(uRates, oRates, uRedProb, oRedProb, rnd, userRep = null, oppRep = null, secondHalfRates = null) {
     let gf = 0;
     let ga = 0;
     const uRedLance = (uRedProb > 0 && rnd() < uRedProb) ? Math.floor(rnd() * 48) : 99;
@@ -684,20 +753,28 @@
 
     for (let i = 0; i < 48; i++) {
       const early = i === 0 ? 0.125 : (i === 1 ? 0.25 : (i === 2 ? 0.45 : 1.05));
+      const earlyIndex = Math.min(i, 3);
 
-      let uSh = uRates.shotProb;
+      const phaseRates = i >= 24 && secondHalfRates
+        ? (gf < ga ? secondHalfRates.userBehind : (ga < gf ? secondHalfRates.oppBehind : null))
+        : null;
+      const ur = phaseRates ? phaseRates.u : uRates;
+      const or = phaseRates ? phaseRates.o : oRates;
+      let uSh = ur.shotProb;
       if (i >= uRedLance) uSh *= 0.87;
       if (i >= oRedLance) uSh *= 1.12;
-      const uBaseC = gf >= 10 ? 0 : (gf >= 6 ? uRates.conv69 : (gf === 5 ? uRates.conv5 : (gf >= 3 ? uRates.conv34 : uRates.convLt3)));
-      const pGoalU = uSh * Math.min(0.8, uBaseC * early);
-      if (rnd() < pGoalU && gf < 10) gf++;
+      const uUnder = userRep != null && oppRep != null && gf >= 2 && oppRep - userRep >= 2;
+      const uBaseC = gf >= 15 ? 0 : uUnder ? (gf - ga >= 8 ? ur.convUnderdogLead8 : ur.convUnderdog) : (gf - ga >= 8 ? ur.conv69Lead8 : (gf >= 6 ? ur.conv69 : (gf === 5 ? ur.conv5 : (gf >= 3 ? ur.conv34 : ur.convLt3))));
+      const pGoalU = uSh * (Array.isArray(uBaseC) ? uBaseC[earlyIndex] : Math.min(0.8, uBaseC * early));
+      if (rnd() < pGoalU && gf < 15) gf++;
 
-      let oSh = oRates.shotProb;
+      let oSh = or.shotProb;
       if (i >= oRedLance) oSh *= 0.87;
       if (i >= uRedLance) oSh *= 1.12;
-      const oBaseC = ga >= 10 ? 0 : (ga >= 6 ? oRates.conv69 : (ga === 5 ? oRates.conv5 : (ga >= 3 ? oRates.conv34 : oRates.convLt3)));
-      const pGoalO = oSh * Math.min(0.8, oBaseC * early);
-      if (rnd() < pGoalO && ga < 10) ga++;
+      const oUnder = userRep != null && oppRep != null && ga >= 2 && userRep - oppRep >= 2;
+      const oBaseC = ga >= 15 ? 0 : oUnder ? (ga - gf >= 8 ? or.convUnderdogLead8 : or.convUnderdog) : (ga - gf >= 8 ? or.conv69Lead8 : (ga >= 6 ? or.conv69 : (ga === 5 ? or.conv5 : (ga >= 3 ? or.conv34 : or.convLt3))));
+      const pGoalO = oSh * (Array.isArray(oBaseC) ? oBaseC[earlyIndex] : Math.min(0.8, oBaseC * early));
+      if (rnd() < pGoalO && ga < 15) ga++;
     }
     return { gf, ga, uRed: uRedLance < 48, oRed: oRedLance < 48 };
   }
@@ -1223,12 +1300,17 @@
 
     const oppPowScreen = {};
     const oppPowMc = {};
+    const oppPowLosing = {};
     for (const ap of aiProbs) {
       oppPowScreen[ap.style] = T.computeEngineSectorPower(oppXi, oppForm, {
         isHome: !isHome, neutral, crowdOver70: true, style: ap.style, marking: 'Heavy', ...oCondOpts,
       });
       oppPowMc[ap.style] = T.computeEngineSectorPower(oppXi, oppForm, {
         isHome: !isHome, neutral, crowdOver70: true, style: ap.style, marking: 'Heavy', skipRedMul: true, ...oCondOpts,
+      });
+      oppPowLosing[ap.style] = T.computeEngineSectorPower(oppXi, oppForm, {
+        isHome: !isHome, neutral, crowdOver70: true, style: ap.style, marking: 'Heavy', skipRedMul: true,
+        secondHalf: true, losing: true, ...oCondOpts,
       });
     }
 
@@ -1257,7 +1339,7 @@
       }
     }
 
-    // Pastikan kombinasi persis War Room Markov ikut disimulasikan untuk 1:1 parity
+    // Sertakan kandidat analitik War Room dalam perbandingan Monte Carlo.
     const recForm = opts.recFormation && xiAll[opts.recFormation] ? opts.recFormation : null;
     if (recForm) {
       // Reuse the actual analytic XI; recomputing it can change exclusions or quota.
@@ -1309,6 +1391,11 @@
         defenseLine: cb.line, passStyle: cb.pass, falseNineId: f9Id,
         skipRedMul: true, ...uCondOpts,
       });
+      const uPowLosing = T.computeEngineSectorPower(cb.xi, cb.fk, {
+        isHome, neutral, crowdOver70: true, style: cb.st, marking: cb.marking,
+        defenseLine: cb.line, passStyle: cb.pass, falseNineId: f9Id,
+        skipRedMul: true, secondHalf: true, losing: true, ...uCondOpts,
+      });
       const uRed = uPowMC.redProb !== undefined ? uPowMC.redProb : redProbForMC(uPowMC, U.safeNum(condF.userCardMul, 1.0));
       const fitInfo = (typeof T.classifyFormationFit === 'function')
         ? T.classifyFormationFit(cb.xi.totalScore, maxFormScore)
@@ -1321,6 +1408,16 @@
           u: computeSideLanceRatesMC(uPowMC, oP, isHome, neutral, cb.focus, cb.st, missMul, goalMul),
           o: computeSideLanceRatesMC(oP, uPowMC, !isHome, neutral, oppFocus, ap.style, missMul, goalMul),
           oRed: oP.redProb !== undefined ? oP.redProb : redProbForMC(oP, U.safeNum(condF.oppCardMul, 1.0)),
+          secondHalfRates: {
+            userBehind: {
+              u: computeSideLanceRatesMC(uPowLosing, oP, isHome, neutral, cb.focus, cb.st, missMul, goalMul),
+              o: computeSideLanceRatesMC(oP, uPowLosing, !isHome, neutral, oppFocus, ap.style, missMul, goalMul),
+            },
+            oppBehind: {
+              u: computeSideLanceRatesMC(uPowMC, oppPowLosing[ap.style], isHome, neutral, cb.focus, cb.st, missMul, goalMul),
+              o: computeSideLanceRatesMC(oppPowLosing[ap.style], uPowMC, !isHome, neutral, oppFocus, ap.style, missMul, goalMul),
+            },
+          },
         };
       }
 
@@ -1331,7 +1428,7 @@
       for (let it = 0; it < iterations; it++) {
         const ost = rolledOppStyles[it];
         const pr = pairRates[ost];
-        const mRes = simulateMatchOnceMC(pr.u, pr.o, uRed, pr.oRed, candidateRnd);
+        const mRes = simulateMatchOnceMC(pr.u, pr.o, uRed, pr.oRed, candidateRnd, opts.repLevel, oppXi.repLevel, pr.secondHalfRates);
         totGf += mRes.gf;
         totGa += mRes.ga;
         if (mRes.ga === 0) cs++;
@@ -1438,6 +1535,10 @@
 
   LF.quant = {
     makeRng,
+    fastGoalMultiplier,
+    fastMatchXg,
+    sampleFastPoisson,
+    simulateMatchOnceMC,
     scaleSectorPow,
     runLeagueMonteCarlo,
     runGroupTournamentMonteCarlo,

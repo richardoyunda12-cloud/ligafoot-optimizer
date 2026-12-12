@@ -81466,5 +81466,5698 @@
         ]
       }
     ]
+  },
+  "59940": {
+    "ops": [
+      {
+        "address": 2958,
+        "op": "GetById",
+        "args": [
+          {
+            "type": "Reg8",
+            "value": 14
+          },
+          {
+            "type": "Reg8",
+            "value": 4
+          },
+          {
+            "type": "UInt8",
+            "value": 37
+          },
+          {
+            "type": "string_id",
+            "value": 21179
+          }
+        ],
+        "literal": "goals"
+      },
+      {
+        "address": 2964,
+        "op": "LoadConstUInt8",
+        "args": [
+          {
+            "type": "Reg8",
+            "value": 12
+          },
+          {
+            "type": "UInt8",
+            "value": 6
+          }
+        ]
+      },
+      {
+        "address": 2967,
+        "op": "JGreaterEqual",
+        "args": [
+          {
+            "type": "Addr8",
+            "value": 86
+          },
+          {
+            "type": "Reg8",
+            "value": 14
+          },
+          {
+            "type": "Reg8",
+            "value": 12
+          }
+        ],
+        "target": 3053
+      },
+      {
+        "address": 2971,
+        "op": "GetById",
+        "args": [
+          {
+            "type": "Reg8",
+            "value": 12
+          },
+          {
+            "type": "Reg8",
+            "value": 4
+          },
+          {
+            "type": "UInt8",
+            "value": 37
+          },
+          {
+            "type": "string_id",
+            "value": 21179
+          }
+        ],
+        "literal": "goals"
+      },
+      {
+        "address": 2977,
+        "op": "JGreaterEqual",
+        "args": [
+          {
+            "type": "Addr8",
+            "value": 58
+          },
+          {
+            "type": "Reg8",
+            "value": 12
+          },
+          {
+            "type": "Reg8",
+            "value": 21
+          }
+        ],
+        "target": 3035
+      },
+      {
+        "address": 2981,
+        "op": "GetById",
+        "args": [
+          {
+            "type": "Reg8",
+            "value": 14
+          },
+          {
+            "type": "Reg8",
+            "value": 4
+          },
+          {
+            "type": "UInt8",
+            "value": 37
+          },
+          {
+            "type": "string_id",
+            "value": 21179
+          }
+        ],
+        "literal": "goals"
+      },
+      {
+        "address": 2987,
+        "op": "LoadConstUInt8",
+        "args": [
+          {
+            "type": "Reg8",
+            "value": 12
+          },
+          {
+            "type": "UInt8",
+            "value": 3
+          }
+        ]
+      },
+      {
+        "address": 2990,
+        "op": "GreaterEq",
+        "args": [
+          {
+            "type": "Reg8",
+            "value": 12
+          },
+          {
+            "type": "Reg8",
+            "value": 14
+          },
+          {
+            "type": "Reg8",
+            "value": 12
+          }
+        ]
+      },
+      {
+        "address": 2994,
+        "op": "LoadConstDouble",
+        "args": [
+          {
+            "type": "Reg8",
+            "value": 27
+          },
+          {
+            "type": "Double",
+            "value": 35.55
+          }
+        ]
+      },
+      {
+        "address": 3004,
+        "op": "LoadConstDouble",
+        "args": [
+          {
+            "type": "Reg8",
+            "value": 26
+          },
+          {
+            "type": "Double",
+            "value": 5.5
+          }
+        ]
+      },
+      {
+        "address": 3014,
+        "op": "JmpFalse",
+        "args": [
+          {
+            "type": "Addr8",
+            "value": 55
+          },
+          {
+            "type": "Reg8",
+            "value": 12
+          }
+        ],
+        "target": 3069
+      },
+      {
+        "address": 3017,
+        "op": "GetById",
+        "args": [
+          {
+            "type": "Reg8",
+            "value": 26
+          },
+          {
+            "type": "Reg8",
+            "value": 7
+          },
+          {
+            "type": "UInt8",
+            "value": 48
+          },
+          {
+            "type": "string_id",
+            "value": 63956
+          }
+        ],
+        "literal": "scoreBrake3"
+      },
+      {
+        "address": 3023,
+        "op": "LoadConstDouble",
+        "args": [
+          {
+            "type": "Reg8",
+            "value": 27
+          },
+          {
+            "type": "Double",
+            "value": 40.55
+          }
+        ]
+      },
+      {
+        "address": 3033,
+        "op": "Jmp",
+        "args": [
+          {
+            "type": "Addr8",
+            "value": 36
+          }
+        ],
+        "target": 3069
+      },
+      {
+        "address": 3035,
+        "op": "GetById",
+        "args": [
+          {
+            "type": "Reg8",
+            "value": 26
+          },
+          {
+            "type": "Reg8",
+            "value": 7
+          },
+          {
+            "type": "UInt8",
+            "value": 49
+          },
+          {
+            "type": "string_id",
+            "value": 63957
+          }
+        ],
+        "literal": "scoreBrake5"
+      },
+      {
+        "address": 3041,
+        "op": "LoadConstDouble",
+        "args": [
+          {
+            "type": "Reg8",
+            "value": 27
+          },
+          {
+            "type": "Double",
+            "value": 40.55
+          }
+        ]
+      },
+      {
+        "address": 3051,
+        "op": "Jmp",
+        "args": [
+          {
+            "type": "Addr8",
+            "value": 18
+          }
+        ],
+        "target": 3069
+      },
+      {
+        "address": 3053,
+        "op": "GetById",
+        "args": [
+          {
+            "type": "Reg8",
+            "value": 26
+          },
+          {
+            "type": "Reg8",
+            "value": 7
+          },
+          {
+            "type": "UInt8",
+            "value": 50
+          },
+          {
+            "type": "string_id",
+            "value": 63958
+          }
+        ],
+        "literal": "scoreBrake6"
+      },
+      {
+        "address": 3059,
+        "op": "LoadConstDouble",
+        "args": [
+          {
+            "type": "Reg8",
+            "value": 27
+          },
+          {
+            "type": "Double",
+            "value": 40.55
+          }
+        ]
+      },
+      {
+        "address": 3069,
+        "op": "GetById",
+        "args": [
+          {
+            "type": "Reg8",
+            "value": 12
+          },
+          {
+            "type": "Reg8",
+            "value": 4
+          },
+          {
+            "type": "UInt8",
+            "value": 37
+          },
+          {
+            "type": "string_id",
+            "value": 21179
+          }
+        ],
+        "literal": "goals"
+      },
+      {
+        "address": 3075,
+        "op": "Mov",
+        "args": [
+          {
+            "type": "Reg8",
+            "value": 17
+          },
+          {
+            "type": "Reg8",
+            "value": 27
+          }
+        ]
+      },
+      {
+        "address": 3078,
+        "op": "Mov",
+        "args": [
+          {
+            "type": "Reg8",
+            "value": 14
+          },
+          {
+            "type": "Reg8",
+            "value": 26
+          }
+        ]
+      },
+      {
+        "address": 3081,
+        "op": "JNotGreaterEqual",
+        "args": [
+          {
+            "type": "Addr8",
+            "value": 43
+          },
+          {
+            "type": "Reg8",
+            "value": 12
+          },
+          {
+            "type": "Reg8",
+            "value": 15
+          }
+        ],
+        "target": 3124
+      },
+      {
+        "address": 3085,
+        "op": "GetById",
+        "args": [
+          {
+            "type": "Reg8",
+            "value": 30
+          },
+          {
+            "type": "Reg8",
+            "value": 2
+          },
+          {
+            "type": "UInt8",
+            "value": 51
+          },
+          {
+            "type": "string_id",
+            "value": 20278
+          }
+        ],
+        "literal": "repLevel"
+      },
+      {
+        "address": 3091,
+        "op": "GetById",
+        "args": [
+          {
+            "type": "Reg8",
+            "value": 12
+          },
+          {
+            "type": "Reg8",
+            "value": 4
+          },
+          {
+            "type": "UInt8",
+            "value": 51
+          },
+          {
+            "type": "string_id",
+            "value": 20278
+          }
+        ],
+        "literal": "repLevel"
+      },
+      {
+        "address": 3097,
+        "op": "Sub",
+        "args": [
+          {
+            "type": "Reg8",
+            "value": 12
+          },
+          {
+            "type": "Reg8",
+            "value": 30
+          },
+          {
+            "type": "Reg8",
+            "value": 12
+          }
+        ]
+      },
+      {
+        "address": 3101,
+        "op": "Mov",
+        "args": [
+          {
+            "type": "Reg8",
+            "value": 17
+          },
+          {
+            "type": "Reg8",
+            "value": 27
+          }
+        ]
+      },
+      {
+        "address": 3104,
+        "op": "Mov",
+        "args": [
+          {
+            "type": "Reg8",
+            "value": 14
+          },
+          {
+            "type": "Reg8",
+            "value": 26
+          }
+        ]
+      },
+      {
+        "address": 3107,
+        "op": "JNotGreaterEqual",
+        "args": [
+          {
+            "type": "Addr8",
+            "value": 17
+          },
+          {
+            "type": "Reg8",
+            "value": 12
+          },
+          {
+            "type": "Reg8",
+            "value": 15
+          }
+        ],
+        "target": 3124
+      },
+      {
+        "address": 3111,
+        "op": "LoadConstDouble",
+        "args": [
+          {
+            "type": "Reg8",
+            "value": 17
+          },
+          {
+            "type": "Double",
+            "value": 40.55
+          }
+        ]
+      },
+      {
+        "address": 3121,
+        "op": "LoadConstUInt8",
+        "args": [
+          {
+            "type": "Reg8",
+            "value": 14
+          },
+          {
+            "type": "UInt8",
+            "value": 3
+          }
+        ]
+      },
+      {
+        "address": 3124,
+        "op": "GetById",
+        "args": [
+          {
+            "type": "Reg8",
+            "value": 26
+          },
+          {
+            "type": "Reg8",
+            "value": 4
+          },
+          {
+            "type": "UInt8",
+            "value": 37
+          },
+          {
+            "type": "string_id",
+            "value": 21179
+          }
+        ],
+        "literal": "goals"
+      },
+      {
+        "address": 3130,
+        "op": "GetById",
+        "args": [
+          {
+            "type": "Reg8",
+            "value": 12
+          },
+          {
+            "type": "Reg8",
+            "value": 2
+          },
+          {
+            "type": "UInt8",
+            "value": 37
+          },
+          {
+            "type": "string_id",
+            "value": 21179
+          }
+        ],
+        "literal": "goals"
+      },
+      {
+        "address": 3136,
+        "op": "Sub",
+        "args": [
+          {
+            "type": "Reg8",
+            "value": 12
+          },
+          {
+            "type": "Reg8",
+            "value": 26
+          },
+          {
+            "type": "Reg8",
+            "value": 12
+          }
+        ]
+      },
+      {
+        "address": 3140,
+        "op": "LoadConstUInt8",
+        "args": [
+          {
+            "type": "Reg8",
+            "value": 26
+          },
+          {
+            "type": "UInt8",
+            "value": 8
+          }
+        ]
+      },
+      {
+        "address": 3143,
+        "op": "JGreaterEqual",
+        "args": [
+          {
+            "type": "Addr8",
+            "value": 23
+          },
+          {
+            "type": "Reg8",
+            "value": 12
+          },
+          {
+            "type": "Reg8",
+            "value": 26
+          }
+        ],
+        "target": 3166
+      },
+      {
+        "address": 3147,
+        "op": "Mov",
+        "args": [
+          {
+            "type": "Reg8",
+            "value": 26
+          },
+          {
+            "type": "Reg8",
+            "value": 14
+          }
+        ]
+      },
+      {
+        "address": 3150,
+        "op": "JNotGreaterEqual",
+        "args": [
+          {
+            "type": "Addr8",
+            "value": 26
+          },
+          {
+            "type": "Reg8",
+            "value": 12
+          },
+          {
+            "type": "Reg8",
+            "value": 21
+          }
+        ],
+        "target": 3176
+      },
+      {
+        "address": 3154,
+        "op": "GetById",
+        "args": [
+          {
+            "type": "Reg8",
+            "value": 12
+          },
+          {
+            "type": "Reg8",
+            "value": 7
+          },
+          {
+            "type": "UInt8",
+            "value": 52
+          },
+          {
+            "type": "string_id",
+            "value": 57494
+          }
+        ],
+        "literal": "leadBrake5"
+      },
+      {
+        "address": 3160,
+        "op": "Mul",
+        "args": [
+          {
+            "type": "Reg8",
+            "value": 26
+          },
+          {
+            "type": "Reg8",
+            "value": 14
+          },
+          {
+            "type": "Reg8",
+            "value": 12
+          }
+        ]
+      },
+      {
+        "address": 3164,
+        "op": "Jmp",
+        "args": [
+          {
+            "type": "Addr8",
+            "value": 12
+          }
+        ],
+        "target": 3176
+      },
+      {
+        "address": 3166,
+        "op": "GetById",
+        "args": [
+          {
+            "type": "Reg8",
+            "value": 12
+          },
+          {
+            "type": "Reg8",
+            "value": 7
+          },
+          {
+            "type": "UInt8",
+            "value": 53
+          },
+          {
+            "type": "string_id",
+            "value": 30002
+          }
+        ],
+        "literal": "leadBrake8"
+      },
+      {
+        "address": 3172,
+        "op": "Mul",
+        "args": [
+          {
+            "type": "Reg8",
+            "value": 26
+          },
+          {
+            "type": "Reg8",
+            "value": 14
+          },
+          {
+            "type": "Reg8",
+            "value": 12
+          }
+        ]
+      },
+      {
+        "address": 3176,
+        "op": "GetById",
+        "args": [
+          {
+            "type": "Reg8",
+            "value": 14
+          },
+          {
+            "type": "Reg8",
+            "value": 4
+          },
+          {
+            "type": "UInt8",
+            "value": 37
+          },
+          {
+            "type": "string_id",
+            "value": 21179
+          }
+        ],
+        "literal": "goals"
+      },
+      {
+        "address": 3182,
+        "op": "LoadConstUInt8",
+        "args": [
+          {
+            "type": "Reg8",
+            "value": 12
+          },
+          {
+            "type": "UInt8",
+            "value": 15
+          }
+        ]
+      },
+      {
+        "address": 3185,
+        "op": "JNotGreaterEqual",
+        "args": [
+          {
+            "type": "Addr8",
+            "value": 6
+          },
+          {
+            "type": "Reg8",
+            "value": 14
+          },
+          {
+            "type": "Reg8",
+            "value": 12
+          }
+        ],
+        "target": 3191
+      },
+      {
+        "address": 3189,
+        "op": "LoadConstZero",
+        "args": [
+          {
+            "type": "Reg8",
+            "value": 26
+          }
+        ]
+      },
+      {
+        "address": 3191,
+        "op": "JStrictNotEqual",
+        "args": [
+          {
+            "type": "Addr8",
+            "value": 17
+          },
+          {
+            "type": "Reg8",
+            "value": 9
+          },
+          {
+            "type": "Reg8",
+            "value": 0
+          }
+        ],
+        "target": 3208
+      }
+    ]
+  },
+  "20221": {
+    "ops": [
+      {
+        "address": 0,
+        "op": "LoadParam",
+        "args": [
+          {
+            "type": "Reg8",
+            "value": 6
+          },
+          {
+            "type": "UInt8",
+            "value": 1
+          }
+        ]
+      },
+      {
+        "address": 3,
+        "op": "LoadConstNull",
+        "args": [
+          {
+            "type": "Reg8",
+            "value": 3
+          }
+        ]
+      },
+      {
+        "address": 5,
+        "op": "Eq",
+        "args": [
+          {
+            "type": "Reg8",
+            "value": 4
+          },
+          {
+            "type": "Reg8",
+            "value": 6
+          },
+          {
+            "type": "Reg8",
+            "value": 3
+          }
+        ]
+      },
+      {
+        "address": 9,
+        "op": "LoadConstUndefined",
+        "args": [
+          {
+            "type": "Reg8",
+            "value": 8
+          }
+        ]
+      },
+      {
+        "address": 11,
+        "op": "JmpTrue",
+        "args": [
+          {
+            "type": "Addr8",
+            "value": 9
+          },
+          {
+            "type": "Reg8",
+            "value": 4
+          }
+        ],
+        "target": 20
+      },
+      {
+        "address": 14,
+        "op": "GetById",
+        "args": [
+          {
+            "type": "Reg8",
+            "value": 8
+          },
+          {
+            "type": "Reg8",
+            "value": 6
+          },
+          {
+            "type": "UInt8",
+            "value": 0
+          },
+          {
+            "type": "string_id",
+            "value": 21888
+          }
+        ],
+        "literal": "weather"
+      },
+      {
+        "address": 20,
+        "op": "LoadConstDouble",
+        "args": [
+          {
+            "type": "Reg8",
+            "value": 0
+          },
+          {
+            "type": "Double",
+            "value": 0.97
+          }
+        ]
+      },
+      {
+        "address": 30,
+        "op": "LoadConstString",
+        "args": [
+          {
+            "type": "Reg8",
+            "value": 7
+          },
+          {
+            "type": "string_id",
+            "value": 22053
+          }
+        ],
+        "literal": "rain"
+      },
+      {
+        "address": 34,
+        "op": "JStrictEqual",
+        "args": [
+          {
+            "type": "Addr8",
+            "value": 43
+          },
+          {
+            "type": "Reg8",
+            "value": 8
+          },
+          {
+            "type": "Reg8",
+            "value": 7
+          }
+        ],
+        "target": 77
+      },
+      {
+        "address": 38,
+        "op": "Eq",
+        "args": [
+          {
+            "type": "Reg8",
+            "value": 4
+          },
+          {
+            "type": "Reg8",
+            "value": 6
+          },
+          {
+            "type": "Reg8",
+            "value": 3
+          }
+        ]
+      },
+      {
+        "address": 42,
+        "op": "LoadConstUndefined",
+        "args": [
+          {
+            "type": "Reg8",
+            "value": 8
+          }
+        ]
+      },
+      {
+        "address": 44,
+        "op": "JmpTrue",
+        "args": [
+          {
+            "type": "Addr8",
+            "value": 9
+          },
+          {
+            "type": "Reg8",
+            "value": 4
+          }
+        ],
+        "target": 53
+      },
+      {
+        "address": 47,
+        "op": "GetById",
+        "args": [
+          {
+            "type": "Reg8",
+            "value": 8
+          },
+          {
+            "type": "Reg8",
+            "value": 6
+          },
+          {
+            "type": "UInt8",
+            "value": 0
+          },
+          {
+            "type": "string_id",
+            "value": 21888
+          }
+        ],
+        "literal": "weather"
+      },
+      {
+        "address": 53,
+        "op": "LoadConstUInt8",
+        "args": [
+          {
+            "type": "Reg8",
+            "value": 1
+          },
+          {
+            "type": "UInt8",
+            "value": 1
+          }
+        ]
+      },
+      {
+        "address": 56,
+        "op": "LoadConstString",
+        "args": [
+          {
+            "type": "Reg8",
+            "value": 7
+          },
+          {
+            "type": "string_id",
+            "value": 38306
+          }
+        ],
+        "literal": "snow"
+      },
+      {
+        "address": 60,
+        "op": "JStrictNotEqual",
+        "args": [
+          {
+            "type": "Addr8",
+            "value": 14
+          },
+          {
+            "type": "Reg8",
+            "value": 8
+          },
+          {
+            "type": "Reg8",
+            "value": 7
+          }
+        ],
+        "target": 74
+      },
+      {
+        "address": 64,
+        "op": "LoadConstDouble",
+        "args": [
+          {
+            "type": "Reg8",
+            "value": 1
+          },
+          {
+            "type": "Double",
+            "value": 0.955
+          }
+        ]
+      },
+      {
+        "address": 74,
+        "op": "Mov",
+        "args": [
+          {
+            "type": "Reg8",
+            "value": 0
+          },
+          {
+            "type": "Reg8",
+            "value": 1
+          }
+        ]
+      },
+      {
+        "address": 77,
+        "op": "Eq",
+        "args": [
+          {
+            "type": "Reg8",
+            "value": 3
+          },
+          {
+            "type": "Reg8",
+            "value": 6
+          },
+          {
+            "type": "Reg8",
+            "value": 3
+          }
+        ]
+      },
+      {
+        "address": 81,
+        "op": "LoadConstUndefined",
+        "args": [
+          {
+            "type": "Reg8",
+            "value": 5
+          }
+        ]
+      },
+      {
+        "address": 83,
+        "op": "JmpTrue",
+        "args": [
+          {
+            "type": "Addr8",
+            "value": 9
+          },
+          {
+            "type": "Reg8",
+            "value": 3
+          }
+        ],
+        "target": 92
+      },
+      {
+        "address": 86,
+        "op": "GetById",
+        "args": [
+          {
+            "type": "Reg8",
+            "value": 5
+          },
+          {
+            "type": "Reg8",
+            "value": 6
+          },
+          {
+            "type": "UInt8",
+            "value": 1
+          },
+          {
+            "type": "string_id",
+            "value": 30280
+          }
+        ],
+        "literal": "goalMul"
+      },
+      {
+        "address": 92,
+        "op": "JmpTrue",
+        "args": [
+          {
+            "type": "Addr8",
+            "value": 6
+          },
+          {
+            "type": "Reg8",
+            "value": 5
+          }
+        ],
+        "target": 98
+      },
+      {
+        "address": 95,
+        "op": "LoadConstUInt8",
+        "args": [
+          {
+            "type": "Reg8",
+            "value": 5
+          },
+          {
+            "type": "UInt8",
+            "value": 1
+          }
+        ]
+      },
+      {
+        "address": 98,
+        "op": "Mul",
+        "args": [
+          {
+            "type": "Reg8",
+            "value": 0
+          },
+          {
+            "type": "Reg8",
+            "value": 0
+          },
+          {
+            "type": "Reg8",
+            "value": 5
+          }
+        ]
+      },
+      {
+        "address": 102,
+        "op": "Ret",
+        "args": [
+          {
+            "type": "Reg8",
+            "value": 0
+          }
+        ]
+      }
+    ]
+  },
+  "22417": {
+    "ops": [
+      {
+        "address": 0,
+        "op": "GetParentEnvironment",
+        "args": [
+          {
+            "type": "Reg8",
+            "value": 8
+          },
+          {
+            "type": "UInt8",
+            "value": 0
+          }
+        ]
+      },
+      {
+        "address": 3,
+        "op": "LoadParam",
+        "args": [
+          {
+            "type": "Reg8",
+            "value": 5
+          },
+          {
+            "type": "UInt8",
+            "value": 2
+          }
+        ]
+      },
+      {
+        "address": 6,
+        "op": "GetGlobalObject",
+        "args": [
+          {
+            "type": "Reg8",
+            "value": 7
+          }
+        ]
+      },
+      {
+        "address": 8,
+        "op": "TryGetById",
+        "args": [
+          {
+            "type": "Reg8",
+            "value": 10
+          },
+          {
+            "type": "Reg8",
+            "value": 7
+          },
+          {
+            "type": "UInt8",
+            "value": 0
+          },
+          {
+            "type": "string_id",
+            "value": 25
+          }
+        ],
+        "literal": "Math"
+      },
+      {
+        "address": 14,
+        "op": "GetById",
+        "args": [
+          {
+            "type": "Reg8",
+            "value": 9
+          },
+          {
+            "type": "Reg8",
+            "value": 10
+          },
+          {
+            "type": "UInt8",
+            "value": 1
+          },
+          {
+            "type": "string_id",
+            "value": 17879
+          }
+        ],
+        "literal": "exp"
+      },
+      {
+        "address": 20,
+        "op": "LoadParam",
+        "args": [
+          {
+            "type": "Reg8",
+            "value": 7
+          },
+          {
+            "type": "UInt8",
+            "value": 1
+          }
+        ]
+      },
+      {
+        "address": 23,
+        "op": "Negate",
+        "args": [
+          {
+            "type": "Reg8",
+            "value": 7
+          },
+          {
+            "type": "Reg8",
+            "value": 7
+          }
+        ]
+      },
+      {
+        "address": 26,
+        "op": "Call2",
+        "args": [
+          {
+            "type": "Reg8",
+            "value": 7
+          },
+          {
+            "type": "Reg8",
+            "value": 9
+          },
+          {
+            "type": "Reg8",
+            "value": 10
+          },
+          {
+            "type": "Reg8",
+            "value": 7
+          }
+        ]
+      },
+      {
+        "address": 31,
+        "op": "LoadConstUInt8",
+        "args": [
+          {
+            "type": "Reg8",
+            "value": 4
+          },
+          {
+            "type": "UInt8",
+            "value": 1
+          }
+        ]
+      },
+      {
+        "address": 34,
+        "op": "LoadConstUndefined",
+        "args": [
+          {
+            "type": "Reg8",
+            "value": 6
+          }
+        ]
+      },
+      {
+        "address": 36,
+        "op": "Mov",
+        "args": [
+          {
+            "type": "Reg8",
+            "value": 1
+          },
+          {
+            "type": "Reg8",
+            "value": 4
+          }
+        ]
+      },
+      {
+        "address": 39,
+        "op": "LoadConstZero",
+        "args": [
+          {
+            "type": "Reg8",
+            "value": 0
+          }
+        ]
+      },
+      {
+        "address": 41,
+        "op": "AddN",
+        "args": [
+          {
+            "type": "Reg8",
+            "value": 2
+          },
+          {
+            "type": "Reg8",
+            "value": 0
+          },
+          {
+            "type": "Reg8",
+            "value": 4
+          }
+        ]
+      },
+      {
+        "address": 45,
+        "op": "LoadFromEnvironment",
+        "args": [
+          {
+            "type": "Reg8",
+            "value": 10
+          },
+          {
+            "type": "Reg8",
+            "value": 8
+          },
+          {
+            "type": "UInt8",
+            "value": 0
+          }
+        ]
+      },
+      {
+        "address": 49,
+        "op": "LoadFromEnvironment",
+        "args": [
+          {
+            "type": "Reg8",
+            "value": 9
+          },
+          {
+            "type": "Reg8",
+            "value": 8
+          },
+          {
+            "type": "UInt8",
+            "value": 1
+          }
+        ]
+      },
+      {
+        "address": 53,
+        "op": "GetByIndex",
+        "args": [
+          {
+            "type": "Reg8",
+            "value": 9
+          },
+          {
+            "type": "Reg8",
+            "value": 9
+          },
+          {
+            "type": "UInt8",
+            "value": 4
+          }
+        ]
+      },
+      {
+        "address": 57,
+        "op": "Call2",
+        "args": [
+          {
+            "type": "Reg8",
+            "value": 9
+          },
+          {
+            "type": "Reg8",
+            "value": 10
+          },
+          {
+            "type": "Reg8",
+            "value": 6
+          },
+          {
+            "type": "Reg8",
+            "value": 9
+          }
+        ]
+      },
+      {
+        "address": 62,
+        "op": "GetById",
+        "args": [
+          {
+            "type": "Reg8",
+            "value": 9
+          },
+          {
+            "type": "Reg8",
+            "value": 9
+          },
+          {
+            "type": "UInt8",
+            "value": 2
+          },
+          {
+            "type": "string_id",
+            "value": 22111
+          }
+        ],
+        "literal": "rnd"
+      },
+      {
+        "address": 68,
+        "op": "Call1",
+        "args": [
+          {
+            "type": "Reg8",
+            "value": 9
+          },
+          {
+            "type": "Reg8",
+            "value": 9
+          },
+          {
+            "type": "Reg8",
+            "value": 6
+          }
+        ]
+      },
+      {
+        "address": 72,
+        "op": "Mul",
+        "args": [
+          {
+            "type": "Reg8",
+            "value": 3
+          },
+          {
+            "type": "Reg8",
+            "value": 1
+          },
+          {
+            "type": "Reg8",
+            "value": 9
+          }
+        ]
+      },
+      {
+        "address": 76,
+        "op": "JNotGreater",
+        "args": [
+          {
+            "type": "Addr8",
+            "value": 14
+          },
+          {
+            "type": "Reg8",
+            "value": 3
+          },
+          {
+            "type": "Reg8",
+            "value": 7
+          }
+        ],
+        "target": 90
+      },
+      {
+        "address": 80,
+        "op": "Mov",
+        "args": [
+          {
+            "type": "Reg8",
+            "value": 1
+          },
+          {
+            "type": "Reg8",
+            "value": 3
+          }
+        ]
+      },
+      {
+        "address": 83,
+        "op": "Mov",
+        "args": [
+          {
+            "type": "Reg8",
+            "value": 0
+          },
+          {
+            "type": "Reg8",
+            "value": 2
+          }
+        ]
+      },
+      {
+        "address": 86,
+        "op": "JLessN",
+        "args": [
+          {
+            "type": "Addr8",
+            "value": -45
+          },
+          {
+            "type": "Reg8",
+            "value": 0
+          },
+          {
+            "type": "Reg8",
+            "value": 5
+          }
+        ],
+        "target": 41
+      },
+      {
+        "address": 90,
+        "op": "SubN",
+        "args": [
+          {
+            "type": "Reg8",
+            "value": 2
+          },
+          {
+            "type": "Reg8",
+            "value": 2
+          },
+          {
+            "type": "Reg8",
+            "value": 4
+          }
+        ]
+      },
+      {
+        "address": 94,
+        "op": "Ret",
+        "args": [
+          {
+            "type": "Reg8",
+            "value": 2
+          }
+        ]
+      }
+    ]
+  },
+  "22423": {
+    "ops": [
+      {
+        "address": 0,
+        "op": "LoadParam",
+        "args": [
+          {
+            "type": "Reg8",
+            "value": 14
+          },
+          {
+            "type": "UInt8",
+            "value": 3
+          }
+        ]
+      },
+      {
+        "address": 3,
+        "op": "LoadConstUndefined",
+        "args": [
+          {
+            "type": "Reg8",
+            "value": 2
+          }
+        ]
+      },
+      {
+        "address": 5,
+        "op": "JStrictNotEqual",
+        "args": [
+          {
+            "type": "Addr8",
+            "value": 6
+          },
+          {
+            "type": "Reg8",
+            "value": 14
+          },
+          {
+            "type": "Reg8",
+            "value": 2
+          }
+        ],
+        "target": 11
+      },
+      {
+        "address": 9,
+        "op": "LoadConstZero",
+        "args": [
+          {
+            "type": "Reg8",
+            "value": 14
+          }
+        ]
+      },
+      {
+        "address": 11,
+        "op": "LoadParam",
+        "args": [
+          {
+            "type": "Reg8",
+            "value": 15
+          },
+          {
+            "type": "UInt8",
+            "value": 4
+          }
+        ]
+      },
+      {
+        "address": 14,
+        "op": "JStrictNotEqual",
+        "args": [
+          {
+            "type": "Addr8",
+            "value": 6
+          },
+          {
+            "type": "Reg8",
+            "value": 15
+          },
+          {
+            "type": "Reg8",
+            "value": 2
+          }
+        ],
+        "target": 20
+      },
+      {
+        "address": 18,
+        "op": "LoadConstZero",
+        "args": [
+          {
+            "type": "Reg8",
+            "value": 15
+          }
+        ]
+      },
+      {
+        "address": 20,
+        "op": "LoadParam",
+        "args": [
+          {
+            "type": "Reg8",
+            "value": 8
+          },
+          {
+            "type": "UInt8",
+            "value": 5
+          }
+        ]
+      },
+      {
+        "address": 23,
+        "op": "JStrictNotEqual",
+        "args": [
+          {
+            "type": "Addr8",
+            "value": 6
+          },
+          {
+            "type": "Reg8",
+            "value": 8
+          },
+          {
+            "type": "Reg8",
+            "value": 2
+          }
+        ],
+        "target": 29
+      },
+      {
+        "address": 27,
+        "op": "LoadConstNull",
+        "args": [
+          {
+            "type": "Reg8",
+            "value": 8
+          }
+        ]
+      },
+      {
+        "address": 29,
+        "op": "GetParentEnvironment",
+        "args": [
+          {
+            "type": "Reg8",
+            "value": 12
+          },
+          {
+            "type": "UInt8",
+            "value": 0
+          }
+        ]
+      },
+      {
+        "address": 32,
+        "op": "LoadParam",
+        "args": [
+          {
+            "type": "Reg8",
+            "value": 18
+          },
+          {
+            "type": "UInt8",
+            "value": 1
+          }
+        ]
+      },
+      {
+        "address": 35,
+        "op": "LoadParam",
+        "args": [
+          {
+            "type": "Reg8",
+            "value": 17
+          },
+          {
+            "type": "UInt8",
+            "value": 2
+          }
+        ]
+      },
+      {
+        "address": 38,
+        "op": "GetGlobalObject",
+        "args": [
+          {
+            "type": "Reg8",
+            "value": 7
+          }
+        ]
+      },
+      {
+        "address": 40,
+        "op": "TryGetById",
+        "args": [
+          {
+            "type": "Reg8",
+            "value": 11
+          },
+          {
+            "type": "Reg8",
+            "value": 7
+          },
+          {
+            "type": "UInt8",
+            "value": 0
+          },
+          {
+            "type": "string_id",
+            "value": 25
+          }
+        ],
+        "literal": "Math"
+      },
+      {
+        "address": 46,
+        "op": "GetByIdShort",
+        "args": [
+          {
+            "type": "Reg8",
+            "value": 10
+          },
+          {
+            "type": "Reg8",
+            "value": 11
+          },
+          {
+            "type": "UInt8",
+            "value": 1
+          },
+          {
+            "type": "string_id",
+            "value": 103
+          }
+        ],
+        "literal": "max"
+      },
+      {
+        "address": 51,
+        "op": "TryGetById",
+        "args": [
+          {
+            "type": "Reg8",
+            "value": 13
+          },
+          {
+            "type": "Reg8",
+            "value": 7
+          },
+          {
+            "type": "UInt8",
+            "value": 0
+          },
+          {
+            "type": "string_id",
+            "value": 25
+          }
+        ],
+        "literal": "Math"
+      },
+      {
+        "address": 57,
+        "op": "GetByIdShort",
+        "args": [
+          {
+            "type": "Reg8",
+            "value": 5
+          },
+          {
+            "type": "Reg8",
+            "value": 13
+          },
+          {
+            "type": "UInt8",
+            "value": 2
+          },
+          {
+            "type": "string_id",
+            "value": 177
+          }
+        ],
+        "literal": "min"
+      },
+      {
+        "address": 62,
+        "op": "LoadFromEnvironment",
+        "args": [
+          {
+            "type": "Reg8",
+            "value": 9
+          },
+          {
+            "type": "Reg8",
+            "value": 12
+          },
+          {
+            "type": "UInt8",
+            "value": 0
+          }
+        ]
+      },
+      {
+        "address": 66,
+        "op": "LoadFromEnvironment",
+        "args": [
+          {
+            "type": "Reg8",
+            "value": 6
+          },
+          {
+            "type": "Reg8",
+            "value": 12
+          },
+          {
+            "type": "UInt8",
+            "value": 1
+          }
+        ]
+      },
+      {
+        "address": 70,
+        "op": "GetByIndex",
+        "args": [
+          {
+            "type": "Reg8",
+            "value": 16
+          },
+          {
+            "type": "Reg8",
+            "value": 6
+          },
+          {
+            "type": "UInt8",
+            "value": 3
+          }
+        ]
+      },
+      {
+        "address": 74,
+        "op": "Call2",
+        "args": [
+          {
+            "type": "Reg8",
+            "value": 16
+          },
+          {
+            "type": "Reg8",
+            "value": 9
+          },
+          {
+            "type": "Reg8",
+            "value": 2
+          },
+          {
+            "type": "Reg8",
+            "value": 16
+          }
+        ]
+      },
+      {
+        "address": 79,
+        "op": "GetById",
+        "args": [
+          {
+            "type": "Reg8",
+            "value": 16
+          },
+          {
+            "type": "Reg8",
+            "value": 16
+          },
+          {
+            "type": "UInt8",
+            "value": 3
+          },
+          {
+            "type": "string_id",
+            "value": 55145
+          }
+        ],
+        "literal": "gapDamp"
+      },
+      {
+        "address": 85,
+        "op": "Sub",
+        "args": [
+          {
+            "type": "Reg8",
+            "value": 17
+          },
+          {
+            "type": "Reg8",
+            "value": 18
+          },
+          {
+            "type": "Reg8",
+            "value": 17
+          }
+        ]
+      },
+      {
+        "address": 89,
+        "op": "LoadConstUInt8",
+        "args": [
+          {
+            "type": "Reg8",
+            "value": 0
+          },
+          {
+            "type": "UInt8",
+            "value": 10
+          }
+        ]
+      },
+      {
+        "address": 92,
+        "op": "Div",
+        "args": [
+          {
+            "type": "Reg8",
+            "value": 1
+          },
+          {
+            "type": "Reg8",
+            "value": 17
+          },
+          {
+            "type": "Reg8",
+            "value": 0
+          }
+        ]
+      },
+      {
+        "address": 96,
+        "op": "Call2",
+        "args": [
+          {
+            "type": "Reg8",
+            "value": 16
+          },
+          {
+            "type": "Reg8",
+            "value": 16
+          },
+          {
+            "type": "Reg8",
+            "value": 2
+          },
+          {
+            "type": "Reg8",
+            "value": 1
+          }
+        ]
+      },
+      {
+        "address": 101,
+        "op": "Mul",
+        "args": [
+          {
+            "type": "Reg8",
+            "value": 0
+          },
+          {
+            "type": "Reg8",
+            "value": 16
+          },
+          {
+            "type": "Reg8",
+            "value": 0
+          }
+        ]
+      },
+      {
+        "address": 105,
+        "op": "Add",
+        "args": [
+          {
+            "type": "Reg8",
+            "value": 14
+          },
+          {
+            "type": "Reg8",
+            "value": 0
+          },
+          {
+            "type": "Reg8",
+            "value": 14
+          }
+        ]
+      },
+      {
+        "address": 109,
+        "op": "Sub",
+        "args": [
+          {
+            "type": "Reg8",
+            "value": 1
+          },
+          {
+            "type": "Reg8",
+            "value": 14
+          },
+          {
+            "type": "Reg8",
+            "value": 15
+          }
+        ]
+      },
+      {
+        "address": 113,
+        "op": "LoadConstUInt8",
+        "args": [
+          {
+            "type": "Reg8",
+            "value": 0
+          },
+          {
+            "type": "UInt8",
+            "value": 35
+          }
+        ]
+      },
+      {
+        "address": 116,
+        "op": "Call3",
+        "args": [
+          {
+            "type": "Reg8",
+            "value": 5
+          },
+          {
+            "type": "Reg8",
+            "value": 5
+          },
+          {
+            "type": "Reg8",
+            "value": 13
+          },
+          {
+            "type": "Reg8",
+            "value": 0
+          },
+          {
+            "type": "Reg8",
+            "value": 1
+          }
+        ]
+      },
+      {
+        "address": 122,
+        "op": "LoadConstInt",
+        "args": [
+          {
+            "type": "Reg8",
+            "value": 0
+          },
+          {
+            "type": "Imm32",
+            "value": -35
+          }
+        ]
+      },
+      {
+        "address": 128,
+        "op": "Call3",
+        "args": [
+          {
+            "type": "Reg8",
+            "value": 11
+          },
+          {
+            "type": "Reg8",
+            "value": 10
+          },
+          {
+            "type": "Reg8",
+            "value": 11
+          },
+          {
+            "type": "Reg8",
+            "value": 0
+          },
+          {
+            "type": "Reg8",
+            "value": 5
+          }
+        ]
+      },
+      {
+        "address": 134,
+        "op": "NewObjectWithBufferLong",
+        "args": [
+          {
+            "type": "Reg8",
+            "value": 5
+          },
+          {
+            "type": "UInt32",
+            "value": 7118
+          },
+          {
+            "type": "UInt32",
+            "value": 99642
+          }
+        ],
+        "literal": {
+          "homeXg": null,
+          "awayXg": null
+        }
+      },
+      {
+        "address": 144,
+        "op": "TryGetById",
+        "args": [
+          {
+            "type": "Reg8",
+            "value": 13
+          },
+          {
+            "type": "Reg8",
+            "value": 7
+          },
+          {
+            "type": "UInt8",
+            "value": 0
+          },
+          {
+            "type": "string_id",
+            "value": 25
+          }
+        ],
+        "literal": "Math"
+      },
+      {
+        "address": 150,
+        "op": "GetById",
+        "args": [
+          {
+            "type": "Reg8",
+            "value": 10
+          },
+          {
+            "type": "Reg8",
+            "value": 13
+          },
+          {
+            "type": "UInt8",
+            "value": 4
+          },
+          {
+            "type": "string_id",
+            "value": 17879
+          }
+        ],
+        "literal": "exp"
+      },
+      {
+        "address": 156,
+        "op": "LoadFromEnvironment",
+        "args": [
+          {
+            "type": "Reg8",
+            "value": 4
+          },
+          {
+            "type": "Reg8",
+            "value": 12
+          },
+          {
+            "type": "UInt8",
+            "value": 2
+          }
+        ]
+      },
+      {
+        "address": 160,
+        "op": "LoadFromEnvironment",
+        "args": [
+          {
+            "type": "Reg8",
+            "value": 3
+          },
+          {
+            "type": "Reg8",
+            "value": 12
+          },
+          {
+            "type": "UInt8",
+            "value": 3
+          }
+        ]
+      },
+      {
+        "address": 164,
+        "op": "Mul",
+        "args": [
+          {
+            "type": "Reg8",
+            "value": 0
+          },
+          {
+            "type": "Reg8",
+            "value": 3
+          },
+          {
+            "type": "Reg8",
+            "value": 11
+          }
+        ]
+      },
+      {
+        "address": 168,
+        "op": "Add",
+        "args": [
+          {
+            "type": "Reg8",
+            "value": 0
+          },
+          {
+            "type": "Reg8",
+            "value": 4
+          },
+          {
+            "type": "Reg8",
+            "value": 0
+          }
+        ]
+      },
+      {
+        "address": 172,
+        "op": "Call2",
+        "args": [
+          {
+            "type": "Reg8",
+            "value": 13
+          },
+          {
+            "type": "Reg8",
+            "value": 10
+          },
+          {
+            "type": "Reg8",
+            "value": 13
+          },
+          {
+            "type": "Reg8",
+            "value": 0
+          }
+        ]
+      },
+      {
+        "address": 177,
+        "op": "GetByIndex",
+        "args": [
+          {
+            "type": "Reg8",
+            "value": 10
+          },
+          {
+            "type": "Reg8",
+            "value": 6
+          },
+          {
+            "type": "UInt8",
+            "value": 6
+          }
+        ]
+      },
+      {
+        "address": 181,
+        "op": "Call2",
+        "args": [
+          {
+            "type": "Reg8",
+            "value": 10
+          },
+          {
+            "type": "Reg8",
+            "value": 9
+          },
+          {
+            "type": "Reg8",
+            "value": 2
+          },
+          {
+            "type": "Reg8",
+            "value": 10
+          }
+        ]
+      },
+      {
+        "address": 186,
+        "op": "GetById",
+        "args": [
+          {
+            "type": "Reg8",
+            "value": 10
+          },
+          {
+            "type": "Reg8",
+            "value": 10
+          },
+          {
+            "type": "UInt8",
+            "value": 5
+          },
+          {
+            "type": "string_id",
+            "value": 30032
+          }
+        ],
+        "literal": "condGoalMul"
+      },
+      {
+        "address": 192,
+        "op": "Call2",
+        "args": [
+          {
+            "type": "Reg8",
+            "value": 10
+          },
+          {
+            "type": "Reg8",
+            "value": 10
+          },
+          {
+            "type": "Reg8",
+            "value": 2
+          },
+          {
+            "type": "Reg8",
+            "value": 8
+          }
+        ]
+      },
+      {
+        "address": 197,
+        "op": "Mul",
+        "args": [
+          {
+            "type": "Reg8",
+            "value": 10
+          },
+          {
+            "type": "Reg8",
+            "value": 13
+          },
+          {
+            "type": "Reg8",
+            "value": 10
+          }
+        ]
+      },
+      {
+        "address": 201,
+        "op": "PutOwnBySlotIdx",
+        "args": [
+          {
+            "type": "Reg8",
+            "value": 5
+          },
+          {
+            "type": "Reg8",
+            "value": 10
+          },
+          {
+            "type": "UInt8",
+            "value": 0
+          }
+        ]
+      },
+      {
+        "address": 205,
+        "op": "TryGetById",
+        "args": [
+          {
+            "type": "Reg8",
+            "value": 10
+          },
+          {
+            "type": "Reg8",
+            "value": 7
+          },
+          {
+            "type": "UInt8",
+            "value": 0
+          },
+          {
+            "type": "string_id",
+            "value": 25
+          }
+        ],
+        "literal": "Math"
+      },
+      {
+        "address": 211,
+        "op": "GetById",
+        "args": [
+          {
+            "type": "Reg8",
+            "value": 7
+          },
+          {
+            "type": "Reg8",
+            "value": 10
+          },
+          {
+            "type": "UInt8",
+            "value": 4
+          },
+          {
+            "type": "string_id",
+            "value": 17879
+          }
+        ],
+        "literal": "exp"
+      },
+      {
+        "address": 217,
+        "op": "LoadFromEnvironment",
+        "args": [
+          {
+            "type": "Reg8",
+            "value": 4
+          },
+          {
+            "type": "Reg8",
+            "value": 12
+          },
+          {
+            "type": "UInt8",
+            "value": 4
+          }
+        ]
+      },
+      {
+        "address": 221,
+        "op": "LoadFromEnvironment",
+        "args": [
+          {
+            "type": "Reg8",
+            "value": 3
+          },
+          {
+            "type": "Reg8",
+            "value": 12
+          },
+          {
+            "type": "UInt8",
+            "value": 5
+          }
+        ]
+      },
+      {
+        "address": 225,
+        "op": "Mul",
+        "args": [
+          {
+            "type": "Reg8",
+            "value": 0
+          },
+          {
+            "type": "Reg8",
+            "value": 3
+          },
+          {
+            "type": "Reg8",
+            "value": 11
+          }
+        ]
+      },
+      {
+        "address": 229,
+        "op": "Sub",
+        "args": [
+          {
+            "type": "Reg8",
+            "value": 0
+          },
+          {
+            "type": "Reg8",
+            "value": 4
+          },
+          {
+            "type": "Reg8",
+            "value": 0
+          }
+        ]
+      },
+      {
+        "address": 233,
+        "op": "Call2",
+        "args": [
+          {
+            "type": "Reg8",
+            "value": 7
+          },
+          {
+            "type": "Reg8",
+            "value": 7
+          },
+          {
+            "type": "Reg8",
+            "value": 10
+          },
+          {
+            "type": "Reg8",
+            "value": 0
+          }
+        ]
+      },
+      {
+        "address": 238,
+        "op": "GetByIndex",
+        "args": [
+          {
+            "type": "Reg8",
+            "value": 6
+          },
+          {
+            "type": "Reg8",
+            "value": 6
+          },
+          {
+            "type": "UInt8",
+            "value": 6
+          }
+        ]
+      },
+      {
+        "address": 242,
+        "op": "Call2",
+        "args": [
+          {
+            "type": "Reg8",
+            "value": 6
+          },
+          {
+            "type": "Reg8",
+            "value": 9
+          },
+          {
+            "type": "Reg8",
+            "value": 2
+          },
+          {
+            "type": "Reg8",
+            "value": 6
+          }
+        ]
+      },
+      {
+        "address": 247,
+        "op": "GetById",
+        "args": [
+          {
+            "type": "Reg8",
+            "value": 6
+          },
+          {
+            "type": "Reg8",
+            "value": 6
+          },
+          {
+            "type": "UInt8",
+            "value": 5
+          },
+          {
+            "type": "string_id",
+            "value": 30032
+          }
+        ],
+        "literal": "condGoalMul"
+      },
+      {
+        "address": 253,
+        "op": "Call2",
+        "args": [
+          {
+            "type": "Reg8",
+            "value": 6
+          },
+          {
+            "type": "Reg8",
+            "value": 6
+          },
+          {
+            "type": "Reg8",
+            "value": 2
+          },
+          {
+            "type": "Reg8",
+            "value": 8
+          }
+        ]
+      },
+      {
+        "address": 258,
+        "op": "Mul",
+        "args": [
+          {
+            "type": "Reg8",
+            "value": 6
+          },
+          {
+            "type": "Reg8",
+            "value": 7
+          },
+          {
+            "type": "Reg8",
+            "value": 6
+          }
+        ]
+      },
+      {
+        "address": 262,
+        "op": "PutOwnBySlotIdx",
+        "args": [
+          {
+            "type": "Reg8",
+            "value": 5
+          },
+          {
+            "type": "Reg8",
+            "value": 6
+          },
+          {
+            "type": "UInt8",
+            "value": 1
+          }
+        ]
+      },
+      {
+        "address": 266,
+        "op": "Ret",
+        "args": [
+          {
+            "type": "Reg8",
+            "value": 5
+          }
+        ]
+      }
+    ]
+  },
+  "22227": {
+    "ops": [
+      {
+        "address": 0,
+        "op": "LoadParam",
+        "args": [
+          {
+            "type": "Reg8",
+            "value": 11
+          },
+          {
+            "type": "UInt8",
+            "value": 1
+          }
+        ]
+      },
+      {
+        "address": 3,
+        "op": "LoadParam",
+        "args": [
+          {
+            "type": "Reg8",
+            "value": 10
+          },
+          {
+            "type": "UInt8",
+            "value": 2
+          }
+        ]
+      },
+      {
+        "address": 6,
+        "op": "LoadParam",
+        "args": [
+          {
+            "type": "Reg8",
+            "value": 15
+          },
+          {
+            "type": "UInt8",
+            "value": 3
+          }
+        ]
+      },
+      {
+        "address": 9,
+        "op": "LoadParam",
+        "args": [
+          {
+            "type": "Reg8",
+            "value": 2
+          },
+          {
+            "type": "UInt8",
+            "value": 5
+          }
+        ]
+      },
+      {
+        "address": 12,
+        "op": "LoadParam",
+        "args": [
+          {
+            "type": "Reg8",
+            "value": 14
+          },
+          {
+            "type": "UInt8",
+            "value": 6
+          }
+        ]
+      },
+      {
+        "address": 15,
+        "op": "LoadConstUndefined",
+        "args": [
+          {
+            "type": "Reg8",
+            "value": 9
+          }
+        ]
+      },
+      {
+        "address": 17,
+        "op": "LoadConstUndefined",
+        "args": [
+          {
+            "type": "Reg8",
+            "value": 0
+          }
+        ]
+      },
+      {
+        "address": 19,
+        "op": "LoadConstUndefined",
+        "args": [
+          {
+            "type": "Reg8",
+            "value": 18
+          }
+        ]
+      },
+      {
+        "address": 21,
+        "op": "LoadConstUndefined",
+        "args": [
+          {
+            "type": "Reg8",
+            "value": 17
+          }
+        ]
+      },
+      {
+        "address": 23,
+        "op": "LoadConstUndefined",
+        "args": [
+          {
+            "type": "Reg8",
+            "value": 16
+          }
+        ]
+      },
+      {
+        "address": 25,
+        "op": "LoadConstUInt8",
+        "args": [
+          {
+            "type": "Reg8",
+            "value": 13
+          },
+          {
+            "type": "UInt8",
+            "value": 45
+          }
+        ]
+      },
+      {
+        "address": 28,
+        "op": "LoadParam",
+        "args": [
+          {
+            "type": "Reg8",
+            "value": 1
+          },
+          {
+            "type": "UInt8",
+            "value": 4
+          }
+        ]
+      },
+      {
+        "address": 31,
+        "op": "Add",
+        "args": [
+          {
+            "type": "Reg8",
+            "value": 1
+          },
+          {
+            "type": "Reg8",
+            "value": 13
+          },
+          {
+            "type": "Reg8",
+            "value": 1
+          }
+        ]
+      },
+      {
+        "address": 35,
+        "op": "NewArray",
+        "args": [
+          {
+            "type": "Reg8",
+            "value": 12
+          },
+          {
+            "type": "UInt16",
+            "value": 2
+          }
+        ]
+      },
+      {
+        "address": 39,
+        "op": "DefineOwnInDenseArray",
+        "args": [
+          {
+            "type": "Reg8",
+            "value": 12
+          },
+          {
+            "type": "Reg8",
+            "value": 1
+          },
+          {
+            "type": "UInt8",
+            "value": 0
+          }
+        ]
+      },
+      {
+        "address": 43,
+        "op": "Add",
+        "args": [
+          {
+            "type": "Reg8",
+            "value": 1
+          },
+          {
+            "type": "Reg8",
+            "value": 13
+          },
+          {
+            "type": "Reg8",
+            "value": 2
+          }
+        ]
+      },
+      {
+        "address": 47,
+        "op": "DefineOwnInDenseArray",
+        "args": [
+          {
+            "type": "Reg8",
+            "value": 12
+          },
+          {
+            "type": "Reg8",
+            "value": 1
+          },
+          {
+            "type": "UInt8",
+            "value": 1
+          }
+        ]
+      },
+      {
+        "address": 51,
+        "op": "LoadConstZero",
+        "args": [
+          {
+            "type": "Reg8",
+            "value": 8
+          }
+        ]
+      },
+      {
+        "address": 53,
+        "op": "LoadConstZero",
+        "args": [
+          {
+            "type": "Reg8",
+            "value": 0
+          }
+        ]
+      },
+      {
+        "address": 55,
+        "op": "NewArrayWithBufferLong",
+        "args": [
+          {
+            "type": "Reg8",
+            "value": 5
+          },
+          {
+            "type": "UInt16",
+            "value": 2
+          },
+          {
+            "type": "UInt16",
+            "value": 2
+          },
+          {
+            "type": "UInt32",
+            "value": 275289
+          }
+        ],
+        "literal": [
+          0,
+          1
+        ]
+      },
+      {
+        "address": 65,
+        "op": "IteratorBegin",
+        "args": [
+          {
+            "type": "Reg8",
+            "value": 3
+          },
+          {
+            "type": "Reg8",
+            "value": 5
+          }
+        ]
+      },
+      {
+        "address": 68,
+        "op": "GetGlobalObject",
+        "args": [
+          {
+            "type": "Reg8",
+            "value": 4
+          }
+        ]
+      },
+      {
+        "address": 70,
+        "op": "LoadConstUInt8",
+        "args": [
+          {
+            "type": "Reg8",
+            "value": 7
+          },
+          {
+            "type": "UInt8",
+            "value": 1
+          }
+        ]
+      },
+      {
+        "address": 73,
+        "op": "LoadConstUInt8",
+        "args": [
+          {
+            "type": "Reg8",
+            "value": 1
+          },
+          {
+            "type": "UInt8",
+            "value": 46
+          }
+        ]
+      },
+      {
+        "address": 76,
+        "op": "LoadConstUInt8",
+        "args": [
+          {
+            "type": "Reg8",
+            "value": 6
+          },
+          {
+            "type": "UInt8",
+            "value": 7
+          }
+        ]
+      },
+      {
+        "address": 79,
+        "op": "Mov",
+        "args": [
+          {
+            "type": "Reg8",
+            "value": 19
+          },
+          {
+            "type": "Reg8",
+            "value": 5
+          }
+        ]
+      },
+      {
+        "address": 82,
+        "op": "IteratorNext",
+        "args": [
+          {
+            "type": "Reg8",
+            "value": 19
+          },
+          {
+            "type": "Reg8",
+            "value": 3
+          },
+          {
+            "type": "Reg8",
+            "value": 19
+          }
+        ]
+      },
+      {
+        "address": 86,
+        "op": "Mov",
+        "args": [
+          {
+            "type": "Reg8",
+            "value": 20
+          },
+          {
+            "type": "Reg8",
+            "value": 3
+          }
+        ]
+      },
+      {
+        "address": 89,
+        "op": "JStrictEqualLong",
+        "args": [
+          {
+            "type": "Addr32",
+            "value": 152
+          },
+          {
+            "type": "Reg8",
+            "value": 20
+          },
+          {
+            "type": "Reg8",
+            "value": 9
+          }
+        ],
+        "target": 241
+      },
+      {
+        "address": 96,
+        "op": "Mov",
+        "args": [
+          {
+            "type": "Reg8",
+            "value": 18
+          },
+          {
+            "type": "Reg8",
+            "value": 19
+          }
+        ]
+      },
+      {
+        "address": 99,
+        "op": "JmpFalse",
+        "args": [
+          {
+            "type": "Addr8",
+            "value": 10
+          },
+          {
+            "type": "Reg8",
+            "value": 15
+          }
+        ],
+        "target": 109
+      },
+      {
+        "address": 102,
+        "op": "Mov",
+        "args": [
+          {
+            "type": "Reg8",
+            "value": 19
+          },
+          {
+            "type": "Reg8",
+            "value": 18
+          }
+        ]
+      },
+      {
+        "address": 105,
+        "op": "JStrictEqual",
+        "args": [
+          {
+            "type": "Addr8",
+            "value": 124
+          },
+          {
+            "type": "Reg8",
+            "value": 19
+          },
+          {
+            "type": "Reg8",
+            "value": 8
+          }
+        ],
+        "target": 229
+      },
+      {
+        "address": 109,
+        "op": "LoadConstZero",
+        "args": [
+          {
+            "type": "Reg8",
+            "value": 17
+          }
+        ]
+      },
+      {
+        "address": 111,
+        "op": "Mov",
+        "args": [
+          {
+            "type": "Reg8",
+            "value": 19
+          },
+          {
+            "type": "Reg8",
+            "value": 18
+          }
+        ]
+      },
+      {
+        "address": 114,
+        "op": "GetByVal",
+        "args": [
+          {
+            "type": "Reg8",
+            "value": 19
+          },
+          {
+            "type": "Reg8",
+            "value": 12
+          },
+          {
+            "type": "Reg8",
+            "value": 19
+          }
+        ]
+      },
+      {
+        "address": 118,
+        "op": "JNotLess",
+        "args": [
+          {
+            "type": "Addr8",
+            "value": 106
+          },
+          {
+            "type": "Reg8",
+            "value": 8
+          },
+          {
+            "type": "Reg8",
+            "value": 19
+          }
+        ],
+        "target": 224
+      },
+      {
+        "address": 122,
+        "op": "Mov",
+        "args": [
+          {
+            "type": "Reg8",
+            "value": 19
+          },
+          {
+            "type": "Reg8",
+            "value": 17
+          }
+        ]
+      },
+      {
+        "address": 125,
+        "op": "Add",
+        "args": [
+          {
+            "type": "Reg8",
+            "value": 19
+          },
+          {
+            "type": "Reg8",
+            "value": 19
+          },
+          {
+            "type": "Reg8",
+            "value": 14
+          }
+        ]
+      },
+      {
+        "address": 129,
+        "op": "Mod",
+        "args": [
+          {
+            "type": "Reg8",
+            "value": 19
+          },
+          {
+            "type": "Reg8",
+            "value": 19
+          },
+          {
+            "type": "Reg8",
+            "value": 6
+          }
+        ]
+      },
+      {
+        "address": 133,
+        "op": "JStrictNotEqual",
+        "args": [
+          {
+            "type": "Addr8",
+            "value": 71
+          },
+          {
+            "type": "Reg8",
+            "value": 19
+          },
+          {
+            "type": "Reg8",
+            "value": 8
+          }
+        ],
+        "target": 204
+      },
+      {
+        "address": 137,
+        "op": "Mov",
+        "args": [
+          {
+            "type": "Reg8",
+            "value": 19
+          },
+          {
+            "type": "Reg8",
+            "value": 18
+          }
+        ]
+      },
+      {
+        "address": 140,
+        "op": "JStrictEqual",
+        "args": [
+          {
+            "type": "Addr8",
+            "value": 13
+          },
+          {
+            "type": "Reg8",
+            "value": 19
+          },
+          {
+            "type": "Reg8",
+            "value": 8
+          }
+        ],
+        "target": 153
+      },
+      {
+        "address": 144,
+        "op": "Mov",
+        "args": [
+          {
+            "type": "Reg8",
+            "value": 19
+          },
+          {
+            "type": "Reg8",
+            "value": 17
+          }
+        ]
+      },
+      {
+        "address": 147,
+        "op": "Add",
+        "args": [
+          {
+            "type": "Reg8",
+            "value": 19
+          },
+          {
+            "type": "Reg8",
+            "value": 1
+          },
+          {
+            "type": "Reg8",
+            "value": 19
+          }
+        ]
+      },
+      {
+        "address": 151,
+        "op": "Jmp",
+        "args": [
+          {
+            "type": "Addr8",
+            "value": 26
+          }
+        ],
+        "target": 177
+      },
+      {
+        "address": 153,
+        "op": "TryGetById",
+        "args": [
+          {
+            "type": "Reg8",
+            "value": 22
+          },
+          {
+            "type": "Reg8",
+            "value": 4
+          },
+          {
+            "type": "UInt8",
+            "value": 0
+          },
+          {
+            "type": "string_id",
+            "value": 25
+          }
+        ],
+        "literal": "Math"
+      },
+      {
+        "address": 159,
+        "op": "GetByIdShort",
+        "args": [
+          {
+            "type": "Reg8",
+            "value": 21
+          },
+          {
+            "type": "Reg8",
+            "value": 22
+          },
+          {
+            "type": "UInt8",
+            "value": 1
+          },
+          {
+            "type": "string_id",
+            "value": 177
+          }
+        ],
+        "literal": "min"
+      },
+      {
+        "address": 164,
+        "op": "Mov",
+        "args": [
+          {
+            "type": "Reg8",
+            "value": 20
+          },
+          {
+            "type": "Reg8",
+            "value": 17
+          }
+        ]
+      },
+      {
+        "address": 167,
+        "op": "Add",
+        "args": [
+          {
+            "type": "Reg8",
+            "value": 20
+          },
+          {
+            "type": "Reg8",
+            "value": 20
+          },
+          {
+            "type": "Reg8",
+            "value": 7
+          }
+        ]
+      },
+      {
+        "address": 171,
+        "op": "Call3",
+        "args": [
+          {
+            "type": "Reg8",
+            "value": 19
+          },
+          {
+            "type": "Reg8",
+            "value": 21
+          },
+          {
+            "type": "Reg8",
+            "value": 22
+          },
+          {
+            "type": "Reg8",
+            "value": 20
+          },
+          {
+            "type": "Reg8",
+            "value": 13
+          }
+        ]
+      },
+      {
+        "address": 177,
+        "op": "Mov",
+        "args": [
+          {
+            "type": "Reg8",
+            "value": 16
+          },
+          {
+            "type": "Reg8",
+            "value": 19
+          }
+        ]
+      },
+      {
+        "address": 180,
+        "op": "JLessEqual",
+        "args": [
+          {
+            "type": "Addr8",
+            "value": 11
+          },
+          {
+            "type": "Reg8",
+            "value": 11
+          },
+          {
+            "type": "Reg8",
+            "value": 8
+          }
+        ],
+        "target": 191
+      },
+      {
+        "address": 184,
+        "op": "Mov",
+        "args": [
+          {
+            "type": "Reg8",
+            "value": 19
+          },
+          {
+            "type": "Reg8",
+            "value": 16
+          }
+        ]
+      },
+      {
+        "address": 187,
+        "op": "JNotGreater",
+        "args": [
+          {
+            "type": "Addr8",
+            "value": 17
+          },
+          {
+            "type": "Reg8",
+            "value": 19
+          },
+          {
+            "type": "Reg8",
+            "value": 11
+          }
+        ],
+        "target": 204
+      },
+      {
+        "address": 191,
+        "op": "Mov",
+        "args": [
+          {
+            "type": "Reg8",
+            "value": 19
+          },
+          {
+            "type": "Reg8",
+            "value": 16
+          }
+        ]
+      },
+      {
+        "address": 194,
+        "op": "JNotLessEqual",
+        "args": [
+          {
+            "type": "Addr8",
+            "value": 10
+          },
+          {
+            "type": "Reg8",
+            "value": 19
+          },
+          {
+            "type": "Reg8",
+            "value": 10
+          }
+        ],
+        "target": 204
+      },
+      {
+        "address": 198,
+        "op": "Mov",
+        "args": [
+          {
+            "type": "Reg8",
+            "value": 19
+          },
+          {
+            "type": "Reg8",
+            "value": 0
+          }
+        ]
+      },
+      {
+        "address": 201,
+        "op": "Inc",
+        "args": [
+          {
+            "type": "Reg8",
+            "value": 0
+          },
+          {
+            "type": "Reg8",
+            "value": 19
+          }
+        ]
+      },
+      {
+        "address": 204,
+        "op": "Mov",
+        "args": [
+          {
+            "type": "Reg8",
+            "value": 19
+          },
+          {
+            "type": "Reg8",
+            "value": 17
+          }
+        ]
+      },
+      {
+        "address": 207,
+        "op": "Inc",
+        "args": [
+          {
+            "type": "Reg8",
+            "value": 20
+          },
+          {
+            "type": "Reg8",
+            "value": 19
+          }
+        ]
+      },
+      {
+        "address": 210,
+        "op": "Mov",
+        "args": [
+          {
+            "type": "Reg8",
+            "value": 17
+          },
+          {
+            "type": "Reg8",
+            "value": 20
+          }
+        ]
+      },
+      {
+        "address": 213,
+        "op": "Mov",
+        "args": [
+          {
+            "type": "Reg8",
+            "value": 19
+          },
+          {
+            "type": "Reg8",
+            "value": 18
+          }
+        ]
+      },
+      {
+        "address": 216,
+        "op": "GetByVal",
+        "args": [
+          {
+            "type": "Reg8",
+            "value": 19
+          },
+          {
+            "type": "Reg8",
+            "value": 12
+          },
+          {
+            "type": "Reg8",
+            "value": 19
+          }
+        ]
+      },
+      {
+        "address": 220,
+        "op": "JLess",
+        "args": [
+          {
+            "type": "Addr8",
+            "value": -98
+          },
+          {
+            "type": "Reg8",
+            "value": 20
+          },
+          {
+            "type": "Reg8",
+            "value": 19
+          }
+        ],
+        "target": 122
+      },
+      {
+        "address": 224,
+        "op": "JmpLong",
+        "args": [
+          {
+            "type": "Addr32",
+            "value": -145
+          }
+        ],
+        "target": 79
+      },
+      {
+        "address": 229,
+        "op": "JmpLong",
+        "args": [
+          {
+            "type": "Addr32",
+            "value": -150
+          }
+        ],
+        "target": 79
+      },
+      {
+        "address": 234,
+        "op": "Catch",
+        "args": [
+          {
+            "type": "Reg8",
+            "value": 1
+          }
+        ]
+      },
+      {
+        "address": 236,
+        "op": "IteratorClose",
+        "args": [
+          {
+            "type": "Reg8",
+            "value": 3
+          },
+          {
+            "type": "UInt8",
+            "value": 1
+          }
+        ]
+      },
+      {
+        "address": 239,
+        "op": "Throw",
+        "args": [
+          {
+            "type": "Reg8",
+            "value": 1
+          }
+        ]
+      },
+      {
+        "address": 241,
+        "op": "LoadParam",
+        "args": [
+          {
+            "type": "Reg8",
+            "value": 1
+          },
+          {
+            "type": "UInt8",
+            "value": 7
+          }
+        ]
+      },
+      {
+        "address": 244,
+        "op": "JmpFalseLong",
+        "args": [
+          {
+            "type": "Addr32",
+            "value": 190
+          },
+          {
+            "type": "Reg8",
+            "value": 1
+          }
+        ],
+        "target": 434
+      },
+      {
+        "address": 250,
+        "op": "GetParentEnvironment",
+        "args": [
+          {
+            "type": "Reg8",
+            "value": 5
+          },
+          {
+            "type": "UInt8",
+            "value": 0
+          }
+        ]
+      },
+      {
+        "address": 253,
+        "op": "LoadConstUInt8",
+        "args": [
+          {
+            "type": "Reg8",
+            "value": 1
+          },
+          {
+            "type": "UInt8",
+            "value": 90
+          }
+        ]
+      },
+      {
+        "address": 256,
+        "op": "Add",
+        "args": [
+          {
+            "type": "Reg8",
+            "value": 2
+          },
+          {
+            "type": "Reg8",
+            "value": 1
+          },
+          {
+            "type": "Reg8",
+            "value": 2
+          }
+        ]
+      },
+      {
+        "address": 260,
+        "op": "LoadFromEnvironment",
+        "args": [
+          {
+            "type": "Reg8",
+            "value": 3
+          },
+          {
+            "type": "Reg8",
+            "value": 5
+          },
+          {
+            "type": "UInt8",
+            "value": 0
+          }
+        ]
+      },
+      {
+        "address": 264,
+        "op": "LoadFromEnvironment",
+        "args": [
+          {
+            "type": "Reg8",
+            "value": 1
+          },
+          {
+            "type": "Reg8",
+            "value": 5
+          },
+          {
+            "type": "UInt8",
+            "value": 1
+          }
+        ]
+      },
+      {
+        "address": 268,
+        "op": "GetByIndex",
+        "args": [
+          {
+            "type": "Reg8",
+            "value": 4
+          },
+          {
+            "type": "Reg8",
+            "value": 1
+          },
+          {
+            "type": "UInt8",
+            "value": 6
+          }
+        ]
+      },
+      {
+        "address": 272,
+        "op": "Call2",
+        "args": [
+          {
+            "type": "Reg8",
+            "value": 4
+          },
+          {
+            "type": "Reg8",
+            "value": 3
+          },
+          {
+            "type": "Reg8",
+            "value": 9
+          },
+          {
+            "type": "Reg8",
+            "value": 4
+          }
+        ]
+      },
+      {
+        "address": 277,
+        "op": "GetById",
+        "args": [
+          {
+            "type": "Reg8",
+            "value": 4
+          },
+          {
+            "type": "Reg8",
+            "value": 4
+          },
+          {
+            "type": "UInt8",
+            "value": 2
+          },
+          {
+            "type": "string_id",
+            "value": 46073
+          }
+        ],
+        "literal": "extraEffectsOn"
+      },
+      {
+        "address": 283,
+        "op": "Call1",
+        "args": [
+          {
+            "type": "Reg8",
+            "value": 4
+          },
+          {
+            "type": "Reg8",
+            "value": 4
+          },
+          {
+            "type": "Reg8",
+            "value": 9
+          }
+        ]
+      },
+      {
+        "address": 287,
+        "op": "JmpFalse",
+        "args": [
+          {
+            "type": "Addr8",
+            "value": 24
+          },
+          {
+            "type": "Reg8",
+            "value": 4
+          }
+        ],
+        "target": 311
+      },
+      {
+        "address": 290,
+        "op": "GetByIndex",
+        "args": [
+          {
+            "type": "Reg8",
+            "value": 4
+          },
+          {
+            "type": "Reg8",
+            "value": 1
+          },
+          {
+            "type": "UInt8",
+            "value": 6
+          }
+        ]
+      },
+      {
+        "address": 294,
+        "op": "Call2",
+        "args": [
+          {
+            "type": "Reg8",
+            "value": 4
+          },
+          {
+            "type": "Reg8",
+            "value": 3
+          },
+          {
+            "type": "Reg8",
+            "value": 9
+          },
+          {
+            "type": "Reg8",
+            "value": 4
+          }
+        ]
+      },
+      {
+        "address": 299,
+        "op": "GetById",
+        "args": [
+          {
+            "type": "Reg8",
+            "value": 4
+          },
+          {
+            "type": "Reg8",
+            "value": 4
+          },
+          {
+            "type": "UInt8",
+            "value": 3
+          },
+          {
+            "type": "string_id",
+            "value": 25676
+          }
+        ],
+        "literal": "FX"
+      },
+      {
+        "address": 305,
+        "op": "GetById",
+        "args": [
+          {
+            "type": "Reg8",
+            "value": 6
+          },
+          {
+            "type": "Reg8",
+            "value": 4
+          },
+          {
+            "type": "UInt8",
+            "value": 4
+          },
+          {
+            "type": "string_id",
+            "value": 32509
+          }
+        ],
+        "literal": "etDrainEvery"
+      },
+      {
+        "address": 311,
+        "op": "GetByIndex",
+        "args": [
+          {
+            "type": "Reg8",
+            "value": 1
+          },
+          {
+            "type": "Reg8",
+            "value": 1
+          },
+          {
+            "type": "UInt8",
+            "value": 6
+          }
+        ]
+      },
+      {
+        "address": 315,
+        "op": "Call2",
+        "args": [
+          {
+            "type": "Reg8",
+            "value": 1
+          },
+          {
+            "type": "Reg8",
+            "value": 3
+          },
+          {
+            "type": "Reg8",
+            "value": 9
+          },
+          {
+            "type": "Reg8",
+            "value": 1
+          }
+        ]
+      },
+      {
+        "address": 320,
+        "op": "GetById",
+        "args": [
+          {
+            "type": "Reg8",
+            "value": 1
+          },
+          {
+            "type": "Reg8",
+            "value": 1
+          },
+          {
+            "type": "UInt8",
+            "value": 5
+          },
+          {
+            "type": "string_id",
+            "value": 22829
+          }
+        ],
+        "literal": "ET_ROUNDS"
+      },
+      {
+        "address": 326,
+        "op": "LoadConstUInt8",
+        "args": [
+          {
+            "type": "Reg8",
+            "value": 4
+          },
+          {
+            "type": "UInt8",
+            "value": 2
+          }
+        ]
+      },
+      {
+        "address": 329,
+        "op": "Mul",
+        "args": [
+          {
+            "type": "Reg8",
+            "value": 1
+          },
+          {
+            "type": "Reg8",
+            "value": 4
+          },
+          {
+            "type": "Reg8",
+            "value": 1
+          }
+        ]
+      },
+      {
+        "address": 333,
+        "op": "Add",
+        "args": [
+          {
+            "type": "Reg8",
+            "value": 3
+          },
+          {
+            "type": "Reg8",
+            "value": 2
+          },
+          {
+            "type": "Reg8",
+            "value": 7
+          }
+        ]
+      },
+      {
+        "address": 337,
+        "op": "LoadConstZero",
+        "args": [
+          {
+            "type": "Reg8",
+            "value": 2
+          }
+        ]
+      },
+      {
+        "address": 339,
+        "op": "JNotLessN",
+        "args": [
+          {
+            "type": "Addr8",
+            "value": 95
+          },
+          {
+            "type": "Reg8",
+            "value": 2
+          },
+          {
+            "type": "Reg8",
+            "value": 1
+          }
+        ],
+        "target": 434
+      },
+      {
+        "address": 343,
+        "op": "LoadFromEnvironment",
+        "args": [
+          {
+            "type": "Reg8",
+            "value": 13
+          },
+          {
+            "type": "Reg8",
+            "value": 5
+          },
+          {
+            "type": "UInt8",
+            "value": 0
+          }
+        ]
+      },
+      {
+        "address": 347,
+        "op": "LoadFromEnvironment",
+        "args": [
+          {
+            "type": "Reg8",
+            "value": 1
+          },
+          {
+            "type": "Reg8",
+            "value": 5
+          },
+          {
+            "type": "UInt8",
+            "value": 1
+          }
+        ]
+      },
+      {
+        "address": 351,
+        "op": "GetByIndex",
+        "args": [
+          {
+            "type": "Reg8",
+            "value": 12
+          },
+          {
+            "type": "Reg8",
+            "value": 1
+          },
+          {
+            "type": "UInt8",
+            "value": 6
+          }
+        ]
+      },
+      {
+        "address": 355,
+        "op": "Call2",
+        "args": [
+          {
+            "type": "Reg8",
+            "value": 12
+          },
+          {
+            "type": "Reg8",
+            "value": 13
+          },
+          {
+            "type": "Reg8",
+            "value": 9
+          },
+          {
+            "type": "Reg8",
+            "value": 12
+          }
+        ]
+      },
+      {
+        "address": 360,
+        "op": "GetById",
+        "args": [
+          {
+            "type": "Reg8",
+            "value": 12
+          },
+          {
+            "type": "Reg8",
+            "value": 12
+          },
+          {
+            "type": "UInt8",
+            "value": 5
+          },
+          {
+            "type": "string_id",
+            "value": 22829
+          }
+        ],
+        "literal": "ET_ROUNDS"
+      },
+      {
+        "address": 366,
+        "op": "Mod",
+        "args": [
+          {
+            "type": "Reg8",
+            "value": 12
+          },
+          {
+            "type": "Reg8",
+            "value": 2
+          },
+          {
+            "type": "Reg8",
+            "value": 12
+          }
+        ]
+      },
+      {
+        "address": 370,
+        "op": "AddN",
+        "args": [
+          {
+            "type": "Reg8",
+            "value": 12
+          },
+          {
+            "type": "Reg8",
+            "value": 12
+          },
+          {
+            "type": "Reg8",
+            "value": 7
+          }
+        ]
+      },
+      {
+        "address": 374,
+        "op": "Mod",
+        "args": [
+          {
+            "type": "Reg8",
+            "value": 14
+          },
+          {
+            "type": "Reg8",
+            "value": 12
+          },
+          {
+            "type": "Reg8",
+            "value": 6
+          }
+        ]
+      },
+      {
+        "address": 378,
+        "op": "Mov",
+        "args": [
+          {
+            "type": "Reg8",
+            "value": 12
+          },
+          {
+            "type": "Reg8",
+            "value": 2
+          }
+        ]
+      },
+      {
+        "address": 381,
+        "op": "JStrictNotEqual",
+        "args": [
+          {
+            "type": "Addr8",
+            "value": 26
+          },
+          {
+            "type": "Reg8",
+            "value": 14
+          },
+          {
+            "type": "Reg8",
+            "value": 8
+          }
+        ],
+        "target": 407
+      },
+      {
+        "address": 385,
+        "op": "Add",
+        "args": [
+          {
+            "type": "Reg8",
+            "value": 14
+          },
+          {
+            "type": "Reg8",
+            "value": 3
+          },
+          {
+            "type": "Reg8",
+            "value": 12
+          }
+        ]
+      },
+      {
+        "address": 389,
+        "op": "JLessEqual",
+        "args": [
+          {
+            "type": "Addr8",
+            "value": 8
+          },
+          {
+            "type": "Reg8",
+            "value": 11
+          },
+          {
+            "type": "Reg8",
+            "value": 8
+          }
+        ],
+        "target": 397
+      },
+      {
+        "address": 393,
+        "op": "JNotGreater",
+        "args": [
+          {
+            "type": "Addr8",
+            "value": 14
+          },
+          {
+            "type": "Reg8",
+            "value": 14
+          },
+          {
+            "type": "Reg8",
+            "value": 11
+          }
+        ],
+        "target": 407
+      },
+      {
+        "address": 397,
+        "op": "JNotLessEqual",
+        "args": [
+          {
+            "type": "Addr8",
+            "value": 10
+          },
+          {
+            "type": "Reg8",
+            "value": 14
+          },
+          {
+            "type": "Reg8",
+            "value": 10
+          }
+        ],
+        "target": 407
+      },
+      {
+        "address": 401,
+        "op": "Mov",
+        "args": [
+          {
+            "type": "Reg8",
+            "value": 14
+          },
+          {
+            "type": "Reg8",
+            "value": 0
+          }
+        ]
+      },
+      {
+        "address": 404,
+        "op": "Inc",
+        "args": [
+          {
+            "type": "Reg8",
+            "value": 0
+          },
+          {
+            "type": "Reg8",
+            "value": 14
+          }
+        ]
+      },
+      {
+        "address": 407,
+        "op": "AddN",
+        "args": [
+          {
+            "type": "Reg8",
+            "value": 2
+          },
+          {
+            "type": "Reg8",
+            "value": 12
+          },
+          {
+            "type": "Reg8",
+            "value": 7
+          }
+        ]
+      },
+      {
+        "address": 411,
+        "op": "GetByIndex",
+        "args": [
+          {
+            "type": "Reg8",
+            "value": 1
+          },
+          {
+            "type": "Reg8",
+            "value": 1
+          },
+          {
+            "type": "UInt8",
+            "value": 6
+          }
+        ]
+      },
+      {
+        "address": 415,
+        "op": "Call2",
+        "args": [
+          {
+            "type": "Reg8",
+            "value": 1
+          },
+          {
+            "type": "Reg8",
+            "value": 13
+          },
+          {
+            "type": "Reg8",
+            "value": 9
+          },
+          {
+            "type": "Reg8",
+            "value": 1
+          }
+        ]
+      },
+      {
+        "address": 420,
+        "op": "GetById",
+        "args": [
+          {
+            "type": "Reg8",
+            "value": 1
+          },
+          {
+            "type": "Reg8",
+            "value": 1
+          },
+          {
+            "type": "UInt8",
+            "value": 5
+          },
+          {
+            "type": "string_id",
+            "value": 22829
+          }
+        ],
+        "literal": "ET_ROUNDS"
+      },
+      {
+        "address": 426,
+        "op": "Mul",
+        "args": [
+          {
+            "type": "Reg8",
+            "value": 1
+          },
+          {
+            "type": "Reg8",
+            "value": 4
+          },
+          {
+            "type": "Reg8",
+            "value": 1
+          }
+        ]
+      },
+      {
+        "address": 430,
+        "op": "JLessN",
+        "args": [
+          {
+            "type": "Addr8",
+            "value": -87
+          },
+          {
+            "type": "Reg8",
+            "value": 2
+          },
+          {
+            "type": "Reg8",
+            "value": 1
+          }
+        ],
+        "target": 343
+      },
+      {
+        "address": 434,
+        "op": "Ret",
+        "args": [
+          {
+            "type": "Reg8",
+            "value": 0
+          }
+        ]
+      }
+    ]
+  },
+  "21329": {
+    "ops": [
+      {
+        "address": 0,
+        "op": "LoadParam",
+        "args": [
+          {
+            "type": "Reg8",
+            "value": 6
+          },
+          {
+            "type": "UInt8",
+            "value": 1
+          }
+        ]
+      },
+      {
+        "address": 3,
+        "op": "GetByIdShort",
+        "args": [
+          {
+            "type": "Reg8",
+            "value": 7
+          },
+          {
+            "type": "Reg8",
+            "value": 6
+          },
+          {
+            "type": "UInt8",
+            "value": 0
+          },
+          {
+            "type": "string_id",
+            "value": 196
+          }
+        ],
+        "literal": "player"
+      },
+      {
+        "address": 8,
+        "op": "GetByIdShort",
+        "args": [
+          {
+            "type": "Reg8",
+            "value": 7
+          },
+          {
+            "type": "Reg8",
+            "value": 7
+          },
+          {
+            "type": "UInt8",
+            "value": 1
+          },
+          {
+            "type": "string_id",
+            "value": 56
+          }
+        ],
+        "literal": "age"
+      },
+      {
+        "address": 13,
+        "op": "JmpTrue",
+        "args": [
+          {
+            "type": "Addr8",
+            "value": 6
+          },
+          {
+            "type": "Reg8",
+            "value": 7
+          }
+        ],
+        "target": 19
+      },
+      {
+        "address": 16,
+        "op": "LoadConstUInt8",
+        "args": [
+          {
+            "type": "Reg8",
+            "value": 7
+          },
+          {
+            "type": "UInt8",
+            "value": 25
+          }
+        ]
+      },
+      {
+        "address": 19,
+        "op": "LoadConstUInt8",
+        "args": [
+          {
+            "type": "Reg8",
+            "value": 0
+          },
+          {
+            "type": "UInt8",
+            "value": 22
+          }
+        ]
+      },
+      {
+        "address": 22,
+        "op": "LessEq",
+        "args": [
+          {
+            "type": "Reg8",
+            "value": 5
+          },
+          {
+            "type": "Reg8",
+            "value": 7
+          },
+          {
+            "type": "Reg8",
+            "value": 0
+          }
+        ]
+      },
+      {
+        "address": 26,
+        "op": "LoadConstDouble",
+        "args": [
+          {
+            "type": "Reg8",
+            "value": 3
+          },
+          {
+            "type": "Double",
+            "value": 0.8
+          }
+        ]
+      },
+      {
+        "address": 36,
+        "op": "JmpTrue",
+        "args": [
+          {
+            "type": "Addr8",
+            "value": 75
+          },
+          {
+            "type": "Reg8",
+            "value": 5
+          }
+        ],
+        "target": 111
+      },
+      {
+        "address": 39,
+        "op": "LoadConstUInt8",
+        "args": [
+          {
+            "type": "Reg8",
+            "value": 0
+          },
+          {
+            "type": "UInt8",
+            "value": 28
+          }
+        ]
+      },
+      {
+        "address": 42,
+        "op": "LessEq",
+        "args": [
+          {
+            "type": "Reg8",
+            "value": 5
+          },
+          {
+            "type": "Reg8",
+            "value": 7
+          },
+          {
+            "type": "Reg8",
+            "value": 0
+          }
+        ]
+      },
+      {
+        "address": 46,
+        "op": "LoadConstUInt8",
+        "args": [
+          {
+            "type": "Reg8",
+            "value": 0
+          },
+          {
+            "type": "UInt8",
+            "value": 1
+          }
+        ]
+      },
+      {
+        "address": 49,
+        "op": "JmpTrue",
+        "args": [
+          {
+            "type": "Addr8",
+            "value": 59
+          },
+          {
+            "type": "Reg8",
+            "value": 5
+          }
+        ],
+        "target": 108
+      },
+      {
+        "address": 52,
+        "op": "LoadConstUInt8",
+        "args": [
+          {
+            "type": "Reg8",
+            "value": 1
+          },
+          {
+            "type": "UInt8",
+            "value": 32
+          }
+        ]
+      },
+      {
+        "address": 55,
+        "op": "LessEq",
+        "args": [
+          {
+            "type": "Reg8",
+            "value": 5
+          },
+          {
+            "type": "Reg8",
+            "value": 7
+          },
+          {
+            "type": "Reg8",
+            "value": 1
+          }
+        ]
+      },
+      {
+        "address": 59,
+        "op": "LoadConstDouble",
+        "args": [
+          {
+            "type": "Reg8",
+            "value": 1
+          },
+          {
+            "type": "Double",
+            "value": 1.2
+          }
+        ]
+      },
+      {
+        "address": 69,
+        "op": "JmpTrue",
+        "args": [
+          {
+            "type": "Addr8",
+            "value": 36
+          },
+          {
+            "type": "Reg8",
+            "value": 5
+          }
+        ],
+        "target": 105
+      },
+      {
+        "address": 72,
+        "op": "LoadConstUInt8",
+        "args": [
+          {
+            "type": "Reg8",
+            "value": 2
+          },
+          {
+            "type": "UInt8",
+            "value": 35
+          }
+        ]
+      },
+      {
+        "address": 75,
+        "op": "LessEq",
+        "args": [
+          {
+            "type": "Reg8",
+            "value": 5
+          },
+          {
+            "type": "Reg8",
+            "value": 7
+          },
+          {
+            "type": "Reg8",
+            "value": 2
+          }
+        ]
+      },
+      {
+        "address": 79,
+        "op": "LoadConstDouble",
+        "args": [
+          {
+            "type": "Reg8",
+            "value": 2
+          },
+          {
+            "type": "Double",
+            "value": 1.7
+          }
+        ]
+      },
+      {
+        "address": 89,
+        "op": "JmpFalse",
+        "args": [
+          {
+            "type": "Addr8",
+            "value": 13
+          },
+          {
+            "type": "Reg8",
+            "value": 5
+          }
+        ],
+        "target": 102
+      },
+      {
+        "address": 92,
+        "op": "LoadConstDouble",
+        "args": [
+          {
+            "type": "Reg8",
+            "value": 2
+          },
+          {
+            "type": "Double",
+            "value": 1.45
+          }
+        ]
+      },
+      {
+        "address": 102,
+        "op": "Mov",
+        "args": [
+          {
+            "type": "Reg8",
+            "value": 1
+          },
+          {
+            "type": "Reg8",
+            "value": 2
+          }
+        ]
+      },
+      {
+        "address": 105,
+        "op": "Mov",
+        "args": [
+          {
+            "type": "Reg8",
+            "value": 0
+          },
+          {
+            "type": "Reg8",
+            "value": 1
+          }
+        ]
+      },
+      {
+        "address": 108,
+        "op": "Mov",
+        "args": [
+          {
+            "type": "Reg8",
+            "value": 3
+          },
+          {
+            "type": "Reg8",
+            "value": 0
+          }
+        ]
+      },
+      {
+        "address": 111,
+        "op": "GetGlobalObject",
+        "args": [
+          {
+            "type": "Reg8",
+            "value": 7
+          }
+        ]
+      },
+      {
+        "address": 113,
+        "op": "TryGetById",
+        "args": [
+          {
+            "type": "Reg8",
+            "value": 9
+          },
+          {
+            "type": "Reg8",
+            "value": 7
+          },
+          {
+            "type": "UInt8",
+            "value": 2
+          },
+          {
+            "type": "string_id",
+            "value": 25
+          }
+        ],
+        "literal": "Math"
+      },
+      {
+        "address": 119,
+        "op": "GetByIdShort",
+        "args": [
+          {
+            "type": "Reg8",
+            "value": 8
+          },
+          {
+            "type": "Reg8",
+            "value": 9
+          },
+          {
+            "type": "UInt8",
+            "value": 3
+          },
+          {
+            "type": "string_id",
+            "value": 103
+          }
+        ],
+        "literal": "max"
+      },
+      {
+        "address": 124,
+        "op": "TryGetById",
+        "args": [
+          {
+            "type": "Reg8",
+            "value": 11
+          },
+          {
+            "type": "Reg8",
+            "value": 7
+          },
+          {
+            "type": "UInt8",
+            "value": 2
+          },
+          {
+            "type": "string_id",
+            "value": 25
+          }
+        ],
+        "literal": "Math"
+      },
+      {
+        "address": 130,
+        "op": "GetByIdShort",
+        "args": [
+          {
+            "type": "Reg8",
+            "value": 10
+          },
+          {
+            "type": "Reg8",
+            "value": 11
+          },
+          {
+            "type": "UInt8",
+            "value": 4
+          },
+          {
+            "type": "string_id",
+            "value": 177
+          }
+        ],
+        "literal": "min"
+      },
+      {
+        "address": 135,
+        "op": "GetById",
+        "args": [
+          {
+            "type": "Reg8",
+            "value": 7
+          },
+          {
+            "type": "Reg8",
+            "value": 6
+          },
+          {
+            "type": "UInt8",
+            "value": 5
+          },
+          {
+            "type": "string_id",
+            "value": 34155
+          }
+        ],
+        "literal": "energy"
+      },
+      {
+        "address": 141,
+        "op": "LoadConstNull",
+        "args": [
+          {
+            "type": "Reg8",
+            "value": 5
+          }
+        ]
+      },
+      {
+        "address": 143,
+        "op": "JNotEqual",
+        "args": [
+          {
+            "type": "Addr8",
+            "value": 7
+          },
+          {
+            "type": "Reg8",
+            "value": 7
+          },
+          {
+            "type": "Reg8",
+            "value": 5
+          }
+        ],
+        "target": 150
+      },
+      {
+        "address": 147,
+        "op": "LoadConstUInt8",
+        "args": [
+          {
+            "type": "Reg8",
+            "value": 7
+          },
+          {
+            "type": "UInt8",
+            "value": 100
+          }
+        ]
+      },
+      {
+        "address": 150,
+        "op": "GetParentEnvironment",
+        "args": [
+          {
+            "type": "Reg8",
+            "value": 6
+          },
+          {
+            "type": "UInt8",
+            "value": 0
+          }
+        ]
+      },
+      {
+        "address": 153,
+        "op": "LoadConstUInt8",
+        "args": [
+          {
+            "type": "Reg8",
+            "value": 1
+          },
+          {
+            "type": "UInt8",
+            "value": 100
+          }
+        ]
+      },
+      {
+        "address": 156,
+        "op": "Call3",
+        "args": [
+          {
+            "type": "Reg8",
+            "value": 7
+          },
+          {
+            "type": "Reg8",
+            "value": 10
+          },
+          {
+            "type": "Reg8",
+            "value": 11
+          },
+          {
+            "type": "Reg8",
+            "value": 1
+          },
+          {
+            "type": "Reg8",
+            "value": 7
+          }
+        ]
+      },
+      {
+        "address": 162,
+        "op": "LoadConstZero",
+        "args": [
+          {
+            "type": "Reg8",
+            "value": 0
+          }
+        ]
+      },
+      {
+        "address": 164,
+        "op": "Call3",
+        "args": [
+          {
+            "type": "Reg8",
+            "value": 7
+          },
+          {
+            "type": "Reg8",
+            "value": 8
+          },
+          {
+            "type": "Reg8",
+            "value": 9
+          },
+          {
+            "type": "Reg8",
+            "value": 0
+          },
+          {
+            "type": "Reg8",
+            "value": 7
+          }
+        ]
+      },
+      {
+        "address": 170,
+        "op": "Sub",
+        "args": [
+          {
+            "type": "Reg8",
+            "value": 0
+          },
+          {
+            "type": "Reg8",
+            "value": 1
+          },
+          {
+            "type": "Reg8",
+            "value": 7
+          }
+        ]
+      },
+      {
+        "address": 174,
+        "op": "LoadFromEnvironment",
+        "args": [
+          {
+            "type": "Reg8",
+            "value": 6
+          },
+          {
+            "type": "Reg8",
+            "value": 6
+          },
+          {
+            "type": "UInt8",
+            "value": 10
+          }
+        ]
+      },
+      {
+        "address": 178,
+        "op": "GetById",
+        "args": [
+          {
+            "type": "Reg8",
+            "value": 7
+          },
+          {
+            "type": "Reg8",
+            "value": 6
+          },
+          {
+            "type": "UInt8",
+            "value": 6
+          },
+          {
+            "type": "string_id",
+            "value": 53129
+          }
+        ],
+        "literal": "injFatigue"
+      },
+      {
+        "address": 184,
+        "op": "DivN",
+        "args": [
+          {
+            "type": "Reg8",
+            "value": 0
+          },
+          {
+            "type": "Reg8",
+            "value": 0
+          },
+          {
+            "type": "Reg8",
+            "value": 1
+          }
+        ]
+      },
+      {
+        "address": 188,
+        "op": "Mul",
+        "args": [
+          {
+            "type": "Reg8",
+            "value": 2
+          },
+          {
+            "type": "Reg8",
+            "value": 0
+          },
+          {
+            "type": "Reg8",
+            "value": 7
+          }
+        ]
+      },
+      {
+        "address": 192,
+        "op": "GetById",
+        "args": [
+          {
+            "type": "Reg8",
+            "value": 7
+          },
+          {
+            "type": "Reg8",
+            "value": 6
+          },
+          {
+            "type": "UInt8",
+            "value": 7
+          },
+          {
+            "type": "string_id",
+            "value": 53130
+          }
+        ],
+        "literal": "injFatigueRef"
+      },
+      {
+        "address": 198,
+        "op": "Sub",
+        "args": [
+          {
+            "type": "Reg8",
+            "value": 0
+          },
+          {
+            "type": "Reg8",
+            "value": 1
+          },
+          {
+            "type": "Reg8",
+            "value": 7
+          }
+        ]
+      },
+      {
+        "address": 202,
+        "op": "GetById",
+        "args": [
+          {
+            "type": "Reg8",
+            "value": 6
+          },
+          {
+            "type": "Reg8",
+            "value": 6
+          },
+          {
+            "type": "UInt8",
+            "value": 6
+          },
+          {
+            "type": "string_id",
+            "value": 53129
+          }
+        ],
+        "literal": "injFatigue"
+      },
+      {
+        "address": 208,
+        "op": "DivN",
+        "args": [
+          {
+            "type": "Reg8",
+            "value": 0
+          },
+          {
+            "type": "Reg8",
+            "value": 0
+          },
+          {
+            "type": "Reg8",
+            "value": 1
+          }
+        ]
+      },
+      {
+        "address": 212,
+        "op": "Mul",
+        "args": [
+          {
+            "type": "Reg8",
+            "value": 1
+          },
+          {
+            "type": "Reg8",
+            "value": 0
+          },
+          {
+            "type": "Reg8",
+            "value": 6
+          }
+        ]
+      },
+      {
+        "address": 216,
+        "op": "LoadConstUInt8",
+        "args": [
+          {
+            "type": "Reg8",
+            "value": 0
+          },
+          {
+            "type": "UInt8",
+            "value": 1
+          }
+        ]
+      },
+      {
+        "address": 219,
+        "op": "AddN",
+        "args": [
+          {
+            "type": "Reg8",
+            "value": 1
+          },
+          {
+            "type": "Reg8",
+            "value": 0
+          },
+          {
+            "type": "Reg8",
+            "value": 1
+          }
+        ]
+      },
+      {
+        "address": 223,
+        "op": "AddN",
+        "args": [
+          {
+            "type": "Reg8",
+            "value": 0
+          },
+          {
+            "type": "Reg8",
+            "value": 0
+          },
+          {
+            "type": "Reg8",
+            "value": 2
+          }
+        ]
+      },
+      {
+        "address": 227,
+        "op": "DivN",
+        "args": [
+          {
+            "type": "Reg8",
+            "value": 0
+          },
+          {
+            "type": "Reg8",
+            "value": 0
+          },
+          {
+            "type": "Reg8",
+            "value": 1
+          }
+        ]
+      },
+      {
+        "address": 231,
+        "op": "MulN",
+        "args": [
+          {
+            "type": "Reg8",
+            "value": 0
+          },
+          {
+            "type": "Reg8",
+            "value": 3
+          },
+          {
+            "type": "Reg8",
+            "value": 0
+          }
+        ]
+      },
+      {
+        "address": 235,
+        "op": "Ret",
+        "args": [
+          {
+            "type": "Reg8",
+            "value": 0
+          }
+        ]
+      }
+    ]
   }
 }

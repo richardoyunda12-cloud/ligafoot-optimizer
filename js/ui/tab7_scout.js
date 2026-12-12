@@ -442,12 +442,14 @@ function renderCompactScoutBadges(flagsStr, fillsHole) {
 let bundleMode = 'WIN';
 let bundleInst = false;
 let bundleCache = {};
+let bundleRunId = 0;
 let lastBundleList = [];
 
 function resetBundleUiState() {
   bundleMode = 'WIN';
   bundleInst = false;
   bundleCache = {};
+  bundleRunId++;
   lastBundleList = [];
 }
 
@@ -640,6 +642,7 @@ function setBargainOrigin(mode) {
 }
 
 function renderScoutBlueprint() {
+  const runId = ++bundleRunId, dataRef = D;
   renderBpFootBar();
   const cm = getCartMetrics();
   const sellable = D.roster.filter(isRecommendedSell);
@@ -739,7 +742,11 @@ function renderScoutBlueprint() {
         </label>
       </div>`;
     const bpSkKey = Array.from(bpSkillSet).sort().join(',') || 'ALL';
-    const cKey = `${bundleMode}_${bundleInst ? '1' : '0'}_${bpFootFilter || 'ALL'}_${bpSkKey}`;
+    const trimmedScout = (D.scoutPool || []).filter(r => {
+      const fl = String(r[18] || '');
+      return matchesFootFilter(r[3], bpFootFilter) && matchesSkillSet(r[8], r[9], bpSkillSet) && !fl.includes('REFUSE') && !fl.includes('TRAP') && !fl.includes('INJ') && !fl.includes('KEY_LOCK');
+    }).slice(0, 600);
+    const cKey = JSON.stringify([bundleMode, bundleInst, bpFootFilter, bpSkKey, D.roster, trimmedScout, D.meta, D.holePositions]);
     const drawBundles = (list) => {
       lastBundleList = Array.isArray(list) ? list : [];
       if (!lastBundleList.length) {
@@ -773,16 +780,13 @@ function renderScoutBlueprint() {
     }
     box.innerHTML = ctrlBar + '<div class="c-muted">⏳ Mencari kombinasi paket Jual+Beli terbaik di Web Worker...</div>';
     // Trim ke kandidat reachable non-trap teratas agar postMessage ke Worker instan
-    const trimmedScout = (D.scoutPool || []).filter(r => {
-      const fl = String(r[18] || '');
-      return matchesFootFilter(r[3], bpFootFilter) && matchesSkillSet(r[8], r[9], bpSkillSet) && !fl.includes('REFUSE') && !fl.includes('TRAP') && !fl.includes('INJ') && !fl.includes('KEY_LOCK');
-    }).slice(0, 600);
     runner.run('runTransferPortfolioOpt', { roster: D.roster || [], scoutPool: trimmedScout, meta: D.meta || {}, holePositions: D.holePositions || [] }, { mode: bundleMode, maxBuys: 2, maxSells: 2, includeInstallments: bundleInst })
       .then(res => {
+        if (runId !== bundleRunId || D !== dataRef) return;
         bundleCache[cKey] = res || [];
         if (scoutBlueprintTab === 'BUNDLE') drawBundles(bundleCache[cKey]);
       })
-      .catch(err => { box.innerHTML = ctrlBar + `<div class="c-red">Gagal menjalankan solver: ${esc(err && err.message ? err.message : String(err))}</div>`; });
+      .catch(err => { if (runId === bundleRunId && D === dataRef) box.innerHTML = ctrlBar + `<div class="c-red">Gagal menjalankan solver: ${esc(err && err.message ? err.message : String(err))}</div>`; });
     return;
   }
 

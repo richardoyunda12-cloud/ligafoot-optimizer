@@ -1293,13 +1293,25 @@
       const name = (tObj && tObj.name) || cm.name || tid;
       const isUser = tid === userId;
       const ctry = String((tObj && tObj.country) || cm.country || (isUser ? userCountry : '') || '').toUpperCase();
-      const fkRaw = (tObj && tObj.formation) ? String(tObj.formation) : '4-3-3';
+      const fkRaw = String((tObj && tObj.formation) || (isUser && save.lastLineup && save.lastLineup.formation) || '4-3-3');
       const fk = fkRaw || '4-3-3';
       const roster = tObj ? (R.extractTeamRoster(tObj, staticPlayers, isUser, tid, name, ctry, 1).roster || []) : [];
-      const xi = T.solveBestXi(roster, fk, isUser ? foreignCap : 99, isUser ? userCountry : '', null, false, 3, isUser);
-      const powH = T.computeEngineSectorPower(xi, xi.formation, { isHome: true, crowdOver70: true, style: 'Balanced', marking: 'Light' });
-      const powA = T.computeEngineSectorPower(xi, xi.formation, { isHome: false, crowdOver70: true, style: 'Balanced', marking: 'Light' });
-      const entry = { id: tid, name, isUser, xi: xi.avgScore, powH, powA };
+      const repLevel = U.reputationLevel(U.safeNum(tObj && tObj.reputation, U.safeNum(cm.rep, 50)));
+      const xi = T.solveBestXi(roster, fk, isUser ? foreignCap : 99, isUser ? userCountry : '', null, false, repLevel, isUser);
+      const savedTactics = isUser && save.lastLineup && typeof save.lastLineup === 'object' ? save.lastLineup : {};
+      const powerOpts = { crowdOver70: true, style: savedTactics.playStyle || 'Balanced', marking: savedTactics.marking || 'Light',
+        defenseLine: savedTactics.defenseLine, passStyle: savedTactics.passStyle, focus: savedTactics.attackFocus,
+        falseNineId: savedTactics.falseNineId || null, captainId: savedTactics.captain || null };
+      const powH = T.computeEngineSectorPower(xi, xi.formation, { ...powerOpts, isHome: true });
+      const powA = T.computeEngineSectorPower(xi, xi.formation, { ...powerOpts, isHome: false });
+      // AI-fast uses fieldForce of the selected starters, not sector power.
+      // This XI is an optimizer estimate, since future AI lineups are unknown.
+      const fastStrength = xi.valid && xi.xi.length === 11
+        ? xi.xi.reduce((sum, item) => sum + U.fieldForce(U.safeNum(item.player.force, 0)), 0) / 11
+          * T.chemistryMul(T.teamChemistry(xi.xi))
+        : null;
+      const entry = { id: tid, name, isUser, xi: xi.avgScore, powH, powA,
+        fastStrength, fastEdge: U.safeNum(tObj && tObj.forceEdge, 0) };
       powCache.set(tid, entry);
       return entry;
     }
@@ -1351,7 +1363,7 @@
           else if (g1 < g2) { teams[ai].pts += 3; teams[ai].w++; teams[hi].l++; }
           else { teams[hi].pts++; teams[ai].pts++; teams[hi].d++; teams[ai].d++; }
         } else {
-          unplayed.push({ h: hi, a: ai, neutral: Boolean(m.neutral) });
+          unplayed.push({ h: hi, a: ai, neutral: Boolean(m.neutral), cond: m.cond || null });
         }
       }
       return {
@@ -2147,7 +2159,7 @@
           for (const fcTry of ['Center', 'Wings']) {
             const sim = T.simulateMatchExpectation(uPow, oPow, {
               isHome: m.isHome, neutral: Boolean(m.neutral), style: stTry, focus: fcTry,
-              oppStyle: 'Balanced', oppFocus: 'Center', missMul: natCondF.missMul,
+              oppStyle: 'Balanced', oppFocus: 'Center', missMul: natCondF.missMul, goalMul: natCondF.goalMul,
             });
             if (!bestCombo || sim.xPts > bestCombo.sim.xPts) {
               bestCombo = { stTry, fcTry, uPow, sim };
@@ -3076,7 +3088,7 @@
     const data = {
       cfg: C.getClientConfig(),
       meta: {
-        version: 'v8.25.0 Web PWA (Engine v1.2.0 • OTA 3.1.0 ? pemeriksaan parsial)',
+        version: 'v8.26.0 Web PWA (Engine v1.2.0 • OTA 3.1.0 ? pemeriksaan parsial)',
         realScale: isRealScale,
         fieldCurve: C._activeFieldCurve,
         foreignLimitsOff,

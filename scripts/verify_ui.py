@@ -112,7 +112,7 @@ def run_desktop_checks(browser, url, save_path, expected_ver):
     assert 'Great Fit' in t3_form_txt, 'Badge Great Fit tidak tampil di tabel 28 formasi Tab 3A'
 
     xi_check = page.evaluate("""() => {
-      const result = tab3McCache[`${xiMode}|${tab3McIter}`];
+      const result = tab3McCache[tab3McActiveKey];
       const row = result.bestOverall;
       selectUniversalMcCandidate(row.formation);
       const expected = row.simulatedXi.xi.map(x => x.player.id);

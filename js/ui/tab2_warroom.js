@@ -83,7 +83,7 @@ function renderWarRoomMcResult(res, oppName, isRotate, fx, viewWin) {
     <div style="background:var(--card);border:1px solid rgba(56,189,248,.45);border-radius:9px;padding:8px 10px;margin-bottom:8px">
       <div class="flex-between" style="gap:6px;flex-wrap:wrap">
         <div>
-          <span class="badge b-good">🎯 #1 EFEKTIF VS ${esc(oppName)} (${res.iterations.toLocaleString('id-ID')} Laga · ${res.elapsedMs}ms)</span>
+          <span class="badge b-good">🎯 TERATAS DARI KANDIDAT VS ${esc(oppName)} (${res.iterations.toLocaleString('id-ID')} Laga · ${res.elapsedMs}ms)</span>
           <div style="margin-top:4px;font-size:14px;font-weight:900">
             <span class="mono c-green">${esc(fmtForm(b.formation))}</span>
             <span class="badge ${fitCls}">${esc(b.fitLabel || 'Fit')}</span>
@@ -127,13 +127,12 @@ function triggerWarRoomMatchMC(fx, optsState = {}) {
   if (optsState.iter) warMcIter = n;
   const m = fx.matchup;
   const rec = m.recommended || {};
-  const condKey = `${warSimMode ? 'sim_' + (fx.oppId || '') : 'fx_' + activeMatchIdx}|${Boolean(fx.isHome)}|${Boolean(fx.neutral)}|${warWeather}|${warRef}|${warBonusMode}|${n}`;
   const btnBar = [1000, 2000, 5000].map(k => `<button type="button" class="btn btn-sm ${n === k ? 'btn-green' : ''}" onclick="setWarRoomMcIter(${k})">${k}×</button>`).join('');
   box.innerHTML = `<div style="background:var(--bg2);border:1px solid var(--border);border-radius:11px;padding:11px">
     <div class="flex-between mb-8" style="gap:6px;flex-wrap:wrap">
       <div>
         <span class="kpi-lbl" style="margin:0">🎲 Monte Carlo Khusus Melawan ${esc(fx.oppName)}</span>
-        <div class="c-muted" style="font-size:10.5px">Membandingkan beberapa XI dan menyaring taktik, lalu mensimulasikan satu kandidat per gaya. Hasil adalah perkiraan, bukan jaminan menang; pergantian, stamina, kartu, dan kejadian selama laga belum ditiru sepenuhnya.</div>
+        <div class="c-muted" style="font-size:10.5px">Membandingkan beberapa XI dan menyaring taktik, lalu mensimulasikan satu kandidat per gaya. Hasil adalah perkiraan, bukan jaminan menang. Pergantian, stamina, cedera, kartu per pemain, dan instruksi selama laga belum disimulasikan sepenuhnya; angka kartu merah juga perkiraan.</div>
       </div>
       <div style="display:flex;gap:5px;flex-wrap:wrap">${btnBar}</div>
     </div>
@@ -141,10 +140,6 @@ function triggerWarRoomMatchMC(fx, optsState = {}) {
   </div>`;
 
   const viewWin = (rec && rec.winPct !== undefined) ? rec.winPct : undefined;
-  if (warMcCache[condKey]) {
-    renderWarRoomMcResult(warMcCache[condKey], fx.oppName, Boolean(fx.safeRotate), fx, viewWin);
-    return;
-  }
   const runner = window.LFQuantRunner;
   if (!runner) {
     const bEl = document.getElementById('wr-mc-body');
@@ -155,7 +150,7 @@ function triggerWarRoomMatchMC(fx, optsState = {}) {
   const mo = D.morale || null;
   const simMorale = mo ? (warBonusMode === 'win' ? mo.winSimMorale : (warBonusMode === 'miss' ? mo.missSimMorale : mo.totalMorale)) : 0;
   const condEngine = (window.LFEngine && LFEngine.tactics && typeof LFEngine.tactics.resolveMatchCondFactors === 'function')
-    ? LFEngine.tactics.resolveMatchCondFactors({ weather: warWeather, refStyle: warRef, alt: (fx.autoCond && fx.autoCond.alt) || 0, goalMul: fx.autoCond?.goalMul }, fx.isHome, Boolean(fx.neutral))
+    ? LFEngine.tactics.resolveMatchCondFactors({ weather: warWeather, refStyle: warRef, alt: (fx.autoCond && fx.autoCond.alt) || 0, altHit: (fx.autoCond && fx.autoCond.altHit) || 0, goalMul: fx.autoCond?.goalMul }, fx.isHome, Boolean(fx.neutral))
     : { missMul: 1.0, altHit: 0, userEnergyMul: 1.0, oppEnergyMul: 1.0, userCardMul: 1.0, oppCardMul: 1.0 };
 
   const slimRoster = (typeof slimRosterForMc === 'function')
@@ -163,7 +158,8 @@ function triggerWarRoomMatchMC(fx, optsState = {}) {
     : (D.roster || []).map(p => ({ id: p.id, name: p.name, pos: p.pos, force: p.force, effForce: p.effForce, age: p.age, foot: p.foot, nationality: p.nationality, s1: p.s1, s2: p.s2, energy: p.energy, injured: Boolean(p.injured), suspended: Boolean(p.suspended), natDuty: Boolean(p.natDuty), star: Boolean(p.star), top: Boolean(p.top), starAwarded: Boolean(p.starAwarded), mood: p.mood, moodTier: p.moodTier, minPct: p.minPct, potCap: p.potCap, yellowRisk: p.yellowRisk, fineSlump: p.fineSlump, coachBond: p.coachBond, cb: p.cb, ent: p.ent, integration: p.integration, rx: p.rx, ap: p.ap, apv: p.apv, mp: p.mp || null, swappedMain: Boolean(p.swappedMain), adaptedPos: p.adaptedPos, adaptingPos: p.adaptingPos, adaptStage: p.adaptStage }));
   const oppXi = getWarOppXiForMc(fx);
   const myId = ++warMcRunId;
-  runner.run('runMatchupMonteCarlo', slimRoster, oppXi, {
+  const dataRef = D;
+  const options = {
     iterations: n,
     isHome: Boolean(fx.isHome),
     neutral: Boolean(fx.neutral),
@@ -188,12 +184,19 @@ function triggerWarRoomMatchMC(fx, optsState = {}) {
     morale: simMorale,
     realScale: Boolean(D.meta && D.meta.realScale),
     fieldCurve: (D.meta && D.meta.fieldCurve) || 1,
-  }).then(res => {
+  };
+  const condKey = JSON.stringify([slimRoster, oppXi, options]);
+  if (warMcCache[condKey]) {
+    renderWarRoomMcResult(warMcCache[condKey], fx.oppName, Boolean(fx.safeRotate), fx, viewWin);
+    return;
+  }
+  runner.run('runMatchupMonteCarlo', slimRoster, oppXi, options).then(res => {
+    if (myId !== warMcRunId || D !== dataRef) return;
     warMcCache[condKey] = res;
-    if (myId === warMcRunId) renderWarRoomMcResult(res, fx.oppName, Boolean(fx.safeRotate), fx, viewWin);
+    renderWarRoomMcResult(res, fx.oppName, Boolean(fx.safeRotate), fx, viewWin);
   }).catch(err => {
     const bEl = document.getElementById('wr-mc-body');
-    if (myId === warMcRunId && bEl) bEl.innerHTML = `<div class="c-amber">MC gagal: ${esc((err && err.message) || err)}</div>`;
+    if (myId === warMcRunId && D === dataRef && bEl) bEl.innerHTML = `<div class="c-amber">MC gagal: ${esc((err && err.message) || err)}</div>`;
   });
 }
 
@@ -514,6 +517,7 @@ function buildSimulatedFixture(opp, isHome, isKo, compKind = warSimCompKind) {
 
   const oppXi = {
     formation: opp.formation || '4-4-2',
+    repLevel: LFEngine.tactics.repToLevel(Number(opp.rep || 50)),
     avgScore: Number(opp.avgScore || 38),
     aiRoster: Array.isArray(opp.aiRoster) ? opp.aiRoster : [],
     sectors: opp.sectors || { GK: 38, DEF: 38, MID: 38, ATK: 38 },
@@ -686,6 +690,7 @@ function computeLiveWarSim(fx, rec, m, activeWeather, activeRef, moraleOverride 
     alt: baseAc.alt || 0,
     altHit: baseAc.altHit || 0,
     varOn: Boolean(baseAc.varOn),
+    goalMul: baseAc.goalMul,
   };
   const newCondF = Tac.resolveMatchCondFactors(simCond, fx.isHome, Boolean(fx.neutral));
 
@@ -699,6 +704,14 @@ function computeLiveWarSim(fx, rec, m, activeWeather, activeRef, moraleOverride 
     rawATK: +((Number(pObj.rawATK || pObj.ATK) || 0) * r).toFixed(1),
     atkCenter: +((Number(pObj.atkCenter || pObj.ATK) || 0) * r).toFixed(1),
     atkWings: +((Number(pObj.atkWings || pObj.ATK) || 0) * r).toFixed(1),
+    engineSec: pObj.engineSec ? {
+      ...pObj.engineSec,
+      DEF: pObj.engineSec.DEF * r,
+      MID: pObj.engineSec.MID * r,
+      ATK: pObj.engineSec.ATK * r,
+      atkCenter: (pObj.engineSec.atkCenter ?? pObj.engineSec.ATK) * r,
+      atkWings: (pObj.engineSec.atkWings ?? pObj.engineSec.ATK) * r,
+    } : pObj.engineSec,
   });
 
   const oppRatio = (redMulHeavy(newCondF.oppCardMul) / redMulHeavy(baseCondF.oppCardMul))
@@ -742,7 +755,7 @@ function computeLiveWarSim(fx, rec, m, activeWeather, activeRef, moraleOverride 
       isHome: fx.isHome, crowdOver70: true, style: stTry, marking: liveMarking, falseNineId: f9Id, ...uCondOpts,
     });
     styleSims[stTry] = Tac.simulateMatchExpectation(pTry, oPowLive, {
-      isHome: fx.isHome, neutral: Boolean(fx.neutral), focus: recFocus, oppFocus, style: stTry, oppStyle, missMul: newCondF.missMul,
+      isHome: fx.isHome, neutral: Boolean(fx.neutral), focus: recFocus, oppFocus, style: stTry, oppStyle, missMul: newCondF.missMul, goalMul: newCondF.goalMul,
     });
     stylePowMeta[stTry] = {
       styleKey: pTry.styleKey,
@@ -768,7 +781,7 @@ function computeLiveWarSim(fx, rec, m, activeWeather, activeRef, moraleOverride 
       uXiObj,
       rec.formation,
       oPowLive,
-      { isHome: fx.isHome, neutral: Boolean(fx.neutral), focus: recFocus, oppFocus, style: liveStyle, oppStyle, missMul: newCondF.missMul },
+      { isHome: fx.isHome, neutral: Boolean(fx.neutral), focus: recFocus, oppFocus, style: liveStyle, oppStyle, missMul: newCondF.missMul, goalMul: newCondF.goalMul },
       { isHome: fx.isHome, crowdOver70: true, style: liveStyle, marking: liveMarking, falseNineId: f9Id, ...uCondOpts }
     )
     : null;
@@ -792,7 +805,7 @@ function computeLiveWarSim(fx, rec, m, activeWeather, activeRef, moraleOverride 
       morale: refMorale,
     });
     const baseSimM = Tac.simulateMatchExpectation(basePowM, oPowLive, {
-      isHome: fx.isHome, neutral: Boolean(fx.neutral), focus: recFocus, oppFocus, style: liveStyle, oppStyle, missMul: newCondF.missMul,
+      isHome: fx.isHome, neutral: Boolean(fx.neutral), focus: recFocus, oppFocus, style: liveStyle, oppStyle, missMul: newCondF.missMul, goalMul: newCondF.goalMul,
     });
     moraleDelta = {
       deltaMid: +(finalPowRaw.MID - basePowM.MID).toFixed(2),
@@ -1417,10 +1430,20 @@ function renderWarRoomMatchCard(fx, isFirstOfficial) {
          }).join(', ')}
        </div>` : '';
 
+  const startingEntries = fx.matchup?.recommended?.simulatedXi?.xi || [];
+  const staminaForecast = typeof LFEngine.tactics.realtimeEnergy === 'function'
+    ? startingEntries.filter(it => it?.player && it.sectorCode !== 'G').map(it => ({
+        name: it.player.name, player: it.player, energy: LFEngine.tactics.realtimeEnergy(it.player, 60),
+      })) : [];
+  const tiredPlayers = [...staminaForecast].sort((a, b) => a.energy - b.energy).slice(0, 3);
+  const injuryCandidates = [...staminaForecast].map(item => ({ ...item,
+    weight: LFEngine.tactics.injurySelectionWeight(item.player, item.energy),
+  })).sort((a, b) => b.weight - a.weight).slice(0, 3);
   const spAndSubBlock = `
     <div id="wr-sec-sp" style="background:var(--bg2);border:1px solid var(--border);border-radius:11px;padding:11px;font-size:11px">
-      <div class="kpi-lbl mb-8">4. Set Pieces, 3 Sub (Menit ${warWeather === 'heat' ? '55–62' : '60–70'}) &amp; Intel Lawan</div>
+      <div class="kpi-lbl mb-8">4. Set Pieces, Pergantian (Perkiraan Menit ${warWeather === 'heat' ? '55–62' : '60–70'}) &amp; Intel Lawan</div>
       ${yWarn}
+      ${tiredPlayers.length ? `<div class="mb-8"><b>Stamina terendah perkiraan menit 60:</b> ${tiredPlayers.map(p => `${esc(p.name)} ${p.energy}%`).join(' / ')}<div class="c-muted">Memakai jam dan tambahan waktu standar; kondisi laga serta pergantian yang terjadi dapat mengubah hasil.</div><div><b>Prioritas risiko cedera relatif:</b> ${injuryCandidates.map(p => `${esc(p.name)} (${p.weight.toFixed(2)}x)`).join(' / ')}</div><div class="c-muted">Bobot pemilihan pemain jika terjadi cedera, bukan peluang cedera.</div></div>` : ''}
       <div class="sp-2grid">
         <div class="sp-box"><span class="c-muted">Penalti:</span><b class="c-green">${esc(sp.penalty)}</b></div>
         <div class="sp-box"><span class="c-muted">Corner:</span><b class="c-sky">${esc(sp.corner)}</b></div>
@@ -1428,7 +1451,7 @@ function renderWarRoomMatchCard(fx, isFirstOfficial) {
         <div class="sp-box"><span class="c-muted">Kapten:</span><b class="c-amber">${esc(sp.captain)}</b></div>
       </div>
       ${spNotesHtml}
-      <div class="mb-8"><b>🪑 3 Pergantian Prioritas (Klik nama → Profil):</b>
+      <div class="mb-8"><b>🪑 Pergantian Prioritas (Klik nama → Profil):</b>
         <div class="c-muted" style="margin-top:2px">${(fx.subPlan || []).map(renderSubLineClickable).join('<br/>')}</div>
       </div>
       <div><b>⚠️ Bintang Lawan:</b> <span class="c-muted">${(fx.oppStars || []).map(s => `${esc(s.name)} (${fmtPos(s.pos)} ${s.force})`).join(', ') || '-'}</span></div>

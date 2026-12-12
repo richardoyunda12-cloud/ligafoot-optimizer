@@ -453,6 +453,7 @@
         oppSectors: oppXi.sectors,
         oppXi: {
           formation: oppForm,
+          repLevel: oppRepLv,
           avgScore: oppXi.avgScore,
           aiRoster: oppXi.aiRoster,
           sectors: oppXi.sectors,

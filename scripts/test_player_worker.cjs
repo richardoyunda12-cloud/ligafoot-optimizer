@@ -9,14 +9,21 @@ const gem={id:'gem',name:'gem',pos:'ATA',force:60,potCap:85,age:18,foot:'D',ener
 const teams=[{id:'u',name:'u',isUser:true,pts:0,w:0,gf:0,ga:0},{id:'a',name:'a',pts:0,w:0,gf:0,ga:0}];
 const league={teams,unplayed:[]},meta={realScale:true,fieldCurve:2,foreignCap:7,country:'ID',activeFormation:'4-3-3',repLevel:3};
 const Q=global.LFEngine.quant,T=global.LFEngine.tactics,C=global.LFEngine.config;
-const seen=[];const original=T.computeEngineSectorPower;
-T.computeEngineSectorPower=(xi,...args)=>{seen.push(xi.xi.map(x=>({id:x.player.id,slot:x.slot,score:x.engineScore})));return original(xi,...args);};
+const seen=[],formationsSeen=[];const original=T.computeEngineSectorPower;
+T.computeEngineSectorPower=(xi,...args)=>{formationsSeen.push(xi.formation);seen.push(xi.xi.map(x=>({id:x.player.id,slot:x.slot,score:x.engineScore})));return original(xi,...args);};
 C._activeRealScale=false;C._activeFieldCurve=1;
 const main=Q.runWonderkidFarmSim(league,roster,[gem],meta,{iterations:200});
 T.computeEngineSectorPower=original;
 const placed=seen[0].find(x=>x.id==='gem');assert(placed,'fixture gem should be selected');
+C._activeRealScale=true;C._activeFieldCurve=2;
 const ev=T.evalPlayerForSlot(gem,placed.slot,true,3,seen[0].find(x=>x.id==='gem').slot==='ATA'?16:null,true);
 assert(Number.isFinite(placed.score));assert(Math.abs(placed.score-ev.engineScore)<1e-8,'replacement keeps its own match score');
+T.computeEngineSectorPower=(xi,...args)=>{formationsSeen.push(xi.formation);return original(xi,...args);};
+Q.runWonderkidFarmSim(league,roster,[gem],{...meta,activeFormationRaw:'3-4-1-2~10SA'},{iterations:200});
+T.computeEngineSectorPower=original;
+assert(formationsSeen.some(f=>f==='3-4-1-2~10SA'), 'Farm simulation must retain the custom formation from the save');
+const unavailable=Q.runWonderkidFarmSim(league,roster,[{...gem,id:'suspended',suspended:true},{...gem,id:'foreign',nationality:'BR'}],{...meta,xiForeignRule:{country:'ID',max:0}},{iterations:200});
+assert(!unavailable.gems.some(g=>g.id==='suspended'||g.id==='foreign'), 'Farming must respect availability and the starter foreign limit');
 let posted;
 const ctx=vm.createContext({console,performance,structuredClone});ctx.self=ctx;ctx.globalThis=ctx;
 ctx.postMessage=m=>{posted=m;};
@@ -25,7 +32,9 @@ vm.runInContext(fs.readFileSync(path.join(repo,'js/worker/quant_worker.js'),'utf
 ctx.LFEngine.config._activeRealScale=false;ctx.LFEngine.config._activeFieldCurve=1;
 ctx.onmessage({data:{reqId:'a',cmd:'runWonderkidFarmSim',args:[league,roster,[gem],meta,{iterations:200}]}});
 assert(posted.ok,posted.error);assert.strictEqual(posted.result.fullXiAvg,main.fullXiAvg);assert.strictEqual(posted.result.farmXiAvg,main.farmXiAvg);
-assert.strictEqual(ctx.LFEngine.config._activeFieldCurve,2);assert.strictEqual(ctx.LFEngine.config._activeRealScale,true);
+assert.strictEqual(ctx.LFEngine.config._activeFieldCurve,1);assert.strictEqual(ctx.LFEngine.config._activeRealScale,false);
+ctx.onmessage({data:{reqId:'portfolio',cmd:'runTransferPortfolioOpt',args:[{roster,scoutPool:[],meta},{}]}});
+assert(posted.ok,posted.error);assert.strictEqual(ctx.LFEngine.config._activeFieldCurve,1);assert.strictEqual(ctx.LFEngine.config._activeRealScale,false);
 // The worker must receive the full rule, not just the legacy numeric cap.
 const abroad=roster.map(p=>({...p,nationality:'BR'}));
 const opts={iterationsPerForm:50,foreignCap:0,foreignRule:{country:'ID',max:0},userCountry:'ID',seed:123,realScale:true,fieldCurve:2};

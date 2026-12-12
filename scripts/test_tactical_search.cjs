@@ -2,6 +2,12 @@
 const assert=require('assert'); global.window=global;
 for(const f of ['config','utils','conditions','economy','tactics','quant']) require('../js/engine/'+f+'.js');
 const T=LFEngine.tactics,Q=LFEngine.quant,C=LFEngine.config;
+const saturated={shotProb:1,convLt3:1,conv34:1,conv5:1,conv69:1,conv69Lead8:1,convUnderdog:1,convUnderdogLead8:1};
+assert.equal(Q.simulateMatchOnceMC(saturated,{...saturated,shotProb:0},0,0,()=>0).gf,15,'MC must allow native ordinary-goal cap of 15');
+const none={...saturated,shotProb:0};
+const comeback=Q.simulateMatchOnceMC(none,saturated,0,0,()=>0,null,null,{userBehind:{u:saturated,o:saturated},oppBehind:{u:none,o:saturated}});
+assert(comeback.gf>0,'second-half losing rates must activate after the score changes');
+assert.equal(Q.simulateMatchOnceMC(none,saturated,0,0,()=>0).gf,0,'without a comeback effect no goals are scored');
 // A strong out-of-position player must not get a second invented -30 penalty.
 C._activeRealScale=false;
 const pos=['G','LD','ZD','ZE','LE','VOL','MC','MA','PD','ATA','PE'];

@@ -2,6 +2,7 @@ let tab3McCache = {};
 let tab3McIter = 400;
 let tab3McRunId = 0;
 let tab3SimXi = null;
+let tab3McActiveKey = null;
 
 function setTab3SimXi(formation, mode, xi) {
   tab3SimXi = xi ? { formation, mode, xi, dataRef: D } : null;
@@ -11,6 +12,7 @@ function setTab3SimXi(formation, mode, xi) {
 function resetTab3McCache() {
   tab3McCache = {};
   tab3SimXi = null;
+  tab3McActiveKey = null;
   tab3McRunId++;
 }
 
@@ -122,7 +124,7 @@ function renderTab3UniversalMcResult(res) {
 }
 
 function selectUniversalMcCandidate(fk) {
-  const result = tab3McCache[`${xiMode}|${tab3McIter}`];
+  const result = tab3McCache[tab3McActiveKey];
   const row = result && result.rows && result.rows.find(r => r.formation === fk);
   selectFormationFromTable(fk, row && row.simulatedXi);
 }
@@ -136,20 +138,9 @@ function runTab3UniversalMC(iterOverride) {
   });
   const el = document.getElementById('t3-mc-body');
   if (!el || !D || !Array.isArray(D.roster) || !D.roster.length) return;
-  const cacheKey = `${xiMode}|${n}`;
-  if (tab3McCache[cacheKey]) {
-    renderTab3UniversalMcResult(tab3McCache[cacheKey]);
-    return;
-  }
-  const runner = window.LFQuantRunner;
-  if (!runner) {
-    el.innerHTML = '<div class="c-muted">Modul Quant Monte Carlo belum dimuat.</div>';
-    return;
-  }
-  const myId = ++tab3McRunId;
-  el.innerHTML = `<div class="c-muted mono" style="padding:8px 0">⏳ Menjalankan simulasi Monte Carlo Universal (${n}×/formasi di Web Worker)...</div>`;
+  const roster = slimRosterForMc();
   const rawAct = (D.meta && D.meta.isCustomFormation && D.meta.activeFormationRaw) ? D.meta.activeFormationRaw : null;
-  runner.run('runUniversalFormationMonteCarlo', slimRosterForMc(), {
+  const options = {
     iterationsPerForm: n,
     foreignCap: D.meta?.foreignCap ?? 7,
     foreignRule: D.meta?.xiForeignRule || null,
@@ -161,11 +152,27 @@ function runTab3UniversalMC(iterOverride) {
     marking: 'Very Heavy',
     realScale: Boolean(D.meta && D.meta.realScale),
     fieldCurve: (D.meta && D.meta.fieldCurve) || 1,
-  }).then(res => {
+  };
+  const cacheKey = JSON.stringify([roster, options]);
+  const dataRef = D;
+  const myId = ++tab3McRunId;
+  tab3McActiveKey = cacheKey;
+  if (tab3McCache[cacheKey]) {
+    renderTab3UniversalMcResult(tab3McCache[cacheKey]);
+    return;
+  }
+  const runner = window.LFQuantRunner;
+  if (!runner) {
+    el.innerHTML = '<div class="c-muted">Modul Quant Monte Carlo belum dimuat.</div>';
+    return;
+  }
+  el.innerHTML = `<div class="c-muted mono" style="padding:8px 0">⏳ Menjalankan simulasi Monte Carlo Universal (${n}×/formasi di Web Worker)...</div>`;
+  runner.run('runUniversalFormationMonteCarlo', roster, options).then(res => {
+    if (myId !== tab3McRunId || D !== dataRef) return;
     tab3McCache[cacheKey] = res;
-    if (myId === tab3McRunId) renderTab3UniversalMcResult(res);
+    renderTab3UniversalMcResult(res);
   }).catch(err => {
-    if (myId === tab3McRunId && el) {
+    if (myId === tab3McRunId && D === dataRef && el) {
       el.innerHTML = `<div class="c-amber">Gagal menjalankan Monte Carlo Universal: ${esc((err && err.message) || err)}</div>`;
     }
   });

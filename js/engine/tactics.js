@@ -1102,6 +1102,41 @@
     return Math.round(Math.max(0.6, (base - (hasRes ? 1 : 0)) * (weights[pos] ?? 1) * idFactor) * 100) / 100;
   }
 
+  // Regular-time draw schedule in OTA #22227. Stoppage and human-clock
+  // offset are explicit because future matches need not use the same clock.
+  function energyDrawsRegular(startMinute, endMinute, goalkeeper, firstStoppage = 1, secondStoppage = 3, clockOffset = 0) {
+    let draws = 0;
+    const lengths = [45 + firstStoppage, 45 + secondStoppage];
+    for (let half = 0; half < 2; half++) {
+      if (goalkeeper && half === 0) continue;
+      for (let tick = 0; tick < lengths[half]; tick++) {
+        if ((tick + clockOffset) % 7 !== 0) continue;
+        const minute = half ? 46 + tick : Math.min(tick + 1, 45);
+        if ((startMinute <= 0 || minute > startMinute) && minute <= endMinute) draws++;
+      }
+    }
+    return draws;
+  }
+
+  // Equivalent to the game's realtime display, not the final post-match
+  // energy calculation, which includes conditions and actual minutes played.
+  function realtimeEnergy(player, minute, options = {}) {
+    const start = U.safeNum(options.startMinute, 0);
+    const initial = U.safeNum(player && player.energy, 100);
+    const draws = energyDrawsRegular(start, minute, (player.position || player.pos) === 'G',
+      U.safeNum(options.firstStoppage, 1), U.safeNum(options.secondStoppage, 3), options.humanClock ? 1 : 0);
+    return Math.round(Math.max(1, initial - draws * energyPerDraw(player.age, player)));
+  }
+
+  // Relative player-selection weight within an injury event, not the chance
+  // that an injury occurs. OTA injuryRisk #21329.
+  function injurySelectionWeight(player, energy = null) {
+    const age = Number(player && player.age) || 25;
+    const ageMul = age <= 22 ? 0.8 : age <= 28 ? 1 : age <= 32 ? 1.2 : age <= 35 ? 1.45 : 1.7;
+    const en = U.clamp(energy == null ? 100 : Number(energy), 0, 100);
+    return ageMul * (1 + ((100 - en) / 100) * 1.2) / 1.12;
+  }
+
   function solveBestXi(
     roster, formationKey = '4-3-3', foreignCap = 7, userCountry = '',
     excludeIds = null, rotationMode = false, repLevel = 3, isHuman = true, sectorMultipliers = null
@@ -1324,6 +1359,15 @@
       fit = .3 + .7 * ((header ? .5 : 0) + (crosser ? .5 : 0));
     }
     return { DEF:def, MID:mid, ATK:atk*fit, fit };
+  }
+
+  function scoreBrakeWeights(goals, conceded, attackerRep, defenderRep) {
+    let goal = goals >= 6 ? 4 : goals >= 5 ? 4.5 : goals >= 3 ? 4.9 : 5.5;
+    let other = goals >= 3 ? 40.55 : 35.55;
+    if (attackerRep != null && defenderRep != null && goals >= 2 && defenderRep - attackerRep >= 2) { goal = 3; other = 40.55; }
+    if (goals - conceded >= 8) goal *= .8;
+    if (goals >= 15) goal = 0;
+    return { goal, other };
   }
 
   function computeEngineSectorPower(xiObj, formationKey = null, opts = {}) {
@@ -1902,6 +1946,13 @@
     return probability * other / (1 - probability);
   }
 
+  // The live tick applies the early-lance factor to the goal weight before
+  // scaleGoalWeight; multiplying the resulting probability is not equivalent.
+  function goalConversionProbability(goalWeight, otherWeight, conversionMul, earlyMul, goalMul) {
+    const goal = scaleGoalWeight(goalWeight * conversionMul * earlyMul, otherWeight, goalMul);
+    return goal + otherWeight > 0 ? goal / (goal + otherWeight) : 0;
+  }
+
   function resolveMatchCondFactors(cond, isHome, neutral = false) {
     const c = (cond && typeof cond === 'object') ? cond : {};
     const weather = String(c.weather || c.weatherKey || 'clear').toLowerCase();
@@ -1956,9 +2007,9 @@
   }
 
   /**
-   * Model Markov Analitik #21813 + #21822 + #48031 (_loop5):
+   * Model analitik berdasarkan sebagian rumus peluang pada _loop5:
    * Menghitung peluang menang/seri/kalah, ekspektasi gol (xG), penguasaan bola, dan jumlah tembakan
-   * sesuai formula bytecode asli:
+   * mengaproksimasi peluang dengan rumus berikut:
    *   1) Duel MID: (55 * pAtt) / (55 * pAtt + 45 * pDef) dengan div=8 & homeBonus=+0.3
    *   2) Shot Attempt (jika menang MID): sAtt / (sAtt + sDef)
    *   3) Goal vs GK Save vs Miss: gkVal - shooterVal (base 35.55 / 40.55 + 15 * missMul vs 5.5 / 4.5 / 3.0)
@@ -2046,11 +2097,11 @@
       const gkF = Math.max(0.2, 1 + dampGk / 8 + sideHomeAdj) * defGkSaveMul;
       const missF = Math.max(0.2, 1 - dampGk / 8 + sideHomeAdj);
 
-      // #22476 scoreBrake tiers: <3 (5.5/35.55), 3..4 (4.9/40.55), 5 (4.5/40.55), 6..9 (4.0/40.55), >=10 (0)
+      // Ordinary-shot score brake; this marginal approximation omits score-lead and reputation effects.
       const mkConv = (numC, gkDen) => {
         const other = gkDen * gkF + 15 * missF * missMul;
-        const goal = scaleGoalWeight(numC * convMul, other, goalMul);
-        return goal / (goal + other);
+        return [0.125, 0.25, 0.45, 1.05].map(early =>
+          goalConversionProbability(numC, other, convMul, early, goalMul));
       };
       const convLt3 = mkConv(5.5, 35.55);
       const conv34 = mkConv(4.9, 40.55);
@@ -2063,17 +2114,17 @@
     const rO = sideRates(oSec, uSec, hO, !isHome, oConvMul, uGkSaveMul);
 
     function goalDist(r) {
-      const maxG = 10;
+      const maxG = 15;
       let dp = new Array(maxG + 1).fill(0);
       dp[0] = 1;
       for (let i = 0; i < nPerSide; i++) {
-        // #22476 OTA 2.1.0 EARLY_GOAL = [0.1, 0.15, 0.2, 0.3, 0.4, 0.5] lalu 1.05 setelah menit awal
-        const early = i === 0 ? 0.125 : (i === 1 ? 0.25 : (i === 2 ? 0.45 : 1.05));
+        // Approximate minute bands across 48 chances per side.
+        const earlyIndex = Math.min(i, 3);
         const ndp = new Array(maxG + 1).fill(0);
         for (let g = 0; g <= maxG; g++) {
           if (dp[g] === 0) continue;
-          const baseC = g >= 10 ? 0 : (g >= 6 ? r.conv69 : (g === 5 ? r.conv5 : (g >= 3 ? r.conv34 : r.convLt3)));
-          const pGoal = r.shotProb * Math.min(0.8, baseC * early);
+          const baseC = g >= 15 ? 0 : (g >= 6 ? r.conv69 : (g === 5 ? r.conv5 : (g >= 3 ? r.conv34 : r.convLt3)));
+          const pGoal = g >= maxG ? 0 : r.shotProb * baseC[earlyIndex];
           ndp[g] += dp[g] * (1 - pGoal);
           if (g < maxG) ndp[g + 1] += dp[g] * pGoal;
           else ndp[g] += dp[g] * pGoal;
@@ -2086,16 +2137,16 @@
     const dpU = goalDist(rU);
     const dpO = goalDist(rO);
     let pWin = 0, pDraw = 0, pLoss = 0, xGF = 0, xGA = 0;
-    for (let gu = 0; gu <= 10; gu++) {
+    for (let gu = 0; gu < dpU.length; gu++) {
       xGF += gu * dpU[gu];
-      for (let go = 0; go <= 10; go++) {
+      for (let go = 0; go < dpO.length; go++) {
         const p = dpU[gu] * dpO[go];
         if (gu > go) pWin += p;
         else if (gu === go) pDraw += p;
         else pLoss += p;
       }
     }
-    for (let go = 0; go <= 10; go++) xGA += go * dpO[go];
+    for (let go = 0; go < dpO.length; go++) xGA += go * dpO[go];
 
     const possPct = (rU.duelProb / Math.max(0.01, rU.duelProb + rO.duelProb)) * 100;
     return {
@@ -3932,6 +3983,7 @@
     parseFormationKey,
     resolveFormationSpec,
     scaleGoalWeight,
+    goalConversionProbability,
     resolveMatchCondFactors,
     solveBestXi,
     resolveForeignRule,
@@ -3945,7 +3997,11 @@
     optimizeCustomSlots,
     aiTopPlayers,
     energyPerDraw,
+    energyDrawsRegular,
+    realtimeEnergy,
+    injurySelectionWeight,
     coachOrderEffects,
+    scoreBrakeWeights,
     aiTopFieldAverage,
     predictAiTacticsDetail,
     predictAiTactics,

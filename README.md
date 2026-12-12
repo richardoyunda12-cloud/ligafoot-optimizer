@@ -1,6 +1,6 @@
-# LigaFoot Optimizer v8.10.4 — Web App & PWA
+# LigaFoot Optimizer v8.26.0 — Web App & PWA
 
-Optimizer 360° untuk **LigaFoot Manager** (terkalibrasi penuh dengan Engine `v1.2.0 / economyV=9` / Bytecode v9 Verified) yang berjalan **100% lokal di browser HP/PC tanpa backend server** dan mendukung mode **offline (PWA)**.
+Optimizer 360° untuk **LigaFoot Manager** (menggunakan sebagian aturan yang diperiksa terhadap bytecode OTA 3.1.0) yang berjalan **100% lokal di browser HP/PC tanpa backend server** dan mendukung mode **offline (PWA)**.
 
 ## Fitur Utama
 - **Privasi & Kecepatan Penuh:** File save `.ligafoot` (~15 MB) dibaca langsung di memori browser (< 1,5 detik) tanpa pernah diunggah ke server.
@@ -19,3 +19,15 @@ Setiap pembaruan engine, OTA LigaFoot, atau tampilan dapat langsung diuji dalam 
 node scripts/verify_e2e.js path/to/ligafoot_slot1.ligafoot
 ```
 *(Gunakan `--skip-ui` untuk menjalankan tes syntax + engine Node saja tanpa Playwright Chromium.)*
+
+## Cakupan model pertandingan
+
+Acuan bytecode adalah OTA 3.1.0 `01a263f4-e834-72a7-ac52-07d4b2ed38a8`. Tes `scripts/test_match_alignment.cjs` membandingkan bagian aturan yang diekstrak dengan bytecode, termasuk bobot AI, score brake, kapten/instruksi, energi dan penyesuaian peluang gol. Tes ini bukan replay pertandingan penuh.
+
+Game memiliki beberapa jalur: `simulateMatchLight` (#22239) memakai `simulateLances`, sedangkan `simulateAIMatchFast` (#22426) memakai model xG `matchXg` (#22423) dan generator kejadian tersendiri. Optimizer memakai model analitik dan Monte Carlo buatan sendiri untuk membandingkan kandidat pertandingan pengguna; keduanya bukan implementasi identik salah satu jalur tersebut. Pada proyeksi liga, laga AI melawan AI memakai rumus xG dan undian Poisson jalur cepat bila perkiraan XI tersedia. XI tersebut hasil pemilihan optimizer, bukan prediksi pasti XI otomatis game; cuaca dan kondisi yang tidak tersedia memakai nilai bawaan.
+
+Penutupan tahap 5 memakai cakupan model perkiraan ini sebagai dasar tahap 6; tidak ada klaim paritas pertandingan penuh. Pengujian ulang dan implementasi mekanisme yang belum tercakup tetap diperlukan bila fitur tersebut akan dipakai untuk memprediksi kejadian individual.
+
+Monte Carlo memperkirakan kartu merah dan perubahan kekuatan sesudahnya, menerapkan score brake berdasarkan skor dan reputasi jika diketahui, serta menghitung efek kapten saat tertinggal pada babak kedua dengan pergantian babak perkiraan. Model analitik menghitung distribusi gol masing-masing sisi secara terpisah, sehingga tidak memasukkan kondisi unggul delapan gol atau perbedaan reputasi. Kedua model memakai penyederhanaan jumlah peluang dan menit awal, serta belum meniru perubahan stamina, cedera, pergantian, kartu per pemain, penalti dan instruksi dinamis selama pertandingan secara menyeluruh. Hasil win% adalah estimasi untuk membandingkan kandidat, bukan probabilitas pasti dari game.
+
+War Room menampilkan perkiraan stamina menit 60 berdasarkan jadwal draw energi reguler game dan jam standar. Peringkat bobot cedera bersifat relatif terhadap pemain lain jika kejadian cedera sudah terjadi; angkanya bukan persentase peluang cedera. Perkiraan ini belum dimasukkan sebagai replay kejadian pertandingan Monte Carlo.
