@@ -16,6 +16,7 @@
   let cachedStaticDb = null;
   let cachedLastDashboard = null;
   let isBusy = false;
+  let isDriveSyncing = false;
   let deferredInstallPrompt = null;
   let gdSettingsOpen = false;
   let gdBannerDismissed = false;
@@ -490,7 +491,7 @@
   }
 
   async function autoCheckDriveOnBoot() {
-    if (!GD || !GD.isConfigured()) return;
+    if (!GD || !GD.isConfigured() || isDriveSyncing) return;
     const cfg = GD.loadConfig();
     if (cfg.autoSync === false) return;
 
@@ -505,6 +506,7 @@
     }
 
     if (inDashboard) renderDashDriveBanner('checking');
+    isDriveSyncing = true;
     try {
       const res = await GD.fetchNewestSave({ interactive: false, skipIfSame: true });
       if (res && !res.upToDate && res.file) {
@@ -515,6 +517,8 @@
       }
     } catch (_) {
       if (inDashboard) renderDashDriveBanner('needs-auth');
+    } finally {
+      isDriveSyncing = false;
     }
   }
 
@@ -640,6 +644,10 @@
     },
     async syncGoogleDrive(interactive = true, opts = {}) {
       if (!GD || isBusy) return;
+      if (isDriveSyncing) {
+        if (typeof showToast === 'function') showToast('Sinkronisasi Google Drive masih berjalan.');
+        return;
+      }
       if (gdSettingsOpen) this.saveGDriveForm(false);
       const cfg = GD.loadConfig();
       if (!GD.isConfigured(cfg)) {
@@ -658,6 +666,7 @@
         : (inDashboard && !opts.force && cachedLastDashboard && cachedLastDashboard.source === 'gdrive');
 
       showError('');
+      isDriveSyncing = true;
       if (onLoader) setProgress(6, 'Menghubungkan ke Google Drive...');
       else if (typeof showToast === 'function') showToast('☁️ Mengecek save terbaru di Google Drive...');
 
@@ -665,6 +674,12 @@
         const res = await GD.fetchNewestSave({
           interactive,
           skipIfSame,
+          onProgress: stage => {
+            if (!onLoader) return;
+            if (stage === 'auth') setProgress(6, 'Menunggu izin akun Google...');
+            else if (stage === 'list') setProgress(9, 'Mencari save di Google Drive...');
+            else if (stage === 'download') setProgress(13, 'Mengunduh save dari Google Drive...');
+          },
         });
         renderGDriveUi();
 
@@ -679,10 +694,12 @@
 
         await handleSaveFile(res.file, { source: 'gdrive', gdriveMeta: res.meta });
       } catch (err) {
-        if (onLoader) setProgress(null);
         const msg = err && err.message ? err.message : 'Gagal mengambil save dari Google Drive.';
         showError(msg);
         if (typeof showToast === 'function') showToast('⚠️ ' + msg);
+      } finally {
+        if (onLoader) setProgress(null);
+        isDriveSyncing = false;
       }
     },
     async installPwa() {

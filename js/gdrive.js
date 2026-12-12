@@ -34,6 +34,7 @@
   let tokenClientForId = '';
   let pendingTokenResolve = null;
   let pendingTokenReject = null;
+  let tokenClientGeneration = 0;
 
   function loadConfig() {
     try {
@@ -211,12 +212,14 @@
         const waitTimer = setInterval(() => {
           if (window.google && window.google.accounts && window.google.accounts.oauth2) {
             clearInterval(waitTimer);
+            clearTimeout(loadTimer);
             resolve();
           }
         }, 80);
-        setTimeout(() => {
+        const loadTimer = setTimeout(() => {
           clearInterval(waitTimer);
           if (!(window.google && window.google.accounts && window.google.accounts.oauth2)) {
+            existing.remove();
             gsiLoadPromise = null;
             reject(new Error('Gagal memuat Google Sign-In (timeout). Pastikan koneksi internet stabil.'));
           }
@@ -230,6 +233,7 @@
       sc.defer = true;
       sc.dataset.lfGsi = '1';
       const timeoutId = setTimeout(() => {
+        sc.remove();
         gsiLoadPromise = null;
         reject(new Error('Timeout memuat layanan Google Identity Services. Cek koneksi internet atau ad-blocker.'));
       }, 12000);
@@ -239,12 +243,14 @@
         if (window.google && window.google.accounts && window.google.accounts.oauth2) {
           resolve();
         } else {
+          sc.remove();
           gsiLoadPromise = null;
           reject(new Error('Script Google Identity termuat tetapi API OAuth2 tidak tersedia.'));
         }
       };
       sc.onerror = () => {
         clearTimeout(timeoutId);
+        sc.remove();
         gsiLoadPromise = null;
         reject(new Error('Gagal mengunduh script Google Sign-In. Cek koneksi internet atau matikan pemblokir tracker.'));
       };
@@ -269,17 +275,25 @@
 
     await ensureGsiLoaded();
 
+    if (pendingTokenResolve || pendingTokenReject) {
+      throw new Error('Login Google masih berlangsung. Selesaikan atau tutup jendela login sebelum mencoba lagi.');
+    }
+
     return new Promise((resolve, reject) => {
       if (!tokenClient || tokenClientForId !== cid) {
+        const generation = ++tokenClientGeneration;
         tokenClient = window.google.accounts.oauth2.initTokenClient({
           client_id: cid,
           scope: DRIVE_SCOPE,
           callback: (resp) => {
+            if (generation !== tokenClientGeneration) return;
             const resFn = pendingTokenResolve;
             const rejFn = pendingTokenReject;
             pendingTokenResolve = null;
             pendingTokenReject = null;
             if (!resFn || !rejFn) return;
+            tokenClient = null;
+            tokenClientGeneration++;
             if (resp && resp.error) {
               rejFn(new Error(`Login Google dibatalkan/gagal: ${resp.error_description || resp.error}`));
               return;
@@ -292,10 +306,13 @@
             resFn(resp.access_token);
           },
           error_callback: (err) => {
+            if (generation !== tokenClientGeneration) return;
             const rejFn = pendingTokenReject;
             pendingTokenResolve = null;
             pendingTokenReject = null;
             if (!rejFn) return;
+            tokenClient = null;
+            tokenClientGeneration++;
             const msg = (err && (err.message || err.type)) || 'Popup login ditutup atau diblokir browser.';
             rejFn(new Error(`Izin Google Drive gagal: ${msg}`));
           },
@@ -303,16 +320,26 @@
         tokenClientForId = cid;
       }
 
-      pendingTokenResolve = resolve;
-      pendingTokenReject = reject;
+      const timer = setTimeout(() => {
+        pendingTokenResolve = null;
+        pendingTokenReject = null;
+        tokenClient = null;
+        tokenClientGeneration++;
+        reject(new Error('Google tidak merespons dalam batas waktu. Tutup jendela login lalu coba lagi.'));
+      }, 60000);
+      pendingTokenResolve = value => { clearTimeout(timer); resolve(value); };
+      pendingTokenReject = err => { clearTimeout(timer); reject(err); };
 
       try {
         // prompt: '' mencoba refresh diam-diam jika akun Google sudah pernah memberi izin,
         // prompt: 'consent' memaksa layar pilih akun / izin baru.
         tokenClient.requestAccessToken({ prompt: options.prompt !== undefined ? options.prompt : '' });
       } catch (err) {
+        clearTimeout(timer);
         pendingTokenResolve = null;
         pendingTokenReject = null;
+        tokenClient = null;
+        tokenClientGeneration++;
         reject(err);
       }
     });
@@ -322,10 +349,25 @@
     return String(s || '').replace(/\\/g, '\\\\').replace(/'/g, "\\'");
   }
 
+  async function withDriveTimeout(operation, timeoutMs, label) {
+    const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
+    let timer;
+    const deadline = new Promise((_, reject) => {
+      timer = setTimeout(() => {
+        reject(new Error(`Google Drive melewati batas waktu saat ${label}. Periksa koneksi lalu coba lagi.`));
+        if (controller) controller.abort();
+      }, timeoutMs);
+    });
+    try { return await Promise.race([operation(controller ? controller.signal : undefined), deadline]); }
+    finally { clearTimeout(timer); }
+  }
+
   async function driveFetchJson(url, token) {
+    return withDriveTimeout(async signal => {
     const resp = await fetch(url, {
       headers: { Authorization: `Bearer ${token}` },
       cache: 'no-store',
+      signal,
     });
     if (resp.status === 401) {
       clearToken();
@@ -342,6 +384,7 @@
       throw new Error(`Google Drive API error: ${detail}`);
     }
     return resp.json();
+    }, 30000, 'mencari file');
   }
 
   async function listFolders(token, searchQuery = '') {
@@ -395,9 +438,11 @@
   async function downloadDriveFile(token, fileMeta) {
     if (!fileMeta || !fileMeta.id) throw new Error('Metadata file Google Drive tidak valid.');
     const url = `${DRIVE_API}/files/${encodeURIComponent(fileMeta.id)}?alt=media&supportsAllDrives=true`;
+    return withDriveTimeout(async signal => {
     const resp = await fetch(url, {
       headers: { Authorization: `Bearer ${token}` },
       cache: 'no-store',
+      signal,
     });
     if (resp.status === 401) {
       clearToken();
@@ -419,6 +464,7 @@
       arrayBuffer: async () => buf,
       text: async () => new TextDecoder('utf-8').decode(buf),
     };
+    }, 120000, 'mengunduh save');
   }
 
   /**
@@ -435,6 +481,8 @@
     const targetFolder = cfg.folderId || 'root';
     const targetName = options.fileName !== undefined ? String(options.fileName || '').trim() : cfg.fileName;
 
+    const progress = typeof options.onProgress === 'function' ? options.onProgress : () => {};
+    progress('auth');
     let token = await requestAccessToken(cfg.clientId, {
       prompt: options.interactive ? (options.prompt || '') : '',
       forceRefresh: Boolean(options.forceAuth),
@@ -442,13 +490,16 @@
 
     let files;
     try {
+      progress('list');
       files = await listSavesInFolder(token, targetFolder, targetName);
     } catch (err) {
       if (err && err.code === 401) {
+        progress('auth');
         token = await requestAccessToken(cfg.clientId, {
           forceRefresh: true,
           prompt: options.interactive ? 'consent' : '',
         });
+        progress('list');
         files = await listSavesInFolder(token, targetFolder, targetName);
       } else {
         throw err;
@@ -478,6 +529,7 @@
       return { upToDate: true, meta: newest, candidatesCount: files.length };
     }
 
+    progress('download');
     const fileObj = await downloadDriveFile(token, newest);
     return {
       upToDate: false,

@@ -54,6 +54,38 @@ def load_save_on_page(page, save_path):
     page.wait_for_function("() => window.D && window.D.meta && document.getElementById('hdr-badge')", timeout=15000)
 
 
+def run_drive_timeout_check(browser, url):
+    ctx = browser.new_context(viewport={'width': 390, 'height': 844}, is_mobile=True, has_touch=True)
+    page = ctx.new_page()
+    page.add_init_script("""(() => {
+      const later = window.setTimeout;
+      window.setTimeout = (fn, ms, ...args) => later(fn, ms === 30000 ? 300 : ms, ...args);
+      window.google = { accounts: { oauth2: { initTokenClient: opts => ({
+        requestAccessToken: () => later(() => opts.callback({access_token:'test-token',expires_in:3600}), 10)
+      }) } } };
+      const realFetch = window.fetch;
+      window.__driveRequests = 0;
+      window.fetch = (url, ...args) => {
+        if (String(url).includes('www.googleapis.com/drive/')) {
+          window.__driveRequests++;
+          return new Promise(() => {});
+        }
+        return realFetch(url, ...args);
+      };
+    })();""")
+    page.goto(url, wait_until='domcontentloaded')
+    page.wait_for_function("() => window.LFApp && window.LFGDrive")
+    page.evaluate("() => { LFApp.syncGoogleDrive(true,{force:true}); LFApp.syncGoogleDrive(true,{force:true}); }")
+    page.wait_for_function("() => document.getElementById('loader-prog-txt').textContent.includes('Mencari save')", timeout=10000)
+    page.wait_for_function("() => document.getElementById('loader-err').textContent.includes('batas waktu')", timeout=10000)
+    assert page.evaluate("() => window.__driveRequests") == 1, 'Klik ganda tidak boleh membuat dua permintaan Drive'
+    assert page.locator('#loader-prog-wrap').evaluate("el => el.classList.contains('app-hidden')"), 'Progress harus ditutup setelah timeout Drive'
+    page.evaluate("() => LFApp.syncGoogleDrive(true,{force:true})")
+    page.wait_for_function("() => window.__driveRequests === 2", timeout=10000)
+    print('  Drive timeout PASS: status pencarian, klik ganda dan percobaan ulang.')
+    ctx.close()
+
+
 def run_desktop_checks(browser, url, save_path, expected_ver):
     ctx = browser.new_context(viewport={'width': 1280, 'height': 800})
     page = ctx.new_page()
@@ -550,6 +582,7 @@ def main():
         with sync_playwright() as p:
             browser = launch_chromium(p)
             try:
+                run_drive_timeout_check(browser, url)
                 run_desktop_checks(browser, url, save_path, expected_ver)
                 run_mobile_checks(browser, url, save_path, expected_ver)
             finally:
