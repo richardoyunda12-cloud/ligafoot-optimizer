@@ -1700,7 +1700,7 @@ function renderTab2() {
   syncWarCondButtons(activeFx);
   warActiveFx = activeFx;
   mainEl.innerHTML = (D.meta?.xiForeignRule ? '' : '<div class="alert-item mb-8"><span class="badge b-warn">KUOTA ASING PERLU DICEK</span><div>Rekomendasi memakai perkiraan karena aturan edisi atau divisi belum terverifikasi.</div></div>') + simControlsHtml + renderWarRoomMatchCard(activeFx, !warSimMode && activeMatchIdx === 0);
-  if (activeFx) triggerWarRoomMatchMC(activeFx);
+  if (activeFx && activeTab === 't2') triggerWarRoomMatchMC(activeFx);
 
   // 3. Render Halftime Talk & Pelacak 3 Shout
   const htEl = document.getElementById('t2-halftime');

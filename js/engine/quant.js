@@ -5,7 +5,7 @@
  *  - runGroupTournamentMonteCarlo: simulasi turnamen grup (FIFA CWC / AFC Elite / Piala) + What-If +5%
  *  - runWonderkidFarmSim: simulasi ROI Smart Wonderkid Farming (% trofi vs kenaikan Market Value)
  *  - runTransferPortfolioOpt: Stage-1 filter + Stage-2 bundle search kombinasi Jual + Beli optimal
- *  - root.LFQuantRunner: client bridge Web Worker dengan auto-fallback sinkron
+ *  - root.LFQuantRunner: client bridge Web Worker tanpa simulasi berat di thread UI
  */
 (function (root) {
   'use strict';
@@ -1770,12 +1770,24 @@
     let _nextReq = 1;
     const _pending = new Map();
 
+    function stopWorker(message, permanent = false) {
+      const worker = _worker;
+      _worker = null;
+      if (permanent) _workerFailed = true;
+      if (worker) { try { worker.terminate(); } catch (_) {} }
+      const waiting = Array.from(_pending.values());
+      _pending.clear();
+      for (const entry of waiting) entry.reject(new Error(message));
+    }
+
     function getWorker() {
       if (_workerFailed || typeof Worker === 'undefined' || (typeof location !== 'undefined' && location.protocol === 'file:')) return null;
       if (!_worker) {
         try {
-          _worker = new Worker('./js/worker/quant_worker.js');
-          _worker.onmessage = (ev) => {
+          const worker = new Worker('./js/worker/quant_worker.js');
+          _worker = worker;
+          worker.onmessage = (ev) => {
+            if (_worker !== worker) return;
             const msg = ev && ev.data;
             if (!msg || !msg.reqId) return;
             const entry = _pending.get(msg.reqId);
@@ -1784,13 +1796,12 @@
             if (msg.ok) entry.resolve(msg.result);
             else entry.reject(new Error(msg.error || 'Worker quant error'));
           };
-          _worker.onerror = () => {
-            _workerFailed = true;
-            _worker = null;
-            for (const [id, entry] of _pending.entries()) {
-              _pending.delete(id);
-              entry.fallback();
-            }
+          worker.onerror = () => {
+            if (_worker !== worker) return;
+            stopWorker('Worker simulasi gagal. Muat ulang halaman lalu coba lagi.', true);
+          };
+          worker.onmessageerror = () => {
+            if (_worker === worker) stopWorker('Hasil simulasi tidak dapat dibaca. Muat ulang halaman lalu coba lagi.', true);
           };
         } catch (_) {
           _workerFailed = true;
@@ -1800,12 +1811,6 @@
       return _worker;
     }
 
-    function execSync(cmd, payload) {
-      const args = Array.isArray(payload) ? payload : [payload];
-      if (typeof LF.quant[cmd] !== 'function') throw new Error('Unknown quant cmd: ' + cmd);
-      return LF.quant[cmd](...args);
-    }
-
     root.LFQuantRunner = {
       isWorkerSupported() {
         return typeof Worker !== 'undefined' && typeof location !== 'undefined' && location.protocol !== 'file:';
@@ -1813,30 +1818,25 @@
       run(cmd, ...args) {
         const w = getWorker();
         if (!w) {
-          return Promise.resolve().then(() => execSync(cmd, args));
+          return Promise.reject(new Error('Worker simulasi tidak tersedia. Buka situs melalui Chrome atau muat ulang halaman.'));
         }
         return new Promise((resolve, reject) => {
           const reqId = _nextReq++;
           const timer = setTimeout(() => {
             if (_pending.has(reqId)) {
-              _pending.delete(reqId);
-              try { resolve(execSync(cmd, args)); } catch (err) { reject(err); }
+              stopWorker('Simulasi terlalu lama. Coba ulangi dengan jumlah simulasi lebih kecil.');
             }
-          }, 12000);
+          }, 180000);
           _pending.set(reqId, {
             resolve: (res) => { clearTimeout(timer); resolve(res); },
             reject: (err) => { clearTimeout(timer); reject(err); },
-            fallback: () => {
-              clearTimeout(timer);
-              try { resolve(execSync(cmd, args)); } catch (err) { reject(err); }
-            },
           });
           try {
             w.postMessage({ reqId, cmd, args });
-          } catch (_) {
+          } catch (err) {
             clearTimeout(timer);
             _pending.delete(reqId);
-            try { resolve(execSync(cmd, args)); } catch (err) { reject(err); }
+            reject(new Error('Data simulasi tidak dapat dikirim ke worker. Muat ulang halaman lalu coba lagi.'));
           }
         });
       },

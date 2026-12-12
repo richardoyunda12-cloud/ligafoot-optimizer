@@ -201,7 +201,8 @@ function initTab3() {
   renderTab3Pitch();
   renderFormCompareTable();
   renderMoodTable();
-  runTab3UniversalMC(400);
+  const mcBody = document.getElementById('t3-mc-body');
+  if (mcBody) mcBody.innerHTML = '';
 
   const recEl = document.getElementById('t3-recent-tbl');
   if (recEl) {

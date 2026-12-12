@@ -396,6 +396,18 @@ function goToView(tab, sub) {
   if (t === 't2' && typeof renderTab2 === 'function') {
     const am = document.getElementById('t2-active-match');
     if (!am || !am.innerHTML.trim()) { try { renderTab2(); } catch (e) { console.error(e); } }
+    const mc = document.getElementById('wr-mc-box');
+    if (mc && !mc.innerHTML.trim() && typeof triggerWarRoomMatchMC === 'function' && typeof warActiveFx !== 'undefined' && warActiveFx) {
+      try { triggerWarRoomMatchMC(warActiveFx); } catch (e) { console.error(e); }
+    }
+  }
+  if (t === 't3' && targetSub === 't3-xi' && typeof runTab3UniversalMC === 'function') {
+    const mc = document.getElementById('t3-mc-body');
+    if (mc && !mc.innerHTML.trim()) { try { runTab3UniversalMC(400); } catch (e) { console.error(e); } }
+  }
+  if (t === 't6' && targetSub === 't6-lg' && typeof renderQuantLab === 'function') {
+    const mc = document.getElementById('t6-quant-body');
+    if (mc && !mc.innerHTML.trim()) { try { renderQuantLab(); } catch (e) { console.error(e); } }
   }
   if (typeof renderStickyCartBar === 'function') renderStickyCartBar();
   if (typeof window !== 'undefined' && window.innerWidth <= 900) {

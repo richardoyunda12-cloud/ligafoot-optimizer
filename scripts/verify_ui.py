@@ -57,6 +57,14 @@ def load_save_on_page(page, save_path):
 def run_desktop_checks(browser, url, save_path, expected_ver):
     ctx = browser.new_context(viewport={'width': 1280, 'height': 800})
     page = ctx.new_page()
+    page.add_init_script("""(() => {
+      window.__quantCommands = [];
+      const post = Worker.prototype.postMessage;
+      Worker.prototype.postMessage = function(message, ...rest) {
+        if (message && message.cmd) window.__quantCommands.push(message.cmd);
+        return post.call(this, message, ...rest);
+      };
+    })();""")
     errors = []
     page.on('console', lambda m: errors.append(f'console.{m.type}: {m.text}') if m.type == 'error' else None)
     page.on('pageerror', lambda e: errors.append(f'pageerror: {e}'))
@@ -66,6 +74,8 @@ def run_desktop_checks(browser, url, save_path, expected_ver):
 
     hdr_badge = page.text_content('#hdr-badge') or ''
     assert expected_ver in hdr_badge, f'Header badge tidak {expected_ver}: {hdr_badge}'
+    auto = page.evaluate("() => window.__quantCommands.filter(x => ['runMatchupMonteCarlo','runUniversalFormationMonteCarlo','runLeagueMonteCarlo'].includes(x))")
+    assert not auto, f'Simulasi tersembunyi tidak boleh otomatis berjalan saat buka dashboard: {auto}'
 
     # 0. Tab 2 Desktop: Tabel Top 3 Formasi bebas horizontal scroll + Monte Carlo War Room render
     page.evaluate("() => { goToView('t2'); }")
