@@ -42,11 +42,41 @@ const mainForms=Q.runUniversalFormationMonteCarlo(abroad,opts);
 ctx.onmessage({data:{reqId:'foreign',cmd:'runUniversalFormationMonteCarlo',args:[abroad,opts]}});
 assert(posted.ok,posted.error);
 assert.strictEqual(posted.result.rows.length,mainForms.rows.length);
+assert(mainForms.tacticalConfigsScreened>mainForms.monteCarloCandidates);
+assert(mainForms.validationCandidates>0 && mainForms.rows.every(r=>r.winInterval95?.n===50));
+assert.equal(mainForms.formationsValidated,mainForms.formationsScreened);
+assert(mainForms.comparison && mainForms.comparison.n===50);
+assert(mainForms.rows.every(r=>!Object.hasOwn(r,'_winOutcomes')));
+assert.deepStrictEqual(JSON.parse(JSON.stringify(posted.result.rows.map(x=>x.winInterval95))),mainForms.rows.map(x=>x.winInterval95));
 assert.deepStrictEqual(JSON.parse(JSON.stringify(posted.result.rows.map(x=>[x.formation,x.winPct]))),mainForms.rows.map(x=>[x.formation,x.winPct]));
 assert.deepStrictEqual(JSON.parse(JSON.stringify(posted.result.rows.map(r=>r.simulatedXi.xi.map(a=>a.player.id)))),mainForms.rows.map(r=>r.simulatedXi.xi.map(a=>a.player.id)), 'worker and main must recommend the same XI');
 const changed=abroad.map(p=>p.id==='p10'?{...p,injured:true}:p).concat([{...abroad[10],id:'backup'}]);
 ctx.onmessage({data:{reqId:'changed-save',cmd:'runUniversalFormationMonteCarlo',args:[changed,opts]}});
 assert(posted.ok,posted.error);
 assert(posted.result.rows.every(row=>row.simulatedXi.xi.some(x=>x.player.id==='backup') && !row.simulatedXi.xi.some(x=>x.player.id==='p10')), 'new save availability must replace injured player in every formation');
+
+// Specific-opponent search preserves custom formations and validates finalists
+// with a separate sample in both execution paths.
+const opp=T.solveBestXi(roster,'4-3-3',7,'ID');
+const matchupOpts={iterations:200,foreignCap:7,userCountry:'ID',seed:123,realScale:true,fieldCurve:2,activeFormationRaw:'3-4-1-2~10SA',recFormation:'4-3-3',recXi:opp};
+const matchup=Q.runMatchupMonteCarlo(roster,opp,matchupOpts);
+assert(matchup.tacticalConfigsScreened>matchup.combosTested && matchup.finalistCount>0);
+assert.equal(matchup.formationsValidated,matchup.formationsScreened);
+assert.equal(matchup.candidates.length,matchup.formationsScreened);
+assert(matchup.candidates.some(c=>c.formation==='3-4-1-2~10SA'));
+assert(matchup.comparison && matchup.comparison.n===200);
+assert(!matchup.candidates.some(c=>Object.hasOwn(c,'_winOutcomes')));
+assert(matchup.best.winInterval95.n===200 && matchup.candidates.every(c=>c.simulatedXi.valid));
+assert(matchup.warRecMc && matchup.warRecMc.isWarRec);
+ctx.onmessage({data:{reqId:'matchup',cmd:'runMatchupMonteCarlo',args:[roster,opp,matchupOpts]}});
+assert(posted.ok,posted.error);
+assert.deepStrictEqual(JSON.parse(JSON.stringify(posted.result.candidates.map(c=>[c.formation,c.style,c.winPct,c.winInterval95]))),matchup.candidates.map(c=>[c.formation,c.style,c.winPct,c.winInterval95]));
+
+// A stale analytical XI must not bypass exclusions or competition limits.
+const extended=roster.concat(Array.from({length:4},(_,i)=>({...roster[5+i],id:'local'+i})),[{...roster[10],id:'foreign',nationality:'BR'}]);
+const stale={...opp,xi:opp.xi.map(it=>it.player.id==='p10'?{...it,player:extended[extended.length-1]}:it)};
+const guarded=Q.runMatchupMonteCarlo(extended,opp,{...matchupOpts,recXi:stale,foreignRule:{country:'ID',max:0},excludeIds:['p1']});
+assert(guarded.warRecMc && guarded.warRecMc.simulatedXi.xi.every(it=>it.player.id!=='foreign' && it.player.id!=='p1'),
+  'reused recommendation must obey current exclusions and foreign quota');
 
 console.log('PASS: farming score, scale context and foreign-rule worker parity');

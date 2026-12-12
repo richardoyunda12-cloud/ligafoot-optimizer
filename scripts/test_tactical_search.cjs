@@ -2,6 +2,22 @@
 const assert=require('assert'); global.window=global;
 for(const f of ['config','utils','conditions','economy','tactics','quant']) require('../js/engine/'+f+'.js');
 const T=LFEngine.tactics,Q=LFEngine.quant,C=LFEngine.config;
+// Wilson bounds contain the observed rate and remain defined at the edges.
+for(const [wins,n] of [[0,100],[50,100],[100,100]]) {
+ const ci=Q.winInterval(wins,n);
+ assert(ci.low<=wins/n*100 && ci.high>=wins/n*100 && ci.n===n);
+}
+assert.equal(Q.winInterval(0,0),null);
+// Each formation receives two finalist slots even if the initial top ranks
+// all belong to the same formation; an extra saved recommendation is retained.
+const screened=['A','A','A','B','B','C'].map((fk,i)=>({cb:{fk,isWarRec:i===2},rank:i}));
+assert.deepStrictEqual(Q.pickFormationFinalists(screened).map(x=>x.rank),[0,1,3,4,5,2]);
+assert.equal(Q.pairedWinDifference([1,0],[1,0]).low,null);
+const delta=Q.pairedWinDifference(Array(100).fill(1),Array(100).fill(0));
+assert.equal(delta.delta,100);assert.equal(delta.discordant,100);
+assert.equal(Q.pairedWinDifference([1],[1,0]),null);
+const paired=Q.pairedWinDifference(Array.from({length:100},(_,i)=>i<55?1:0),Array.from({length:100},(_,i)=>i>=30&&i<75?1:0));
+assert.equal(paired.delta,10);assert(paired.low<paired.delta && paired.high>paired.delta && paired.discordant===50);
 const saturated={shotProb:1,convLt3:1,conv34:1,conv5:1,conv69:1,conv69Lead8:1,convUnderdog:1,convUnderdogLead8:1};
 assert.equal(Q.simulateMatchOnceMC(saturated,{...saturated,shotProb:0},0,0,()=>0).gf,15,'MC must allow native ordinary-goal cap of 15');
 const none={...saturated,shotProb:0};
@@ -30,7 +46,7 @@ T.simulateMatchExpectation=(p,_opp,opts)=>({xPts:p.style==='Hidden'&&p.defenseLi
 try {
  const trial={xi:[{sectorCode:'A',player:{id:'f9',name:'F9',pos:'ATA'}},{sectorCode:'A',player:{id:'wing',pos:'PD'}}]};
  const result=Q.screenTacticalCombosMC(trial,'4-3-3',{}, {allStyles:['Visible','Hidden'],isHome:true,neutral:false,oppFocus:'Center',oppStyle:'Balanced',missMul:1,uCondOpts:{}});
- assert.equal(seen.size,2*9*3*2); assert.equal(result[0].st,'Hidden'); assert.equal(result[0].line,'low'); assert.equal(result[0].pass,'long'); assert.equal(result[0].marking,'Light'); assert.equal(result[0].focus,'Wings'); assert.equal(result[0].falseNine.id,'f9');
+ assert.equal(seen.size,2*9*3*2); assert.equal(result.length,4); assert.equal(result.screenedCount,2*9*3*2*2); assert.equal(result[0].st,'Hidden'); assert.equal(result[0].line,'low'); assert.equal(result[0].pass,'long'); assert.equal(result[0].marking,'Light'); assert.equal(result[0].focus,'Wings'); assert.equal(result[0].falseNine.id,'f9');
 } finally { T.computeEngineSectorPower=originalPower; T.simulateMatchExpectation=originalSim; }
 // A reproducible squad where the strongest-sector XI is not the best model XI.
 let randomSeed=923317947;

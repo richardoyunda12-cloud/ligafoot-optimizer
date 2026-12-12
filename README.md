@@ -1,4 +1,4 @@
-# LigaFoot Optimizer v8.26.0 — Web App & PWA
+# LigaFoot Optimizer v8.27.0 — Web App & PWA
 
 Optimizer 360° untuk **LigaFoot Manager** (menggunakan sebagian aturan yang diperiksa terhadap bytecode OTA 3.1.0) yang berjalan **100% lokal di browser HP/PC tanpa backend server** dan mendukung mode **offline (PWA)**.
 
@@ -31,3 +31,9 @@ Penutupan tahap 5 memakai cakupan model perkiraan ini sebagai dasar tahap 6; tid
 Monte Carlo memperkirakan kartu merah dan perubahan kekuatan sesudahnya, menerapkan score brake berdasarkan skor dan reputasi jika diketahui, serta menghitung efek kapten saat tertinggal pada babak kedua dengan pergantian babak perkiraan. Model analitik menghitung distribusi gol masing-masing sisi secara terpisah, sehingga tidak memasukkan kondisi unggul delapan gol atau perbedaan reputasi. Kedua model memakai penyederhanaan jumlah peluang dan menit awal, serta belum meniru perubahan stamina, cedera, pergantian, kartu per pemain, penalti dan instruksi dinamis selama pertandingan secara menyeluruh. Hasil win% adalah estimasi untuk membandingkan kandidat, bukan probabilitas pasti dari game.
 
 War Room menampilkan perkiraan stamina menit 60 berdasarkan jadwal draw energi reguler game dan jam standar. Peringkat bobot cedera bersifat relatif terhadap pemain lain jika kejadian cedera sudah terjadi; angkanya bukan persentase peluang cedera. Perkiraan ini belum dimasukkan sebagai replay kejadian pertandingan Monte Carlo.
+
+## Cakupan pencarian rekomendasi
+
+Optimizer menyaring semua formasi resmi dan formasi kustom aktif, beberapa kandidat XI legal, serta kombinasi gaya, marking, line, passing, fokus, dan false nine yang memenuhi syarat. Dua kombinasi per gaya dan kandidat XI yang lolos penyaringan diuji dengan Monte Carlo; tahap final menggunakan sampel acak terpisah. Pencarian dibatasi penyaringan dan tidak menjamin kombinasi terbaik dari seluruh XI atau semua formasi kustom yang mungkin.
+
+Rentang 95% yang ditampilkan adalah pendekatan ketidakpastian sampling untuk kandidat yang dilaporkan. Rentang tersebut tidak mencakup kesalahan model game, ketidakpastian data lawan, atau bias akibat memilih kandidat terbaik; selisih dua formasi teratas memakai hasil pertandingan berpasangan dan rentang normal pendekatan hanya bila sedikitnya 30 hasil berbeda; rentang ini belum memperhitungkan bias pemilihan atau kesalahan model.

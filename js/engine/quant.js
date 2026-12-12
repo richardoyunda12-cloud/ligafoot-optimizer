@@ -54,6 +54,53 @@
     return next - 1;
   }
 
+  // Wilson interval describes Monte Carlo sampling only, not model error or
+  // simultaneous uncertainty after searching many candidates.
+  function winInterval(wins, total) {
+    if (!(total > 0)) return null;
+    const z = 1.959963984540054, z2 = z * z, p = wins / total;
+    const den = 1 + z2 / total;
+    const center = (p + z2 / (2 * total)) / den;
+    const radius = z * Math.sqrt((p * (1 - p) / total) + z2 / (4 * total * total)) / den;
+    return { low: U.roundTo(Math.max(0, center - radius) * 100, 1),
+      high: U.roundTo(Math.min(1, center + radius) * 100, 1), n: total };
+  }
+
+  // A fresh RNG stream per trial keeps candidates paired even when one
+  // simulation consumes extra random draws after a card or goal.
+  function trialRng(seed, index) {
+    return makeRng((seed ^ Math.imul(index + 1, 0x9e3779b1)) >>> 0);
+  }
+
+  function pairedWinDifference(a, b) {
+    if (!a || !b || a.length !== b.length || !a.length) return null;
+    const n = a.length;
+    let sum = 0, sumSquares = 0, discordant = 0;
+    for (let i = 0; i < n; i++) {
+      const d = a[i] - b[i];
+      sum += d; sumSquares += d * d;
+      if (d !== 0) discordant++;
+    }
+    const delta = sum / n;
+    // Normal approximation is unstable when very few paired outcomes differ.
+    const se = n > 1 ? Math.sqrt(Math.max(0, (sumSquares - n * delta * delta) / (n - 1)) / n) : 0;
+    return { delta: U.roundTo(delta * 100, 1), n, discordant,
+      low: discordant >= 30 && se > 0 ? U.roundTo(Math.max(-100, (delta - 1.959963984540054 * se) * 100), 1) : null,
+      high: discordant >= 30 && se > 0 ? U.roundTo(Math.min(100, (delta + 1.959963984540054 * se) * 100), 1) : null };
+  }
+
+  function pickFormationFinalists(screening, perFormation = 2) {
+    const chosen = [], counts = new Map();
+    for (const entry of screening) {
+      const key = entry.cb.fk;
+      const count = counts.get(key) || 0;
+      if (count < perFormation) { chosen.push(entry); counts.set(key, count + 1); }
+    }
+    const saved = screening.find(x => x.cb.isWarRec);
+    if (saved && !chosen.includes(saved)) chosen.push(saved);
+    return chosen;
+  }
+
   function scaleSectorPow(pow, factor) {
     if (!pow || factor === 1) return pow;
     const out = {
@@ -862,8 +909,9 @@
     const { allStyles, isHome, neutral, oppFocus, oppStyle, missMul, goalMul, uCondOpts } = opts;
     const f9Opts = getEligibleFalseNineListMC(xi);
     const bestByStyle = [];
+    let screenedCount = 0;
     for (const st of allStyles) {
-      let best = null;
+      const best = [];
       for (const [line, pass] of LP_ALL_GRID) for (const marking of MARKINGS_ALL) for (const f9 of f9Opts) {
         const uPow = T.computeEngineSectorPower(xi, fk, {
           isHome, neutral, crowdOver70: true, style: st, marking,
@@ -873,14 +921,17 @@
           const sim = T.simulateMatchExpectation(uPow, oppPow, {
             isHome, neutral, focus, oppFocus, style: st, oppStyle, missMul, goalMul,
           });
-          if (!best || sim.winPct > best.winPct || (sim.winPct === best.winPct && sim.xPts > best.xPts)) {
-            best = { fk, xi, st, line, pass, focus, marking, falseNine: f9, uPow, xPts: sim.xPts, winPct: sim.winPct };
-          }
+          screenedCount++;
+          best.push({ fk, xi, st, line, pass, focus, marking, falseNine: f9, uPow, xPts: sim.xPts, winPct: sim.winPct });
+          best.sort((a, b) => (b.winPct - a.winPct) || (b.xPts - a.xPts));
+          if (best.length > 2) best.pop();
         }
       }
-      if (best) bestByStyle.push(best);
+      bestByStyle.push(...best);
     }
-    return bestByStyle.sort((a, b) => (b.winPct - a.winPct) || (b.xPts - a.xPts));
+    bestByStyle.sort((a, b) => (b.winPct - a.winPct) || (b.xPts - a.xPts));
+    bestByStyle.screenedCount = screenedCount;
+    return bestByStyle;
   }
 
   function sampleWeightedStyleMC(aiProbs, rnd) {
@@ -1002,7 +1053,6 @@
     const repLevel = U.safeInt(opts.repLevel, 3);
     const rotationMode = Boolean(opts.rotationMode);
     const baseMarking = normalizeMarkKeyMC(opts.marking || 'Heavy');
-    const rnd = makeRng(opts.seed || 20331130);
 
     const healthy = list.filter(p => !p.injured && !p.suspended && !p.natDuty).sort((a, b) => (b.force || 0) - (a.force || 0));
     const topPool = healthy.length >= 11 ? healthy.slice(0, 11) : list.slice(0, 11);
@@ -1037,6 +1087,8 @@
     const oppFormPool = ['4-3-3', '4-4-2', '4-2-3-1', '3-5-2', '5-3-2', '4-5-1', '3-2-2-3 WM', '3-4-1-2', '4-3-3 Tiki', '4-2-1-3 Gegen', '5-3-2 Catenaccio'];
 
     // Pre-generate jadwal lawan universal agar semua formasi diuji pada lawan yang sama (apple-to-apple!)
+    function makeScenarios(seedOffset) {
+    const rnd = makeRng((opts.seed || 20331130) ^ seedOffset);
     const scenarios = [];
     for (let it = 0; it < iterationsPerForm; it++) {
       const isHome = (it % 2 === 0);
@@ -1048,8 +1100,13 @@
       const oppRed = redProbForMC(oppBuilt.pow, 1.0);
       scenarios.push({ isHome, tier, oppStyle: oppBuilt.oppStyle, oppFocus: oppBuilt.oppFocus, oppPow: oppBuilt.pow, oppRed });
     }
+    return scenarios;
+    }
+    const scenarios = makeScenarios(0);
+    const validationScenarios = makeScenarios(0x3a8c7d21);
 
-    function simOnScenarios(xi, fk, cfg) {
+    function simOnScenarios(xi, fk, cfg, validate = false) {
+      const samples = validate ? validationScenarios : scenarios;
       const f9Id = cfg.falseNine ? cfg.falseNine.id : null;
       const uPowH = T.computeEngineSectorPower(xi, fk, {
         isHome: true, crowdOver70: true, style: cfg.st, marking: cfg.marking,
@@ -1063,15 +1120,17 @@
       });
       const uRed = uPowH.redProb !== undefined ? uPowH.redProb : redProbForMC(uPowH, 1.0);
       // Reuse the same seed for every candidate to reduce ranking noise.
-      const candidateRnd = makeRng((opts.seed || 20331130) ^ 0x51f15e);
+      const matchSeed = (opts.seed || 20331130) ^ 0x51f15e ^ (validate ? 0x2d4b6a71 : 0);
+      const winOutcomes = validate ? [] : null;
       let wins = 0, draws = 0, losses = 0, totGf = 0, totGa = 0, cs = 0, uReds = 0;
       const tierStats = [{ w: 0, n: 0 }, { w: 0, n: 0 }, { w: 0, n: 0 }];
-      for (let it = 0; it < scenarios.length; it++) {
-        const sc = scenarios[it];
+      for (let it = 0; it < samples.length; it++) {
+        const sc = samples[it];
         const uPow = sc.isHome ? uPowH : uPowA;
         const uRates = computeSideLanceRatesMC(uPow, sc.oppPow, sc.isHome, false, cfg.focus, cfg.st, 1.0);
         const oRates = computeSideLanceRatesMC(sc.oppPow, uPow, !sc.isHome, false, sc.oppFocus, sc.oppStyle, 1.0);
-        const res = simulateMatchOnceMC(uRates, oRates, uRed, sc.oppRed, candidateRnd);
+        const res = simulateMatchOnceMC(uRates, oRates, uRed, sc.oppRed, trialRng(matchSeed, it));
+        if (winOutcomes) winOutcomes.push(res.gf > res.ga ? 1 : 0);
         totGf += res.gf;
         totGa += res.ga;
         if (res.ga === 0) cs++;
@@ -1081,9 +1140,11 @@
         else if (res.gf === res.ga) draws++;
         else losses++;
       }
-      const N = scenarios.length;
+      const N = samples.length;
       return {
         winPct: U.roundTo((wins * 100) / N, 1),
+        winInterval95: winInterval(wins, N),
+        _winOutcomes: winOutcomes,
         drawPct: U.roundTo((draws * 100) / N, 1),
         lossPct: U.roundTo((losses * 100) / N, 1),
         xPts: U.roundTo((wins * 3 + draws) / N, 3),
@@ -1101,6 +1162,7 @@
     const screenedByForm = {};
     const rows = [];
     let universalCandidatesTested = 0;
+    let tacticalConfigsScreened = 0, validationCandidates = 0;
     for (const fk of formKeys) {
       const shortlisted = universalLineups[fk];
       const tested = [];
@@ -1109,11 +1171,15 @@
           allStyles, isHome: true, neutral: false, baseMarking,
           oppFocus: 'Center', oppStyle: 'Balanced', missMul: 1.0, uCondOpts: { cardMul: 1.0, captainId: opts.captainId },
         });
+        tacticalConfigsScreened += configs.screenedCount || 0;
         for (const cfg of configs) tested.push({ cfg, stats: simOnScenarios(candidateXi, fk, cfg) });
       }
       universalCandidatesTested += tested.length;
       tested.sort((a, b) => (b.stats.winPct - a.stats.winPct) || (b.stats.xPts - a.stats.xPts));
-      const bestCfg = tested[0]?.cfg || {
+      const validated = tested.slice(0, 2).map(t => ({ cfg: t.cfg, stats: simOnScenarios(t.cfg.xi, fk, t.cfg, true) }));
+      validationCandidates += validated.length;
+      validated.sort((a, b) => (b.stats.winPct - a.stats.winPct) || (b.stats.xPts - a.stats.xPts));
+      const bestCfg = validated[0]?.cfg || {
         fk, xi: xiMap[fk], st: 'Balanced', line: 'normal', pass: 'mixed', focus: 'Center', marking: baseMarking, falseNine: null,
       };
       const xi = bestCfg.xi;
@@ -1122,7 +1188,7 @@
       const fitInfo = (typeof T.classifyFormationFit === 'function')
         ? T.classifyFormationFit(xi.totalScore, maxScore)
         : { fitPct: 100, fitTier: 'great', fitLabel: 'Great Fit' };
-      const stats = tested[0]?.stats || simOnScenarios(xi, fk, bestCfg);
+      const stats = validated[0]?.stats || simOnScenarios(xi, fk, bestCfg, true);
       const lineLbl = bestCfg.line === 'high' ? 'Tinggi' : (bestCfg.line === 'low' ? 'Rendah' : 'Normal');
       const passLbl = bestCfg.pass === 'short' ? 'Pendek' : (bestCfg.pass === 'long' ? 'Panjang' : 'Campur');
       rows.push({
@@ -1146,6 +1212,8 @@
         bestMarking: bestCfg.marking,
         bestFalseNine: bestCfg.falseNine,
         winPct: stats.winPct,
+        winInterval95: stats.winInterval95,
+        _winOutcomes: stats._winOutcomes,
         drawPct: stats.drawPct,
         lossPct: stats.lossPct,
         xPts: stats.xPts,
@@ -1163,6 +1231,11 @@
       return (b.winPct - a.winPct) || (b.xPts - a.xPts);
     });
 
+    const comparison = rows.length > 1 ? {
+      first: rows[0].formation, second: rows[1].formation,
+      ...pairedWinDifference(rows[0]._winOutcomes, rows[1]._winOutcomes),
+    } : null;
+    for (const row of rows) delete row._winOutcomes;
     const topRow = rows[0] || null;
     const markingCompare = [];
     const styleRankTop = [];
@@ -1172,15 +1245,19 @@
         const ms = simOnScenarios(topXi, topRow.formation, {
           st: topRow.bestStyle, line: topRow.bestLine, pass: topRow.bestPass,
           focus: topRow.bestFocus, marking: mk, falseNine: topRow.bestFalseNine,
-        });
+        }, true);
         markingCompare.push({
           marking: mk, winPct: ms.winPct, drawPct: ms.drawPct, lossPct: ms.lossPct,
           xPts: ms.xPts, redPct: ms.redPct, xGF: ms.xGF, xGA: ms.xGA,
         });
       }
-      const topStyles = (screenedByForm[topRow.formation] || []).slice(0, 5);
+      const seenStyles = new Set();
+      const topStyles = (screenedByForm[topRow.formation] || []).filter(x => {
+        if (seenStyles.has(x.st)) return false;
+        seenStyles.add(x.st); return true;
+      }).slice(0, 5);
       for (const scfg of topStyles) {
-        const ss = simOnScenarios(topXi, topRow.formation, scfg);
+        const ss = simOnScenarios(topXi, topRow.formation, scfg, true);
         styleRankTop.push({
           style: scfg.st, styleFit: ss.styleFit,
           line: scfg.line, pass: scfg.pass,
@@ -1197,7 +1274,13 @@
     const t1 = (typeof performance !== 'undefined' && performance.now) ? performance.now() : Date.now();
     return {
       iterationsPerForm,
-      totalMatches: (universalCandidatesTested + markingCompare.length + styleRankTop.length) * iterationsPerForm,
+      totalMatches: (universalCandidatesTested + validationCandidates + markingCompare.length + styleRankTop.length) * iterationsPerForm,
+      formationsScreened: formKeys.length,
+      formationsValidated: rows.length,
+      comparison,
+      tacticalConfigsScreened,
+      monteCarloCandidates: universalCandidatesTested,
+      validationCandidates,
       lineupCandidatesTested: Object.values(universalLineups).reduce((n, x) => n + x.length, 0),
       elapsedMs: Math.round(t1 - t0),
       bestOverall: rows[0] || null,
@@ -1326,6 +1409,7 @@
     }
 
     const comboDefs = [];
+    let tacticalConfigsScreened = 0;
     const screenedByForm = {};
     for (const fk of candForms) {
       screenedByForm[fk] = [];
@@ -1334,6 +1418,7 @@
           allStyles, isHome, neutral, baseMarking,
           oppFocus, oppStyle: aiInfo.aiStyle, missMul, goalMul, uCondOpts,
         });
+        tacticalConfigsScreened += refined.screenedCount || 0;
         screenedByForm[fk].push(...refined);
         comboDefs.push(...refined);
       }
@@ -1347,8 +1432,16 @@
       const byId = new Map(list.map(p => [String(p.id), p]));
       const recItems = Array.isArray(recXi?.xi) ? recXi.xi : [];
       const ids = recItems.map(item => String(item?.player?.id));
+      const recPlayers = ids.map(id => byId.get(id));
+      const recForeign = recPlayers.filter(p => p && (foreignCap && typeof foreignCap === 'object'
+        ? T.isForeignForRule(p, foreignCap)
+        : Boolean(userCountry && p.nationality && p.nationality !== userCountry))).length;
+      const recCap = U.safeInt(xiAll[recForm].starterForeignCap, U.safeInt(opts.foreignCap, 7));
       const reusable = recXi?.formation === recForm && recItems.length === 11 && new Set(ids).size === 11
-        && ids.every(id => { const p = byId.get(id); return p && !p.injured && !p.suspended && !p.natDuty; });
+        && recPlayers.every(p => p && !p.injured && !p.suspended && !p.natDuty && (!excludeIds || !excludeIds.has(p.id)))
+        && recForeign <= recCap
+        && recPlayers.filter(p => String(p.pos || '').toUpperCase() === 'G').length === 1
+        && recItems.some((item, i) => item.sectorCode === 'G' && String(recPlayers[i].pos || '').toUpperCase() === 'G');
       const rXi = reusable ? { ...recXi, xi: recItems.map(item => ({ ...item, player: byId.get(String(item.player.id)) })) }
         : T.solveBestXi(list, recForm, foreignCap, userCountry, excludeIds, safeRotate, repLevel, true);
       const rSt = opts.recStyle || 'Balanced';
@@ -1384,7 +1477,10 @@
       rolledOppStyles[it] = sampleWeightedStyleMC(aiProbs, rnd);
     }
 
-    function simComboMc(cb) {
+    const validationStyleRng = makeRng((opts.seed || 20331201) ^ 0x3a8c7d21);
+    const validationOppStyles = Array.from({length: iterations}, () => sampleWeightedStyleMC(aiProbs, validationStyleRng));
+
+    function simComboMc(cb, validate = false) {
       const f9Id = cb.falseNine ? cb.falseNine.id : null;
       const uPowMC = T.computeEngineSectorPower(cb.xi, cb.fk, {
         isHome, neutral, crowdOver70: true, style: cb.st, marking: cb.marking,
@@ -1421,14 +1517,16 @@
         };
       }
 
-      const candidateRnd = makeRng((opts.seed || 20331201) ^ 0x51f15e);
+      const matchSeed = (opts.seed || 20331201) ^ 0x51f15e ^ (validate ? 0x2d4b6a71 : 0);
+      const winOutcomes = validate ? [] : null;
       let wins = 0, draws = 0, losses = 0, totGf = 0, totGa = 0, cs = 0, btts = 0, uReds = 0, oReds = 0;
       const scoreCounts = Object.create(null);
 
       for (let it = 0; it < iterations; it++) {
-        const ost = rolledOppStyles[it];
+        const ost = validate ? validationOppStyles[it] : rolledOppStyles[it];
         const pr = pairRates[ost];
-        const mRes = simulateMatchOnceMC(pr.u, pr.o, uRed, pr.oRed, candidateRnd, opts.repLevel, oppXi.repLevel, pr.secondHalfRates);
+        const mRes = simulateMatchOnceMC(pr.u, pr.o, uRed, pr.oRed, trialRng(matchSeed, it), opts.repLevel, oppXi.repLevel, pr.secondHalfRates);
+        if (winOutcomes) winOutcomes.push(mRes.gf > mRes.ga ? 1 : 0);
         totGf += mRes.gf;
         totGa += mRes.ga;
         if (mRes.ga === 0) cs++;
@@ -1467,6 +1565,8 @@
         avgScore: cb.xi.avgScore,
         wrongFootCount: cb.xi.wrongFootCount,
         winPct: U.roundTo((wins * 100) / iterations, 1),
+        winInterval95: winInterval(wins, iterations),
+        _winOutcomes: winOutcomes,
         drawPct: U.roundTo((draws * 100) / iterations, 1),
         lossPct: U.roundTo((losses * 100) / iterations, 1),
         xPts: U.roundTo((wins * 3 + draws) / iterations, 3),
@@ -1480,11 +1580,24 @@
       };
     }
 
-    const results = comboDefs.map(simComboMc);
+    const screening = comboDefs.map(cb => ({ cb, result: simComboMc(cb) }));
+    screening.sort((a, b) => (b.result.winPct - a.result.winPct) || (b.result.xPts - a.result.xPts));
+    const finalists = pickFormationFinalists(screening);
+    const results = finalists.map(x => simComboMc(x.cb, true));
     results.sort((a, b) => (b.winPct - a.winPct) || (b.xPts - a.xPts));
     const warRecMc = results.find(r => r.isWarRec) || null;
     const best = results[0] || null;
-    const top6 = results.slice(0, 6);
+    // Show the strongest validated candidate from every formation.
+    const seenForms = new Set();
+    const formationResults = results.filter(r => {
+      if (seenForms.has(r.formation)) return false;
+      seenForms.add(r.formation); return true;
+    });
+    const comparison = formationResults.length > 1 ? {
+      first: formationResults[0].formation, second: formationResults[1].formation,
+      ...pairedWinDifference(formationResults[0]._winOutcomes, formationResults[1]._winOutcomes),
+    } : null;
+    for (const result of results) delete result._winOutcomes;
 
     const markingCompare = [];
     const styleCompareMc = [];
@@ -1494,16 +1607,20 @@
         const ms = simComboMc({
           fk: best.formation, xi: bestXi, st: best.style, line: best.line, pass: best.pass,
           focus: best.focus, marking: mk, falseNine: best.falseNine, isWarRec: false,
-        });
+        }, true);
         markingCompare.push({
           marking: mk, winPct: ms.winPct, drawPct: ms.drawPct, lossPct: ms.lossPct,
           xPts: ms.xPts, redPct: ms.redPct, xGF: ms.xGF, xGA: ms.xGA,
         });
       }
       const selectedIds = bestXi.xi.map(x => x.player.id).join('|');
-      const topStCands = (screenedByForm[best.formation] || []).filter(x => x.xi.xi.map(y => y.player.id).join('|') === selectedIds).slice(0, 5);
+      const styleSeen = new Set();
+      const topStCands = (screenedByForm[best.formation] || []).filter(x => {
+        if (x.xi.xi.map(y => y.player.id).join('|') !== selectedIds || styleSeen.has(x.st)) return false;
+        styleSeen.add(x.st); return true;
+      }).slice(0, 5);
       for (const scb of topStCands) {
-        const ss = simComboMc(scb);
+        const ss = simComboMc(scb, true);
         styleCompareMc.push({
           style: ss.style, styleFit: ss.styleFit, lineLabel: ss.lineLabel, passLabel: ss.passLabel,
           focus: ss.focus, marking: ss.marking,
@@ -1517,13 +1634,18 @@
     return {
       iterations,
       combosTested: comboDefs.length,
+      tacticalConfigsScreened,
+      lineupCandidatesTested: Object.values(matchupLineups).reduce((n, x) => n + x.length, 0),
+      finalistCount: finalists.length,
       formationsScreened: candForms.length,
-      searchScope: 'all-formations-multiple-lineups-one-candidate-per-style',
+      formationsValidated: formationResults.length,
+      comparison,
+      searchScope: 'all-formations-multiple-lineups-two-candidates-per-style-independent-validation',
       elapsedMs: Math.round(t1 - t0),
       aiStyleProbs: aiProbs,
       best,
       warRecMc,
-      candidates: top6,
+      candidates: formationResults,
       markingCompare,
       styleCompareMc,
     };
@@ -1535,6 +1657,9 @@
 
   LF.quant = {
     makeRng,
+    winInterval,
+    pairedWinDifference,
+    pickFormationFinalists,
     fastGoalMultiplier,
     fastMatchXg,
     sampleFastPoisson,

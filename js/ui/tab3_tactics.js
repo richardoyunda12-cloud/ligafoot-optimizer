@@ -112,6 +112,9 @@ function renderTab3UniversalMcResult(res) {
           <div class="mono" style="margin-top:4px;font-size:12px">
             Win <b class="c-green">${best.winPct}%</b> (Seri ${best.drawPct}% · Kalah ${best.lossPct}%) · xPts <b>${best.xPts}</b> · 🟥 <b>${best.redPct ?? '-'}%</b> · Lemah <b class="c-green">${best.vsWeakWin}%</b> · Sepadan <b class="c-sky">${best.vsEqualWin}%</b> · Kuat <b class="c-amber">${best.vsStrongWin}%</b>
           </div>
+          ${best.winInterval95 ? `<div class="c-muted" style="font-size:10.5px">Rentang sampling kira-kira 95%: ${best.winInterval95.low}-${best.winInterval95.high}% (${best.winInterval95.n} validasi terpisah). Belum mencakup kesalahan model atau ketidakpastian pemilihan kandidat; selisih tipis belum tentu berarti.</div>` : ''}
+          ${res.comparison ? `<div class="c-muted" style="font-size:10.5px">Selisih Win ${esc(fmtForm(res.comparison.first))} vs ${esc(fmtForm(res.comparison.second))}: ${res.comparison.delta} poin. ${res.comparison.low == null ? 'Rentang selisih belum stabil pada sampel ini.' : `Rentang perkiraan 95%: ${res.comparison.low} sampai ${res.comparison.high} poin.`} Rentang tidak menghitung bias pemilihan dan kesalahan model.</div>` : ''}
+          <div class="c-muted" style="font-size:10.5px">Cakupan: ${res.formationsScreened || 0} formasi (${res.formationsValidated || 0} divalidasi), ${res.lineupCandidatesTested || 0} kandidat XI, ${res.tacticalConfigsScreened || 0} kombinasi disaring, ${res.monteCarloCandidates || 0} kandidat Monte Carlo, ${res.validationCandidates || 0} validasi. Formasi kustom yang diuji adalah formasi aktif pada save.</div>
           ${greatNote}
           ${sectorNote}
         </div>

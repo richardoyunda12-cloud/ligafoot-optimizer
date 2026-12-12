@@ -95,6 +95,9 @@ function renderWarRoomMcResult(res, oppName, isRotate, fx, viewWin) {
           <div class="mono" style="margin-top:3px;font-size:11.5px">
             MC Win <b class="c-green">${b.winPct}%</b> (${b.drawPct}D/${b.lossPct}L) · xPts <b>${b.xPts}</b> · CS <b class="c-sky">${b.csPct}%</b> · BTTS <b>${b.bttsPct}%</b> · 🟥 <b>${b.redPct ?? '-'}%</b> (Lawan ${b.oppRedPct ?? '-'}%)
           </div>
+          ${b.winInterval95 ? `<div class="c-muted" style="font-size:10.5px">Rentang sampling 95%: ${b.winInterval95.low}-${b.winInterval95.high}% (${b.winInterval95.n} validasi terpisah). Rentang ini tidak mencakup kesalahan model atau pemilihan kandidat; selisih tipis belum tentu berarti.</div>` : ''}
+          ${res.comparison ? `<div class="c-muted" style="font-size:10.5px">Selisih Win ${esc(fmtForm(res.comparison.first))} vs ${esc(fmtForm(res.comparison.second))}: ${res.comparison.delta} poin. ${res.comparison.low == null ? 'Rentang selisih belum stabil pada sampel ini.' : `Rentang perkiraan 95%: ${res.comparison.low} sampai ${res.comparison.high} poin.`} Rentang tidak menghitung bias pemilihan dan kesalahan model.</div>` : ''}
+          <div class="c-muted" style="font-size:10.5px">Cakupan: ${res.formationsScreened || 0} formasi (${res.formationsValidated || 0} divalidasi), ${res.lineupCandidatesTested || 0} kandidat XI, ${res.tacticalConfigsScreened || 0} kombinasi disaring, ${res.combosTested || 0} kandidat Monte Carlo; ${res.finalistCount || 0} divalidasi ulang. Formasi kustom yang diuji adalah formasi aktif pada save.</div>
           ${topScStr ? `<div class="c-muted mono" style="margin-top:2px;font-size:10.5px">Skor Tersering: ${topScStr}</div>` : ''}
           ${parityLine}
         </div>
