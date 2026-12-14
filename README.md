@@ -1,4 +1,4 @@
-# LigaFoot Optimizer v8.28.3 — Web App & PWA
+# LigaFoot Optimizer v8.28.5 — Web App & PWA
 
 Optimizer 360° untuk **LigaFoot Manager** (menggunakan sebagian aturan yang diperiksa terhadap bytecode OTA 3.1.0) yang berjalan **100% lokal di browser HP/PC tanpa backend server** dan mendukung mode **offline (PWA)**.
 
@@ -30,7 +30,7 @@ Klasemen membaca skor historis pada save dan memakai aturan kompetisi yang terse
 
 ## Cakupan model pertandingan
 
-Acuan bytecode aktif adalah OTA 3.1.0 `01a27295-f36a-7603-833c-e36d988546be`. Pemeriksaan konstanta dan pengujian end-to-end dijalankan terhadap OTA ini; sebagian fixture bytecode berasal dari versi sebelumnya. Tes `scripts/test_match_alignment.cjs` membandingkan bagian aturan yang diekstrak dengan bytecode, termasuk bobot AI, score brake, kapten/instruksi, energi dan penyesuaian peluang gol. Tes ini bukan replay pertandingan penuh.
+Acuan bytecode aktif adalah OTA 3.1.0 `01a273a4-f129-7461-8154-e25579ccada1`. Pemeriksaan konstanta dan pengujian end-to-end dijalankan terhadap OTA ini; sebagian fixture bytecode berasal dari versi sebelumnya. Tes `scripts/test_match_alignment.cjs` membandingkan bagian aturan yang diekstrak dengan bytecode, termasuk bobot AI, score brake, kapten/instruksi, energi dan penyesuaian peluang gol. Tes ini bukan replay pertandingan penuh.
 
 Game memiliki beberapa jalur: `simulateMatchLight` (#22239) memakai `simulateLances`, sedangkan `simulateAIMatchFast` (#22426) memakai model xG `matchXg` (#22423) dan generator kejadian tersendiri. Optimizer memakai model analitik dan Monte Carlo buatan sendiri untuk membandingkan kandidat pertandingan pengguna; keduanya bukan implementasi identik salah satu jalur tersebut. Pada proyeksi liga, laga AI melawan AI memakai rumus xG dan undian Poisson jalur cepat bila perkiraan XI tersedia. XI tersebut hasil pemilihan optimizer, bukan prediksi pasti XI otomatis game; cuaca dan kondisi yang tidak tersedia memakai nilai bawaan.
 

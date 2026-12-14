@@ -71,6 +71,10 @@ def run_ota_cache_migration_check(browser, url):
         const tx = db.transaction('kv', 'readwrite'), store = tx.objectStore('kv');
         store.put({players:{stale:{name:'Old database'}},clubs:{}}, 'static_db_v' + (dbVersion - 1));
         store.put({data:{meta:{teamName:'Old dashboard'}}}, 'last_dashboard_v' + (dashVersion - 1));
+        // Also seed SAME-KEY stale OTA/DB identity to verify OTA_ID check catches stale mobile caches even without key bump
+        store.put({players:{staleSameKey:{name:'Stale same-key'}},clubs:{}}, 'static_db_v' + dbVersion);
+        store.put({playersCount:1,clubsCount:0,otaId:'01a263f4-stale',dbId:'stale-db'}, 'static_db_meta_v' + dbVersion);
+        store.put({data:{meta:{teamName:'Stale same-key dashboard'}},otaId:'01a263f4-stale',dbKey:'static_db_v' + dbVersion}, 'last_dashboard_v' + dashVersion);
         store.put({sentinel:'preserved'}, 'history_snapshots_v1');
         tx.oncomplete = resolve; tx.onerror = () => reject(tx.error);
       });
@@ -79,13 +83,17 @@ def run_ota_cache_migration_check(browser, url):
     page.goto(url, wait_until='domcontentloaded')
     page.wait_for_function("() => document.getElementById('db-status-badge').textContent.includes('SIAP')", timeout=30000)
     result = page.evaluate("""async () => ({
-      db: (await LFStorage.getStaticDb()).players.stale || null,
+      dbOld: (await LFStorage.getStaticDb()).players.stale || null,
+      dbSameStale: (await LFStorage.getStaticDb()).players.staleSameKey || null,
+      meta: await LFStorage.getStaticDbMeta(),
+      otaId: LFStorage.KEYS.OTA_ID,
       dashboard: await LFStorage.getLastDashboard(),
       history: await LFStorage.getHistory()
     })""")
-    assert result['db'] is None and result['dashboard'] is None, 'Cache OTA lama tidak boleh dipakai'
+    assert result['dbOld'] is None and result['dbSameStale'] is None and result['dashboard'] is None, 'Cache OTA lama tidak boleh dipakai'
+    assert result['meta'] and result['meta'].get('otaId') == result['otaId'], 'Meta DB harus cocok dengan KEYS.OTA_ID aktif'
     assert result['history'].get('sentinel') == 'preserved', 'History tidak boleh terhapus saat migrasi cache'
-    print('  OTA cache migration PASS: database baru, dashboard lama tidak dipakai, history tetap ada.')
+    print('  OTA cache migration PASS: database baru, same-key stale dibuang, history tetap ada.')
     ctx.close()
 
 
@@ -109,7 +117,7 @@ def run_drive_timeout_check(browser, url):
       };
     })();""")
     page.goto(url, wait_until='domcontentloaded')
-    page.wait_for_function("() => window.LFApp && window.LFGDrive")
+    page.wait_for_function("() => window.LFApp && window.LFGDrive && (document.getElementById('db-status-badge')?.textContent || '').includes('SIAP')", timeout=30000)
     page.evaluate("() => { LFApp.syncGoogleDrive(true,{force:true}); LFApp.syncGoogleDrive(true,{force:true}); }")
     page.wait_for_selector('#drive-progress:not(.app-hidden)', timeout=5000)
     assert page.locator('#drive-progress').evaluate("el => { const r = el.getBoundingClientRect(); return r.top >= 0 && r.bottom <= innerHeight; }"), 'Progress Drive harus terlihat dalam layar HP'

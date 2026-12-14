@@ -350,7 +350,7 @@ def run_checks(hasm_path):
         if not deep_close(expected, actual):
             mismatches.append(f"{label}: hasm={expected!r} != js={actual!r}")
 
-    for req_key in ("econ_mod", "value_mod", "mood_mod", "match_mod", "injury_tier", "squad_moods", "adapt_mod", "skill_mod", "free_lock_mod"):
+    for req_key in ("econ_mod", "value_mod", "mood_mod", "match_mod", "injury_tier", "squad_moods", "age_cap_frac", "age_cap_mod", "adapt_mod", "skill_mod", "free_lock_mod"):
         if not locs.get(req_key):
             mismatches.append(f"locate.{req_key}: tidak ditemukan di {os.path.basename(hasm_path)}")
 
@@ -441,57 +441,80 @@ def run_checks(hasm_path):
         for sv in s_mood.values():
             if sv == 0.5:
                 unhappy_g = 0.5
-    if unhappy_g is not None:
+    if unhappy_g is None:
+        mismatches.append("missing.mood.UNHAPPY_GROWTH: konstanta wajib tidak ditemukan")
+    else:
         chk("UNHAPPY_GROWTH", unhappy_g, js_cfg.get("UNHAPPY_GROWTH"))
     jm = js_cfg.get("MOOD_CFG") or {}
-    if 0.25 in mood_nums and 0.4 in mood_nums:
+    if not (0.25 in mood_nums and 0.6 in mood_nums and 0.35 in mood_nums and 0.15 in mood_nums and 0.4 in s_mood.values()):
+        mismatches.append("missing.mood.MOOD_CFG: konstanta wajib squadMoods/mood_mod tidak ditemukan")
+    else:
         chk("MOOD_CFG.starterQuota", 0.25, jm.get("starterQuota"))
         chk("MOOD_CFG.explicitStarterQuota", 0.40, jm.get("explicitStarterQuota"))
         chk("MOOD_CFG.happyTop", 0.60, jm.get("happyTop"))
         chk("MOOD_CFG.happySub", 0.35, jm.get("happySub"))
         chk("MOOD_CFG.happyRes", 0.15, jm.get("happyRes"))
 
-    # 6. AUCTION_CFG & Match FX (homeMid / homeShot)
-    if isinstance(m_econ.get("AUCTION_CFG"), dict):
-        chk("AUCTION_MAX_MUL", m_econ["AUCTION_CFG"].get("maxPct"), js_cfg.get("AUCTION_MAX_MUL"))
+    # 6. AUCTION & Match FX (homeMid / homeShot)
+    auct = m_freelock.get("AUCTION") or m_econ.get("AUCTION")
+    if not isinstance(auct, dict):
+        mismatches.append("missing.econ.AUCTION: konstanta wajib tidak ditemukan")
+    else:
+        chk("AUCTION_MAX_MUL", auct.get("maxPct"), js_cfg.get("AUCTION_MAX_MUL"))
     fx = m_match.get("FX")
     if isinstance(fx, dict):
         chk("MATCH_HOME_MID", fx.get("homeMid"), js_cfg.get("MATCH_HOME_MID"))
         chk("MATCH_HOME_SHOT", fx.get("homeShot"), js_cfg.get("MATCH_HOME_SHOT"))
-        if isinstance(fx.get("shoutRepeat"), list):
+        if not isinstance(fx.get("shoutRepeat"), list):
+            mismatches.append("missing.match.FX.shoutRepeat: konstanta wajib tidak ditemukan")
+        else:
             chk("SHOUT_DECAY", fx["shoutRepeat"], js_cfg.get("SHOUT_DECAY"))
-        if isinstance(fx.get("line"), dict):
+        if not isinstance(fx.get("line"), dict):
+            mismatches.append("missing.match.FX.line: konstanta wajib tidak ditemukan")
+        else:
             js_line = js_cfg.get("MATCH_LINE_MUL") or {}
             for lk in ("low", "high"):
-                if isinstance(fx["line"].get(lk), list):
+                if not isinstance(fx["line"].get(lk), list):
+                    mismatches.append(f"missing.match.FX.line.{lk}: konstanta wajib tidak ditemukan")
+                else:
                     chk(f"MATCH_LINE_MUL.{lk}", fx["line"][lk], js_line.get(lk))
-        if isinstance(fx.get("pass"), dict):
+        if not isinstance(fx.get("pass"), dict):
+            mismatches.append("missing.match.FX.pass: konstanta wajib tidak ditemukan")
+        else:
             js_pass = js_cfg.get("MATCH_PASS_MUL") or {}
             for pk in ("short", "long"):
-                if isinstance(fx["pass"].get(pk), list):
+                if not isinstance(fx["pass"].get(pk), list):
+                    mismatches.append(f"missing.match.FX.pass.{pk}: konstanta wajib tidak ditemukan")
+                else:
                     chk(f"MATCH_PASS_MUL.{pk}", fx["pass"][pk], js_pass.get(pk))
 
     # 7. AGE_CAP_FRACTION (#19413 ageCapFraction) & AHEAD_OF_AGE_RATE (#19424)
     m_age_cap, s_age_cap = parse_span("age_cap_mod")
     age_cap_nums = consts_span("age_cap_frac")
     js_ac = js_cfg.get("AGE_CAP_FRACTION") or {}
-    if age_cap_nums:
+    if not age_cap_nums:
+        mismatches.append("missing.age_cap_frac: konstanta wajib tidak ditemukan")
+    else:
         chk("AGE_CAP_FRACTION.max17", 0.66 if 0.66 in age_cap_nums else None, js_ac.get("max17"))
+    arr_match = None
     if locs.get("age_cap_frac"):
         s_i, e_i, _ = locs["age_cap_frac"]
-        arr_match = None
         for ln in lines[s_i:e_i]:
             if "NewArrayWithBuffer" in ln and "# Array:" in ln:
                 mm = re.search(r"# Array:\s*(.+)$", ln)
                 if mm:
                     arr_match = parse_js_literal(mm.group(1))
                     break
-        if arr_match is not None:
-            chk("AGE_CAP_FRACTION.byAge", arr_match, js_ac.get("byAge"))
+    if arr_match is None:
+        mismatches.append("missing.age_cap_frac.byAge: tabel byAge tidak ditemukan")
+    else:
+        chk("AGE_CAP_FRACTION.byAge", arr_match, js_ac.get("byAge"))
     ahead_val = m_age_cap.get("AHEAD_OF_AGE_RATE")
     if ahead_val is None and 0.5 in s_age_cap.values():
         ahead_val = 0.5
-    if ahead_val is not None:
+    if ahead_val is None:
+        mismatches.append("missing.age_cap_mod.AHEAD_OF_AGE_RATE: konstanta wajib tidak ditemukan")
+    else:
         chk("AHEAD_OF_AGE_RATE", ahead_val, js_cfg.get("AHEAD_OF_AGE_RATE"))
 
     # 8. OTA 3.0.2 Economy Constants (Renewal windows, Sponsor Renew, SAF Deal)
@@ -511,9 +534,13 @@ def run_checks(hasm_path):
             chk(js_k, m_econ.get(bc_k), js_cfg.get(js_k))
     bc_saf = m_econ.get("SAF_DEAL")
     js_saf = js_cfg.get("SAF_DEAL") or {}
-    if isinstance(bc_saf, dict):
+    if not isinstance(bc_saf, dict):
+        mismatches.append("missing.econ.SAF_DEAL: konstanta wajib tidak ditemukan")
+    else:
         for sk in ("seasons", "share", "needHits"):
-            if sk in bc_saf:
+            if sk not in bc_saf:
+                mismatches.append(f"missing.econ.SAF_DEAL.{sk}: konstanta wajib tidak ditemukan")
+            else:
                 chk(f"SAF_DEAL.{sk}", bc_saf.get(sk), js_saf.get(sk))
 
     # 9. Step 4/5/6 OTA 3.1.0 Constants (Skill, Adapt, Free Lock, Early Goal Comp)

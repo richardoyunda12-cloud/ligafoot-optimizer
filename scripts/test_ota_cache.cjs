@@ -35,6 +35,35 @@ async function main() {
   const metaVersion = Number(storage.match(/STATIC_DB_META:\s*'static_db_meta_v(\d+)'/)[1]);
   const dashVersion = Number(storage.match(/LAST_DASHBOARD:\s*'last_dashboard_v(\d+)'/)[1]);
   assert(dbVersion >= 25 && dbVersion === metaVersion && dashVersion >= 31);
-  console.log('PASS: OTA cache migration and fail-closed shell installation');
+
+  // Verify OTA_ID & DB_ID identity checks in storage.js reject stale same-key DB & dashboard caches
+  const freshPayload = JSON.stringify({ v: 2, otaId: null, clubs: { c1: ['C1'] }, players: { fresh: ['Fresh'] } });
+  let fetchCount = 0;
+  const stBox = {
+    URL, Promise, TextDecoder,
+    Response: class { constructor(s) { this._s = s; } async text() { return this._s; } },
+    fetch: async () => {
+      fetchCount++;
+      const bytes = new TextEncoder().encode(freshPayload);
+      return { ok: true, arrayBuffer: async () => bytes.buffer };
+    },
+  };
+  stBox.window = stBox;
+  vm.runInContext(storage, vm.createContext(stBox));
+  const ST = stBox.LFStorage;
+  assert(ST.KEYS.OTA_ID && ST.KEYS.DB_ID, 'KEYS.OTA_ID and KEYS.DB_ID must exist');
+  await ST.saveStaticDb({ players: { staleSameKey: ['Old'] }, clubs: {} }, { otaId: 'old-ota-id', dbId: 'old-db-id' });
+  await ST.saveLastDashboard({ meta: { teamName: 'Old' } }, { otaId: 'old-ota-id' });
+  await ST.saveHistory({ t1: { '2030-01-01': { budget: 1 } } });
+  assert.strictEqual(await ST.getLastDashboard(), null, 'Stale OTA dashboard under same key must be rejected');
+  const ensured = await ST.ensureStaticDb('data/static_db.min.json.gz');
+  assert.strictEqual(fetchCount, 1, 'Stale OTA DB under same key must trigger network refresh');
+  assert.strictEqual(ensured.fromCache, false);
+  assert.ok(ensured.db.players.fresh && !ensured.db.players.staleSameKey, 'Fresh DB must replace stale same-key DB');
+  const ensured2 = await ST.ensureStaticDb('data/static_db.min.json.gz');
+  assert.strictEqual(ensured2.fromCache, true, 'Matching OTA/DB identity should use cache on second read');
+  assert.ok((await ST.getHistory()).t1, 'History must remain preserved');
+
+  console.log('PASS: OTA cache migration, identity verification, and fail-closed shell installation');
 }
 main().catch(e=>{console.error(e);process.exitCode=1;});

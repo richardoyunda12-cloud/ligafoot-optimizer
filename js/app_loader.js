@@ -258,9 +258,10 @@
       cachedStaticDb = res.db;
       const pCnt = (res.meta && res.meta.playersCount) || Object.keys(res.db.players || {}).length;
       const cCnt = (res.meta && res.meta.clubsCount) || Object.keys(res.db.clubs || {}).length;
+      const otaTag = (res.meta && res.meta.otaId) ? ` · OTA ${String(res.meta.otaId).slice(0, 8)}` : '';
       updateDbBadge(
-        'ready',
-        `${pCnt.toLocaleString('id-ID')} pemain & ${cCnt.toLocaleString('id-ID')} klub tersimpan di HP (${res.fromCache ? 'cache offline' : 'baru diunduh'}).`
+        res.staleFallback ? 'missing' : 'ready',
+        `${pCnt.toLocaleString('id-ID')} pemain & ${cCnt.toLocaleString('id-ID')} klub tersimpan di HP (${res.staleFallback ? 'cache lama offline' : (res.fromCache ? 'cache offline' : 'baru diunduh')}${otaTag}).`
       );
       return cachedStaticDb;
     } catch (err) {

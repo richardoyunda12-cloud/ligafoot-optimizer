@@ -14,9 +14,11 @@
   const STORE_NAME = 'kv';
 
   const KEYS = {
-    STATIC_DB: 'static_db_v26',
-    STATIC_DB_META: 'static_db_meta_v26',
-    LAST_DASHBOARD: 'last_dashboard_v32',
+    OTA_ID: '01a273a4-f129-7461-8154-e25579ccada1',
+    DB_ID: '01a273a4-db27',
+    STATIC_DB: 'static_db_v27',
+    STATIC_DB_META: 'static_db_meta_v27',
+    LAST_DASHBOARD: 'last_dashboard_v33',
     HISTORY: 'history_snapshots_v1',
   };
 
@@ -121,6 +123,42 @@
     return JSON.parse(text);
   }
 
+  async function idbAllKeys() {
+    const db = await openDb();
+    if (!db) return Array.from(memStore.keys());
+    return new Promise((resolve) => {
+      try {
+        const tx = db.transaction(STORE_NAME, 'readonly');
+        const store = tx.objectStore(STORE_NAME);
+        if (typeof store.getAllKeys === 'function') {
+          const req = store.getAllKeys();
+          req.onsuccess = () => resolve(Array.isArray(req.result) ? req.result : []);
+          req.onerror = () => resolve(Array.from(memStore.keys()));
+        } else {
+          resolve(Array.from(memStore.keys()));
+        }
+      } catch (_) {
+        resolve(Array.from(memStore.keys()));
+      }
+    });
+  }
+
+  async function cleanupStaleCaches(preserveHistory = true) {
+    const allKeys = await idbAllKeys();
+    const keep = new Set([KEYS.STATIC_DB, KEYS.STATIC_DB_META, KEYS.LAST_DASHBOARD]);
+    if (preserveHistory) keep.add(KEYS.HISTORY);
+    let deleted = 0;
+    for (const k of allKeys) {
+      const sk = String(k || '');
+      if (keep.has(sk)) continue;
+      if (/^(static_db|static_db_meta|last_dashboard)_v\d+$/.test(sk)) {
+        await idbDel(sk);
+        deleted++;
+      }
+    }
+    return deleted;
+  }
+
   async function saveStaticDb(dbObj, meta = {}) {
     const playersCnt = dbObj && dbObj.players ? Object.keys(dbObj.players).length : 0;
     const clubsCnt = dbObj && dbObj.clubs ? Object.keys(dbObj.clubs).length : 0;
@@ -130,6 +168,8 @@
       savedAt: new Date().toISOString(),
       source: meta.source || 'network',
       version: meta.version || 'v1',
+      otaId: meta.otaId || (dbObj && dbObj.otaId) || KEYS.OTA_ID,
+      dbId: meta.dbId || (dbObj && dbObj.dbId) || KEYS.DB_ID,
     };
     await idbSet(KEYS.STATIC_DB, dbObj);
     await idbSet(KEYS.STATIC_DB_META, metaPayload);
@@ -145,30 +185,59 @@
   }
 
   /**
-   * Muat Static DB: cek cache IndexedDB dulu; jika belum ada, unduh dari
-   * `data/static_db.min.json.gz` lalu simpan ke IndexedDB agar selanjutnya offline 0 MB!
+   * Muat Static DB: cek cache IndexedDB + kecocokan identitas OTA/DB terlebih dahulu;
+   * jika kosong atau berasal dari OTA/DB lama, unduh ulang dari server agar tidak memakai DB basi.
    */
   async function ensureStaticDb(url = 'data/static_db.min.json.gz', onProgress = null, forceRefresh = false) {
     const prog = (msg) => { if (typeof onProgress === 'function') onProgress(msg); };
+    let staleCached = null;
+    let staleMeta = null;
     if (!forceRefresh) {
       const cached = await getStaticDb();
       if (cached && cached.players && Object.keys(cached.players).length > 0) {
         const meta = await getStaticDbMeta();
-        prog(`Database statis siap dari cache lokal (${(meta && meta.playersCount) || Object.keys(cached.players).length} pemain).`);
-        return { db: cached, meta, fromCache: true };
+        const metaOta = (meta && meta.otaId) || '';
+        const dbOta = cached.otaId || '';
+        const otaMatch = metaOta === KEYS.OTA_ID && (!dbOta || dbOta === KEYS.OTA_ID);
+        const dbIdMatch = Boolean(meta && meta.dbId === KEYS.DB_ID);
+        if (otaMatch && dbIdMatch) {
+          await cleanupStaleCaches(true);
+          prog(`Database statis siap dari cache lokal (${(meta && meta.playersCount) || Object.keys(cached.players).length} pemain · OTA ${KEYS.OTA_ID.slice(0, 8)}).`);
+          return { db: cached, meta, fromCache: true };
+        }
+        staleCached = cached;
+        staleMeta = meta;
+        prog('Terdeteksi cache database OTA lama — memperbarui database terbaru...');
       }
     }
 
-    prog('Mengunduh database statis (sekali saja, ~2–3 MB)...');
-    const resp = await fetch(url, { cache: 'no-cache' });
-    if (!resp.ok) {
-      throw new Error(`HTTP ${resp.status} saat mengunduh ${url}`);
+    await cleanupStaleCaches(true);
+    prog('Mengunduh database statis terbaru (~2–3 MB)...');
+    let resp;
+    try {
+      resp = await fetch(url, { cache: 'no-cache' });
+      if (!resp.ok) {
+        throw new Error(`HTTP ${resp.status} saat mengunduh ${url}`);
+      }
+    } catch (netErr) {
+      if (staleCached) {
+        prog('⚠️ Offline saat pembaruan DB — memakai sementara cache lama hingga terhubung internet.');
+        return { db: staleCached, meta: { ...(staleMeta || {}), staleFallback: true }, fromCache: true, staleFallback: true };
+      }
+      throw netErr;
     }
     const buf = await resp.arrayBuffer();
     prog('Mengekstrak database statis di browser...');
     const dbObj = await decompressGzipToJson(buf);
+    if (dbObj && dbObj.otaId && dbObj.otaId !== KEYS.OTA_ID) {
+      console.warn('[LFStorage] otaId payload DB tidak sama dengan KEYS.OTA_ID:', dbObj.otaId, KEYS.OTA_ID);
+    }
     prog('Menyimpan cache database ke IndexedDB HP...');
-    const meta = await saveStaticDb(dbObj, { source: url });
+    const meta = await saveStaticDb(dbObj, {
+      source: url,
+      otaId: (dbObj && dbObj.otaId) || KEYS.OTA_ID,
+      dbId: (dbObj && dbObj.dbId) || KEYS.DB_ID,
+    });
     return { db: dbObj, meta, fromCache: false };
   }
 
@@ -215,12 +284,21 @@
       fileName: fileMeta.fileName || 'ligafoot_slot1.ligafoot',
       source: fileMeta.source || 'local',
       gdriveMeta: fileMeta.gdriveMeta || null,
+      otaId: fileMeta.otaId || KEYS.OTA_ID,
+      dbKey: KEYS.STATIC_DB,
+      appVersion: (dataObj && dataObj.meta && dataObj.meta.version) || '',
       savedAt: new Date().toISOString(),
     });
   }
 
-  async function getLastDashboard() {
-    return idbGet(KEYS.LAST_DASHBOARD);
+  async function getLastDashboard(expectedOtaId = KEYS.OTA_ID) {
+    const rec = await idbGet(KEYS.LAST_DASHBOARD);
+    if (!rec || !rec.data) return null;
+    if (expectedOtaId && (rec.otaId !== expectedOtaId || rec.dbKey !== KEYS.STATIC_DB)) {
+      await idbDel(KEYS.LAST_DASHBOARD);
+      return null;
+    }
+    return rec;
   }
 
   async function clearLastDashboard() {
@@ -251,20 +329,14 @@
     await idbDel(KEYS.STATIC_DB);
     await idbDel(KEYS.STATIC_DB_META);
     await idbDel(KEYS.LAST_DASHBOARD);
-    await idbDel('last_dashboard_v28');
-    await idbDel('last_dashboard_v28');
-    await idbDel('static_db_v22');
-    await idbDel('static_db_meta_v22');
-    await idbDel('last_dashboard_v28');
-    await idbDel('static_db_v22');
-    await idbDel('static_db_meta_v22');
-    await idbDel('last_dashboard_v28');
+    await cleanupStaleCaches(true);
   }
 
   root.LFStorage = {
     KEYS,
     hasIndexedDB,
     decompressGzipToJson,
+    cleanupStaleCaches,
     saveStaticDb,
     getStaticDb,
     getStaticDbMeta,

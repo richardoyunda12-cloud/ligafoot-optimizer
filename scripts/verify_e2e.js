@@ -77,6 +77,7 @@ function checkVersionParity() {
   const club = fs.readFileSync(path.join(REPO_ROOT, 'js', 'engine', 'club.js'), 'utf8');
   const tab8 = fs.readFileSync(path.join(REPO_ROOT, 'js', 'ui', 'tab8_tools.js'), 'utf8');
   const sw = fs.readFileSync(path.join(REPO_ROOT, 'sw.js'), 'utf8');
+  const storage = fs.readFileSync(path.join(REPO_ROOT, 'js', 'storage.js'), 'utf8');
 
   const mClub = /version:\s*'((v\d+\.\d+\.\d+)[^']*)'/.exec(club);
   assert(mClub, 'Version metadata tidak ditemukan di js/engine/club.js');
@@ -86,6 +87,11 @@ function checkVersionParity() {
   assert(idx.includes(ver), `index.html harus memuat versi ${ver}`);
   assert(tab8.includes(ver), `js/ui/tab8_tools.js harus memuat versi ${ver}`);
   assert(sw.includes(`ligafoot-opt-pwa-${swVer}`), `sw.js CACHE_NAME harus sinkron dengan ${ver}`);
+  const mOta = /OTA_ID:\s*'([a-zA-Z0-9-]+)'/.exec(storage);
+  const mDbVer = /STATIC_DB:\s*'static_db_v(\d+)'/.exec(storage);
+  assert(mOta && mDbVer, 'storage.js harus memiliki OTA_ID dan STATIC_DB');
+  const expectedSwTag = `-ota-${mOta[1].slice(0, 8)}-db${mDbVer[1]}`;
+  assert(sw.includes(expectedSwTag), `sw.js CACHE_NAME harus menyertakan ${expectedSwTag}`);
   return ver;
 }
 
