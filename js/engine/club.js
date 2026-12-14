@@ -2808,31 +2808,77 @@
       ctLevel,
     });
 
+    const currentSeasonNum = U.safeInt(save.season, 1);
+    const combinedSeniorB = [
+      ...userRoster.map(p => ({ p, teamTag: 'Senior' })),
+      ...bRosterExport.map(p => ({ p, teamTag: 'Tim B' })),
+    ];
+    const combinedById = {};
+    for (const item of combinedSeniorB) {
+      if (item.p && item.p.id) combinedById[String(item.p.id)] = item;
+    }
+
     const adaptSlotsTotal = (typeof T.adaptSlots === 'function') ? T.adaptSlots(ctLevel) : (ctLevel >= 5 ? 2 : 1);
-    const adaptActive = userRoster
-      .filter(p => p.ap && p.apv < 100)
-      .map(p => ({
-        id: p.id,
-        name: p.name,
-        pos: p.pos,
-        targetPos: p.ap,
-        pct: U.roundTo(p.apv, 1),
-        stage: p.adaptStage,
-        partialReady: p.adaptStage === 'mid',
-        weeklyGain: (typeof T.adaptWeeklyGain === 'function') ? T.adaptWeeklyGain(p, p.ap, ctLevel) : 0,
-        weeksLeft: (typeof T.adaptWeeksLeft === 'function') ? T.adaptWeeksLeft(p, p.ap, ctLevel) : 0,
-      }));
-    const adaptCompleted = userRoster
-      .filter(p => p.ap && p.apv >= 100)
-      .map(p => ({
+    const adaptQueueMax = C.ADAPT_QUEUE_MAX || 10;
+    const adaptActive = combinedSeniorB
+      .filter(({ p }) => p.ap && p.apv < (C.ADAPT_DONE || 100))
+      .map(({ p, teamTag }) => {
+        const wg = (typeof T.adaptWeeklyGain === 'function') ? T.adaptWeeklyGain(p, p.ap, ctLevel) : 0;
+        const wl = (typeof T.adaptWeeksLeft === 'function') ? T.adaptWeeksLeft(p, p.ap, ctLevel) : 0;
+        return {
+          id: p.id,
+          name: p.name,
+          pos: p.pos,
+          targetPos: p.ap,
+          teamTag,
+          pct: U.roundTo(p.apv, 1),
+          stage: p.adaptStage,
+          partialReady: p.adaptStage === 'mid',
+          pausedByInjury: Boolean(p.injured),
+          injuryDays: p.injuryDays || 0,
+          swapMain: Boolean(p.apm),
+          ap0: p.ap0 || null,
+          weeklyGain: wg,
+          weeksLeft: wl,
+        };
+      });
+    const adaptCompleted = combinedSeniorB
+      .filter(({ p }) => p.ap && p.apv >= (C.ADAPT_DONE || 100))
+      .map(({ p, teamTag }) => ({
         id: p.id,
         name: p.name,
         pos: p.pos,
         adaptedPos: p.ap,
+        teamTag,
         force: p.force,
         age: p.age,
         foot: p.foot,
       }));
+    const rawAdaptQueue = Array.isArray(save.adaptQueue) ? save.adaptQueue.slice(0, adaptQueueMax) : [];
+    const adaptQueue = [];
+    for (const qItem of rawAdaptQueue) {
+      if (!qItem || !qItem.id || !qItem.to) continue;
+      const found = combinedById[String(qItem.id)];
+      if (!found) continue;
+      const p = found.p;
+      const toPos = String(qItem.to).trim().toUpperCase();
+      const chk = (typeof T.canAdaptReason === 'function')
+        ? T.canAdaptReason(p, toPos, ctLevel, 0)
+        : { ok: true, code: null, reason: '' };
+      adaptQueue.push({
+        id: p.id,
+        name: p.name,
+        pos: p.pos,
+        targetPos: toPos,
+        teamTag: found.teamTag,
+        swapMain: Boolean(qItem.swap),
+        weeklyGain: (typeof T.adaptWeeklyGain === 'function') ? T.adaptWeeklyGain(p, toPos, ctLevel) : 0,
+        weeksLeft: (typeof T.adaptWeeksLeft === 'function') ? T.adaptWeeksLeft(p, toPos, ctLevel) : 0,
+        pausedByInjury: Boolean(p.injured),
+        ineligibleCode: chk.ok ? null : chk.code,
+        ineligibleReason: chk.ok ? '' : chk.reason,
+      });
+    }
     const adaptRecommendations = (typeof T.recommendPositionAdaptations === 'function')
       ? T.recommendPositionAdaptations(userRoster, activeFormation, ctLevel, holePositions)
       : [];
@@ -2840,9 +2886,53 @@
       ctLevel,
       slots: adaptSlotsTotal,
       usedSlots: adaptActive.length,
+      queueMax: adaptQueueMax,
+      queue: adaptQueue,
       active: adaptActive,
       completed: adaptCompleted,
       recommendations: adaptRecommendations,
+    };
+
+    const skillSlotsTotal = (typeof T.skillSlots === 'function') ? T.skillSlots(ctLevel) : (ctLevel >= 5 ? 2 : 1);
+    const skillActive = combinedSeniorB
+      .filter(({ p }) => p.sk)
+      .map(({ p, teamTag }) => ({
+        id: p.id,
+        name: p.name,
+        pos: p.pos,
+        teamTag,
+        age: p.age,
+        targetSkill: p.sk,
+        slot: p.sks || 1,
+        pct: U.roundTo(p.skv, 1),
+        stage: p.skillStage || 'start',
+        pausedByInjury: Boolean(p.injured),
+        injuryDays: p.injuryDays || 0,
+        weeklyGain: (typeof T.skillWeeklyGain === 'function') ? T.skillWeeklyGain(p, ctLevel) : 0,
+        weeksLeft: (typeof T.skillWeeksLeft === 'function') ? T.skillWeeksLeft(p, ctLevel) : 0,
+      }));
+    const skillIneligible = userRoster
+      .filter(p => !p.sk && (p.age > (C.SKILL_TRAIN_MAX_AGE || 33) || (p.skn !== null && Number(p.skn) === currentSeasonNum)))
+      .slice(0, 8)
+      .map(p => ({
+        id: p.id,
+        name: p.name,
+        pos: p.pos,
+        age: p.age,
+        code: (p.age > (C.SKILL_TRAIN_MAX_AGE || 33)) ? 'age' : 'season',
+        reason: (p.age > (C.SKILL_TRAIN_MAX_AGE || 33))
+          ? `Usia ${p.age} thn > batas ${C.SKILL_TRAIN_MAX_AGE || 33} thn`
+          : `Sudah ganti 1 skill musim M${currentSeasonNum}`,
+      }));
+    const skillAudit = {
+      ctLevel,
+      season: currentSeasonNum,
+      slots: skillSlotsTotal,
+      usedSlots: skillActive.filter(x => x.teamTag === 'Senior').length,
+      totalActive: skillActive.length,
+      hasQueue: false, // #2027: game tidak memiliki antrean skill (skillQueue tidak ada)
+      active: skillActive,
+      ineligible: skillIneligible,
     };
 
     function slimXi(xiObj) {
@@ -3060,8 +3150,9 @@
         buyerDemandTier = 'LOCKED';
         buyerDemandNote = 'Pemain pinjaman dari klub lain — tidak bisa dijual';
       } else if (p.freeSigned) {
+        const remFree = p.freeSignedDays || (C.FREE_LOCK_DAYS || 365);
         buyerDemandTier = 'LOCKED';
-        buyerDemandNote = 'Terkunci aturan freeNoSale (baru rekrut gratis — tunggu 365 hari)';
+        buyerDemandNote = `Terkunci aturan freeNoSale (${remFree} hari tersisa — perpanjang kontrak TIDAK membuka kunci ini; kontrak Bosman tidak terkena kunci)`;
       } else if (p.pos === 'G' && userGkCount <= 1) {
         buyerDemandTier = 'LOCKED';
         buyerDemandNote = 'Terkunci aturan minimal 1 kiper di skuad';
@@ -3136,7 +3227,7 @@
     const data = {
       cfg: C.getClientConfig(),
       meta: {
-        version: 'v8.28.4 Web PWA (Engine v1.2.0 • OTA 3.1.0 01a27175)',
+        version: 'v8.28.5 Web PWA (Engine v1.2.0 • OTA 3.1.0 01a27175)',
         realScale: isRealScale,
         fieldCurve: C._activeFieldCurve,
         foreignLimitsOff,
@@ -3221,6 +3312,7 @@
       loanBuyWatch,
       idols: idolsList,
       trainAudit,
+      skillAudit,
       adaptAudit,
       staffAudit,
       bestXi: slimXi(bestXi),

@@ -538,6 +538,68 @@
     return g > 0 ? Math.max(1, Math.ceil(rem / g)) : 99;
   }
 
+  // Bytecode #21987 startAdapt: pair / same / done / full (no age gate to start; adaptWeekStep pauses while injured)
+  function canAdaptReason(p, targetPos, ctLevel = 1, busyCount = 0) {
+    if (!p || !targetPos) return { ok: false, code: 'pair', reason: 'Posisi tujuan tidak valid' };
+    const fromPos = String(p.pos || '').toUpperCase();
+    const toPos = String(targetPos || '').toUpperCase();
+    const pairs = C.ADAPT_PAIRS && C.ADAPT_PAIRS[fromPos];
+    if (!pairs || !pairs[toPos]) return { ok: false, code: 'pair', reason: `${U.posEn(fromPos)} tidak bisa adaptasi ke ${U.posEn(toPos)}` };
+    const apCur = p.ap ? String(p.ap).toUpperCase() : '';
+    const apvCur = U.safeNum(p.apv, 0);
+    if (apCur === toPos) {
+      if (apvCur >= (C.ADAPT_DONE || 100)) return { ok: false, code: 'done', reason: `Sudah selesai adaptasi ke ${U.posEn(toPos)}` };
+      return { ok: false, code: 'same', reason: `Sedang adaptasi ke ${U.posEn(toPos)}` };
+    }
+    if (apCur && apvCur < (C.ADAPT_DONE || 100)) return { ok: false, code: 'busy', reason: `Sedang adaptasi ${U.posEn(apCur)} (${Math.round(apvCur)}%)` };
+    const slots = adaptSlots(ctLevel);
+    if (busyCount >= slots) return { ok: false, code: 'full', reason: `Slot adaptasi penuh (${busyCount}/${slots})` };
+    return { ok: true, code: null, reason: p.injured ? 'Bisa mulai, namun progres mingguan dijeda selama cedera' : 'Memenuhi syarat' };
+  }
+
+  // Bytecode #2027 (#23078..#23088): Skill Training (tanpa skillQueue; jeda saat cedera)
+  function skillSlots(ctLevel = 1) {
+    return U.safeInt(ctLevel, 1) >= 5 ? 2 : 1;
+  }
+
+  function skillWeeklyGain(p, ctLevel = 1) {
+    if (!p) return 0;
+    const age = U.safeNum(p.age, 25);
+    const bw = C.SKILL_BASE_WEEKS || { young: 8, mid: 10, old: 14 };
+    const baseWeeks = age <= 23 ? (bw.young || 8) : (age <= 29 ? (bw.mid || 10) : (bw.old || 14));
+    const slope = C.SKILL_CT_BONUS !== undefined ? C.SKILL_CT_BONUS : 0.04;
+    const factor = Math.max(0.5, 1 - slope * Math.max(0, U.safeInt(ctLevel, 1) - 1));
+    return U.roundTo((C.SKILL_TRAIN_DONE || 100) / (baseWeeks * factor), 2);
+  }
+
+  function skillWeeksLeft(p, ctLevel = 1) {
+    if (!p || !p.sk) return 0;
+    const cur = U.safeNum(p.skv, 0);
+    const rem = Math.max(0, (C.SKILL_TRAIN_DONE || 100) - cur);
+    if (rem <= 0) return 0;
+    const g = skillWeeklyGain(p, ctLevel);
+    return g > 0 ? Math.max(1, Math.ceil(rem / g)) : 99;
+  }
+
+  function canStartSkillReason(p, ctLevel = 1, busyCount = 0, currentSeason = null, targetSkill = null, slot = 1) {
+    if (!p) return { ok: false, code: 'pool', reason: 'Data pemain tidak valid' };
+    if (p.sk) return { ok: false, code: 'busy', reason: `Sedang melatih skill ${U.skillEn(p.sk)} (${Math.round(p.skv || 0)}%)` };
+    const age = U.safeNum(p.age, 25);
+    const maxAge = C.SKILL_TRAIN_MAX_AGE || 33;
+    if (age > maxAge) return { ok: false, code: 'age', reason: `Usia ${age} thn > batas ${maxAge} thn` };
+    if (currentSeason !== null && p.skn !== null && p.skn !== undefined && Number(p.skn) === Number(currentSeason)) {
+      return { ok: false, code: 'season', reason: `Sudah ganti skill musim ini (M${currentSeason})` };
+    }
+    const tgt = targetSkill ? String(targetSkill).trim().toUpperCase() : '';
+    if (tgt && (tgt === p.s1 || tgt === p.s2)) {
+      return { ok: false, code: 'same', reason: `Sudah memiliki skill ${U.skillEn(tgt)}` };
+    }
+    if (slot !== 1 && slot !== 2) return { ok: false, code: 'pool', reason: 'Slot skill harus 1 atau 2' };
+    const slots = skillSlots(ctLevel);
+    if (busyCount >= slots) return { ok: false, code: 'full', reason: `Slot skill penuh (${busyCount}/${slots})` };
+    return { ok: true, code: null, reason: p.injured ? 'Bisa mulai, namun progres dijeda selama cedera' : 'Memenuhi syarat' };
+  }
+
   function recommendPositionAdaptations(roster, activeFormation = '4-3-3', ctLevel = 1, holePositions = []) {
     const spec = resolveFormationSpec(activeFormation);
     const formPosSet = new Set(spec.slots || []);
@@ -2100,7 +2162,8 @@
       // Ordinary-shot score brake; this marginal approximation omits score-lead and reputation effects.
       const mkConv = (numC, gkDen) => {
         const other = gkDen * gkF + 15 * missF * missMul;
-        return [0.125, 0.25, 0.45, 1.05].map(early =>
+        const earlyComp = C.EARLY_GOAL_COMP || 1.08;
+        return [0.125, 0.25, 0.45, earlyComp].map(early =>
           goalConversionProbability(numC, other, convMul, early, goalMul));
       };
       const convLt3 = mkConv(5.5, 35.55);
@@ -3967,6 +4030,11 @@
     adaptStage,
     adaptWeeklyGain,
     adaptWeeksLeft,
+    canAdaptReason,
+    skillSlots,
+    skillWeeklyGain,
+    skillWeeksLeft,
+    canStartSkillReason,
     recommendPositionAdaptations,
     evalSkillStacking,
     evalSkillStackingForSector,

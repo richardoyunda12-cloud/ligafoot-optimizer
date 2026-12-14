@@ -52,6 +52,37 @@ function fillCalcFromPlayer(kind, pid) {
       const fEl = document.getElementById('c-fine-sal');
       if (fEl) fEl.value = +(p.salary / 1000).toFixed(1);
     }
+  } else if (kind === 'flip') {
+    if (p) {
+      const bEl = document.getElementById('c-flip-buy');
+      const rEl = document.getElementById('c-flip-resale');
+      const sEl = document.getElementById('c-flip-sal');
+      const mEl = document.getElementById('c-flip-mode');
+      const bnEl = document.getElementById('c-flip-bonus');
+      if (bEl) bEl.value = +((p.paidIn && p.paidIn.amount ? p.paidIn.amount : p.marketValue || 0) / 1e6).toFixed(2);
+      if (rEl) rEl.value = +(Math.round((p.marketValue || 0) * 1.25) / 1e6).toFixed(2);
+      if (sEl) sEl.value = +(p.salary / 1000).toFixed(1);
+      if (bnEl) bnEl.value = p.renewBonus30Est ? +(p.renewBonus30Est.bonusCost / 1e6).toFixed(2) : 0;
+      if (mEl) mEl.value = p.freeSigned ? 'FREE_CTR' : 'NORMAL_CTR';
+    } else if (pid && String(pid).startsWith('sc:')) {
+      const scId = pid.slice(3);
+      const r = (D.scoutPool || []).find(x => String(x[19]) === scId);
+      if (r) {
+        const fl = String(r[18] || '');
+        const isBos = fl.includes('BOSMAN') && !fl.includes('KEY_LOCK');
+        const isFr = fl.includes('FREE');
+        const bEl = document.getElementById('c-flip-buy');
+        const rEl = document.getElementById('c-flip-resale');
+        const sEl = document.getElementById('c-flip-sal');
+        const mEl = document.getElementById('c-flip-mode');
+        const bnEl = document.getElementById('c-flip-bonus');
+        if (bEl) bEl.value = isBos || isFr ? 0 : +((r[14] || 0) / 1e6).toFixed(2);
+        if (rEl) rEl.value = +((r[21] || Math.round((r[13] || 0) * 1.25)) / 1e6).toFixed(2);
+        if (sEl) sEl.value = +(((r[12] || 0) * 0.95) / 1000).toFixed(1);
+        if (bnEl) bnEl.value = 0;
+        if (mEl) mEl.value = isFr ? 'FREE_CTR' : (isBos ? 'BOSMAN_CTR' : 'NORMAL_CTR');
+      }
+    }
   }
   calcAll();
 }
@@ -67,6 +98,13 @@ function populateCalcSquadSelects() {
   fillSel('c-offer-player', '⚡ Isi otomatis dari Pemain Skuad...', p => `${p.name} (${fmtPos(p.pos)} ${p.age}th · MV ${fmtM(p.marketValue)}${p.isTop5Arab ? ' · ARAB' : ''})`);
   fillSel('c-renew-player', '⚡ Isi otomatis dari Pemain Skuad...', p => `${p.name} (${p.contractDays}d · Gaji ${fmtM(p.salary)}${p.squadRank <= 11 ? ' · Inti' : ''})`);
   fillSel('c-fine-player', '⚡ Isi gaji otomatis dari Pemain Skuad...', p => `${p.name} (${fmtPos(p.pos)} · Gaji ${fmtM(p.salary)}/bln)`);
+  const flipSel = document.getElementById('c-flip-player');
+  if (flipSel) {
+    const scOpts = (D.scoutPool || []).slice(0, 20).map(r => `<option value="sc:${esc(r[19])}">[Scout] ${esc(r[0])} (${fmtPos(r[1])} ${r[2]}th · Beli ${fmtM(r[14])})</option>`).join('');
+    flipSel.innerHTML = `<option value="">⚡ Isi otomatis dari Pemain Skuad / Scout...</option>`
+      + roster.map(p => `<option value="${esc(p.id)}">${esc(p.name)} (${fmtPos(p.pos)} ${p.age}th · MV ${fmtM(p.marketValue)}${p.freeSigned ? ' · FREE_LOCK' : ''})</option>`).join('')
+      + scOpts;
+  }
 }
 
 function calcAll() {
@@ -207,6 +245,38 @@ function calcAll() {
       <div>Uang Masuk ke Kas: <b class="mono c-green" style="font-size:16px">+${cashGain.toFixed(1)}K</b> ${verdict}</div>
       <div class="c-muted" style="margin-top:4px">Batas aman = <b>${safePctLim}%</b> (0% risiko). Di atas ${safePctLim}%, peluang slump = <code>0.50 × pct%</code> dengan penalti <code>-(3 + 0.05 × pct)%</code> (cap -20%).</div>`;
   }
+
+  // 6. Kalkulator Laba Bersih Flip & Kontrak (Step 5: hasil jual - bonus/renew - gaji ditahan)
+  const flipOut = document.getElementById('c-flip-out');
+  const flipFn = window.LFEngine && LFEngine.utils && LFEngine.utils.calcNetFlipMetrics;
+  if (flipOut && flipFn) {
+    const flMode = (document.getElementById('c-flip-mode') || {}).value || 'NORMAL_CTR';
+    const isFree = flMode === 'FREE_CTR';
+    const isBos = flMode === 'BOSMAN_CTR';
+    const buyVal = (parseFloat((document.getElementById('c-flip-buy') || {}).value) || 0) * 1e6;
+    const resVal = (parseFloat((document.getElementById('c-flip-resale') || {}).value) || 0) * 1e6;
+    const bonVal = (parseFloat((document.getElementById('c-flip-bonus') || {}).value) || 0) * 1e6;
+    const salVal = (parseFloat((document.getElementById('c-flip-sal') || {}).value) || 0) * 1e3;
+    const holdM = Math.max(1, parseInt((document.getElementById('c-flip-months') || {}).value, 10) || 12);
+    const res = flipFn({
+      buyPrice: buyVal,
+      resaleGross: resVal,
+      renewalCost: bonVal,
+      monthlySalary: salVal,
+      holdMonths: holdM,
+      contractDays: isFree ? 180 : 730,
+      isFree,
+      isBosman: isBos,
+      useCounter: flMode !== 'NORMAL_DIRECT',
+    });
+    const lockNote = !res.canSellAtExit
+      ? `<div class="c-amber" style="margin-top:4px">🔒 <b>Free Agent terkunci freeNoSale (${res.freeLockRemaining}h tersisa):</b> perpanjang kontrak TIDAK membuka kunci jual; tahan minimal 12 bln (365 hari)!</div>`
+      : (res.isBosman ? `<div class="c-green" style="margin-top:4px">✅ <b>Bosman 0€:</b> tidak mengeset freeSigned — langsung bisa dijual setelah tiba.</div>` : '');
+    flipOut.innerHTML = `
+      <div>Laba Bersih Estimasi: <b class="mono ${res.netProfit >= 0 ? 'c-green' : 'c-red'}" style="font-size:16px">${res.netProfit >= 0 ? '+' : ''}${fmtM(res.netProfit)} (${res.roiPct}%)</b></div>
+      <div class="c-muted mono" style="margin-top:4px">Jual Net ${fmtM(res.resaleNet)} − Beli ${fmtM(res.buyPrice)} − Bonus/Renew ${fmtM(res.renewBonus)} − Gaji ${res.holdMonths}b (${fmtM(res.holdingWages)})</div>
+      ${lockNote}`;
+  }
 }
 
 function openStandingRivalInWarRoom(teamId, teamName) {
@@ -284,7 +354,7 @@ async function renderPwaManager() {
   } catch (_) {}
 
   const shortCnt = (typeof shortlistMap === 'object' && shortlistMap) ? Object.keys(shortlistMap).length : 0;
-  const verTxt = (D.meta && D.meta.version) || 'v8.28.4 PWA';
+  const verTxt = (D.meta && D.meta.version) || 'v8.28.5 PWA';
   const gd = window.LFGDrive;
   const gdCfg = gd ? gd.loadConfig() : null;
   const gdReady = Boolean(gd && gd.isConfigured(gdCfg));
@@ -1209,13 +1279,13 @@ window.LFInitDashboard = function () {
   calcSelectedRenewPlayer = null;
   calcSelectedOfferPlayer = null;
 
-  document.title = `${D.meta.teamName} — LigaFoot Optimizer v8.28.4`;
-  document.getElementById('hdr-title').innerHTML = `${esc(D.meta.teamName)} <span class="hdr-app-suffix">— LigaFoot Optimizer v8.28.4</span>`;
+  document.title = `${D.meta.teamName} — LigaFoot Optimizer v8.28.5`;
+  document.getElementById('hdr-title').innerHTML = `${esc(D.meta.teamName)} <span class="hdr-app-suffix">— LigaFoot Optimizer v8.28.5</span>`;
   const rsTag = D.meta.realScale ? ' • 📏 Real 0–100' : '';
   document.getElementById('hdr-sub').innerHTML =
     `<span class="hdr-sub-mob">${esc(D.meta.currentDate)} • M${D.meta.season} P${D.meta.week}${rsTag}</span>` +
     `<span class="hdr-sub-desk">${esc(D.meta.currentDate)} • Musim ${D.meta.season} Pekan ${D.meta.week} • Div ${D.meta.division} (${esc(D.meta.country)})${rsTag} • ${esc(D.meta.version)}</span>`;
-  document.getElementById('hdr-badge').textContent = `v8.28.4 • ${D.meta.parseSec}s • ${D.meta.scoutPoolCount} Scout`;
+  document.getElementById('hdr-badge').textContent = `v8.28.5 • ${D.meta.parseSec}s • ${D.meta.scoutPoolCount} Scout`;
 
   const _steps = [
     ['Tab1', renderTab1],

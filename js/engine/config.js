@@ -304,12 +304,19 @@
     lowBlock: 'Low Block',
   };
 
-  // OTA 3.0.0: Position Adaptation (ADAPT_PAIRS & ADAPT_HELPERS)
+  // OTA 3.0.0 / 3.1.0: Position Adaptation (#1952) & Skill Training (#2027)
   const ADAPT_DONE = 100;
   const ADAPT_MID_AT = 34;
   const ADAPT_PARTIAL_MUL = 0.85;
   const ADAPT_DIFF_WEEKS = { 1: 8, 2: 14 };
   const ADAPT_CT_BONUS = 0.04;
+  const ADAPT_QUEUE_MAX = 10;
+
+  const SKILL_TRAIN_DONE = 100;
+  const SKILL_TRAIN_MID_AT = 34;
+  const SKILL_TRAIN_MAX_AGE = 33;
+  const SKILL_BASE_WEEKS = { young: 8, mid: 10, old: 14 }; // <=23: 8 mgg, 24-29: 10 mgg, >29: 14 mgg
+  const SKILL_CT_BONUS = 0.04; // max(0.5, 1 - 0.04 * max(0, ctLevel - 1))
 
   const ADAPT_PAIRS = {
     LD:  { LE: 1, ZD: 2, MD: 2 },
@@ -320,7 +327,7 @@
     MC:  { VOL: 1, MA: 1, MD: 1, ME: 1 },
     MD:  { ME: 1, MC: 1, MA: 1, LD: 2, PD: 2 },
     ME:  { MD: 1, MC: 1, MA: 1, LE: 2, PE: 2 },
-    MA:  { MC: 1, MD: 1, ME: 1, SA: 1 },
+    MA:  { MC: 1, MD: 1, ME: 1, SA: 1, VOL: 2 },
     PD:  { PE: 1, SA: 1, ATA: 1, MD: 2 },
     PE:  { PD: 1, SA: 1, ATA: 1, ME: 2 },
     SA:  { ATA: 1, PD: 1, PE: 1, MA: 1 },
@@ -811,6 +818,7 @@
   const SPONSOR_RENEW_GEN = [0.98, 1.08];
   const SPONSOR_GOAL_RENEW_MIN = 3;
   const FRIENDLY_BIG_VISIT_MUL = 2;
+  const FREE_LOCK_DAYS = 365; // #2046 env[167]: free agent terkunci freeNoSale 365 hari; renew tidak membuka kunci; Bosman tidak mengeset freeSigned
   const PRECONTRACT_DAYS = 180;
   // Bytecode #1649 env[247..249] & #22773 isKeyPlayerOf: kuota pra-kontrak + kunci top-5 pemain usia <=23
   const PRECONTRACT_MAX = 3;
@@ -1062,6 +1070,7 @@
     mixed: [0, 0, 0],
     long: [0, -0.06, 0.05],
   };
+  const EARLY_GOAL_COMP = 1.08; // #1951 env[62] OTA 3.1.0 (sebelumnya 1.05)
 
   const LIVE_COACH_GUIDE = {
     shouts: [
@@ -1196,6 +1205,12 @@
       ADAPT_PARTIAL_MUL,
       ADAPT_DIFF_WEEKS,
       ADAPT_CT_BONUS,
+      ADAPT_QUEUE_MAX,
+      SKILL_TRAIN_DONE,
+      SKILL_TRAIN_MID_AT,
+      SKILL_TRAIN_MAX_AGE,
+      SKILL_BASE_WEEKS,
+      SKILL_CT_BONUS,
       ADAPT_PAIRS,
       ADAPT_HELPERS,
       ADS_SHARE,
@@ -1315,6 +1330,7 @@
       SPONSOR_RENEW_GEN,
       SPONSOR_GOAL_RENEW_MIN,
       FRIENDLY_BIG_VISIT_MUL,
+      FREE_LOCK_DAYS,
       PRECONTRACT_DAYS,
       PRECONTRACT_MAX,
       PRECONTRACT_MAX_OFFLINE,
@@ -1373,6 +1389,7 @@
       SHOUT_DECAY,
       MATCH_LINE_MUL,
       MATCH_PASS_MUL,
+      EARLY_GOAL_COMP,
       LIVE_COACH_GUIDE,
       DECLINE_START_AGE_SCALE100,
       SCALE100_CURVE_V1,

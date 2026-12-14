@@ -249,6 +249,9 @@ def find_dynamic_functions(lines):
         "squad_moods": None,
         "age_cap_frac": None,
         "age_cap_mod": None,
+        "adapt_mod": None,
+        "skill_mod": None,
+        "free_lock_mod": None,
     }
     i = 0
     n = len(lines)
@@ -278,6 +281,12 @@ def find_dynamic_functions(lines):
                     prefixes["match_mod"] = (i, j, hdr)
                 elif prefixes["age_cap_mod"] is None and "'AHEAD_OF_AGE_RATE'" in blk and "'ageCapFraction'" in blk:
                     prefixes["age_cap_mod"] = (i, j, hdr)
+                elif prefixes["adapt_mod"] is None and "'ADAPT_PAIRS'" in blk and "'ADAPT_QUEUE_MAX'" in blk:
+                    prefixes["adapt_mod"] = (i, j, hdr)
+                elif prefixes["skill_mod"] is None and "'SKILL_TRAIN_DONE'" in blk and "'SKILL_TRAIN_MAX_AGE'" in blk:
+                    prefixes["skill_mod"] = (i, j, hdr)
+                elif prefixes["free_lock_mod"] is None and "'FREE_LOCK_DAYS'" in blk and "defineProperty" in blk:
+                    prefixes["free_lock_mod"] = (i, j, hdr)
             i = j
         else:
             i += 1
@@ -327,6 +336,9 @@ def run_checks(hasm_path):
     m_econ, _ = parse_span("econ_mod")
     m_mood, s_mood = parse_span("mood_mod")
     m_match, _ = parse_span("match_mod")
+    m_adapt, _ = parse_span("adapt_mod")
+    m_skill, _ = parse_span("skill_mod")
+    m_freelock, _ = parse_span("free_lock_mod")
     inj_nums = consts_span("injury_tier")
     mood_nums = consts_span("squad_moods")
     cg_arrays = extract_country_groups(lines, locs.get("value_mod"))
@@ -338,7 +350,7 @@ def run_checks(hasm_path):
         if not deep_close(expected, actual):
             mismatches.append(f"{label}: hasm={expected!r} != js={actual!r}")
 
-    for req_key in ("econ_mod", "value_mod", "mood_mod", "match_mod", "injury_tier", "squad_moods"):
+    for req_key in ("econ_mod", "value_mod", "mood_mod", "match_mod", "injury_tier", "squad_moods", "adapt_mod", "skill_mod", "free_lock_mod"):
         if not locs.get(req_key):
             mismatches.append(f"locate.{req_key}: tidak ditemukan di {os.path.basename(hasm_path)}")
 
@@ -493,7 +505,9 @@ def run_checks(hasm_path):
         ("SPONSOR_RENEW_GEN", "SPONSOR_RENEW_GEN"),
         ("SPONSOR_GOAL_RENEW_MIN", "SPONSOR_GOAL_RENEW_MIN"),
     ]:
-        if bc_k in m_econ:
+        if bc_k not in m_econ:
+            mismatches.append(f"missing.econ.{bc_k}: konstanta wajib tidak ditemukan")
+        else:
             chk(js_k, m_econ.get(bc_k), js_cfg.get(js_k))
     bc_saf = m_econ.get("SAF_DEAL")
     js_saf = js_cfg.get("SAF_DEAL") or {}
@@ -501,6 +515,25 @@ def run_checks(hasm_path):
         for sk in ("seasons", "share", "needHits"):
             if sk in bc_saf:
                 chk(f"SAF_DEAL.{sk}", bc_saf.get(sk), js_saf.get(sk))
+
+    # 9. Step 4/5/6 OTA 3.1.0 Constants (Skill, Adapt, Free Lock, Early Goal Comp)
+    for module, keys in ((m_adapt, ('ADAPT_QUEUE_MAX', 'ADAPT_PAIRS')),
+                         (m_skill, ('SKILL_TRAIN_DONE', 'SKILL_TRAIN_MID_AT', 'SKILL_TRAIN_MAX_AGE')),
+                         (m_freelock, ('FREE_LOCK_DAYS',)), (m_match, ('EARLY_GOAL_COMP',))):
+        for key in keys:
+            if key not in module or module[key] is None:
+                mismatches.append(f"missing.{key}: konstanta wajib tidak ditemukan")
+    if "ADAPT_QUEUE_MAX" in m_adapt:
+        chk("ADAPT_QUEUE_MAX", m_adapt.get("ADAPT_QUEUE_MAX"), js_cfg.get("ADAPT_QUEUE_MAX"))
+    if isinstance(m_adapt.get("ADAPT_PAIRS"), dict) and isinstance(js_cfg.get("ADAPT_PAIRS"), dict):
+        chk("ADAPT_PAIRS.MA.VOL", (m_adapt["ADAPT_PAIRS"].get("MA") or {}).get("VOL"), (js_cfg["ADAPT_PAIRS"].get("MA") or {}).get("VOL"))
+    for sk_k in ("SKILL_TRAIN_DONE", "SKILL_TRAIN_MID_AT", "SKILL_TRAIN_MAX_AGE"):
+        if sk_k in m_skill:
+            chk(sk_k, m_skill.get(sk_k), js_cfg.get(sk_k))
+    if "FREE_LOCK_DAYS" in m_freelock:
+        chk("FREE_LOCK_DAYS", m_freelock.get("FREE_LOCK_DAYS"), js_cfg.get("FREE_LOCK_DAYS"))
+    if "EARLY_GOAL_COMP" in m_match:
+        chk("EARLY_GOAL_COMP", m_match.get("EARLY_GOAL_COMP"), js_cfg.get("EARLY_GOAL_COMP"))
 
     return mismatches, len(m_econ)
 

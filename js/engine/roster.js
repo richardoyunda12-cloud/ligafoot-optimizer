@@ -163,11 +163,12 @@
 
     let injured = false, injuryDays = 0, injurySaleMul = 1.0;
     let suspended = false, natDuty = false, starAwarded = false, star = Boolean(starIn);
-    let top = false, forSale = false, forSalePrice = 0, freeSigned = false;
+    let top = false, forSale = false, forSalePrice = 0, freeSigned = false, freeSignedDays = 0;
     let loanable = false, loanedFrom = null, loanDays = 0, loanBuyFee = 0;
     let squadRole = 'auto', noAutoRenew = false;
     let ent = null, integration = 100, rx = 7, rhythm = 1.0;
-    let ap = null, apv = 0, adaptedPos = null, adaptingPos = null, adaptStage = null;
+    let ap = null, apv = 0, ap0 = null, apm = false, adaptedPos = null, adaptingPos = null, adaptStage = null;
+    let sk = null, skv = 0, sks = 0, skn = null, skillStage = null;
     let seasonMinutes = 0, paidIn = null;
     let coachBond = null, coachBondSeasons = 0;
 
@@ -185,7 +186,11 @@
       top = Boolean(dyn.top);
       forSale = Boolean(dyn.forSale);
       forSalePrice = forSale ? Math.round(U.safeNum(dyn.forSalePrice, 0)) : 0;
-      freeSigned = Boolean(dyn.freeSigned);
+      const rawFreeSigned = dyn.freeSigned;
+      freeSigned = Boolean(typeof rawFreeSigned === 'number' ? rawFreeSigned > 0 : rawFreeSigned);
+      freeSignedDays = (typeof rawFreeSigned === 'number' && Number.isFinite(rawFreeSigned) && rawFreeSigned > 0)
+        ? Math.round(rawFreeSigned)
+        : (freeSigned ? (C.FREE_LOCK_DAYS || 365) : 0);
       loanable = Boolean(dyn.loanable);
       loanedFrom = dyn.loanedFrom || null;
       loanDays = (loanable || loanedFrom) ? U.safeInt(dyn.loanDaysLeft !== undefined ? dyn.loanDaysLeft : dyn.loanDays, 0) : 0;
@@ -199,9 +204,17 @@
       const rawAp = dyn.ap ? String(dyn.ap).trim().toUpperCase() : '';
       ap = (rawAp && C.EXACT_CAT && (rawAp in C.EXACT_CAT)) ? rawAp : (rawAp || null);
       apv = ap ? U.clamp(U.safeNum(dyn.apv, 0), 0, C.ADAPT_DONE || 100) : 0;
+      ap0 = (dyn.ap0 ? String(dyn.ap0).trim().toUpperCase() : null);
+      apm = Boolean(dyn.apm);
       adaptedPos = (ap && apv >= (C.ADAPT_DONE || 100)) ? ap : null;
       adaptingPos = (ap && apv < (C.ADAPT_DONE || 100)) ? ap : null;
       adaptStage = !ap ? null : (apv >= (C.ADAPT_DONE || 100) ? 'done' : (apv >= (C.ADAPT_MID_AT || 34) ? 'mid' : 'start'));
+      const rawSk = dyn.sk ? String(dyn.sk).trim().toUpperCase() : '';
+      sk = rawSk || null;
+      skv = sk ? U.clamp(U.safeNum(dyn.skv, 0), 0, C.SKILL_TRAIN_DONE || 100) : 0;
+      sks = (dyn.sks !== undefined && dyn.sks !== null) ? U.safeInt(dyn.sks, 0) : 0;
+      skn = (dyn.skn !== undefined && dyn.skn !== null) ? U.safeInt(dyn.skn, 0) : null;
+      skillStage = !sk ? null : (skv >= (C.SKILL_TRAIN_DONE || 100) ? 'done' : (skv >= (C.SKILL_TRAIN_MID_AT || 34) ? 'mid' : 'start'));
       seasonMinutes = dyn.seasonMinutes ? Math.round(U.safeNum(dyn.seasonMinutes, 0)) : 0;
       paidIn = (dyn.paidIn && typeof dyn.paidIn === 'object') ? dyn.paidIn : null;
     }
@@ -295,6 +308,7 @@
         forSale,
         forSalePrice,
         freeSigned,
+        freeSignedDays,
         loanable,
         loanedFrom,
         loanDays,
@@ -309,9 +323,16 @@
         rhythm,
         ap,
         apv,
+        ap0,
+        apm,
         adaptedPos,
         adaptingPos,
         adaptStage,
+        sk,
+        skv,
+        sks,
+        skn,
+        skillStage,
         gamesPlayed,
         avgRating: avgRatingAi,
         seasonMinutes,
@@ -492,6 +513,7 @@
       forSale,
       forSalePrice,
       freeSigned,
+      freeSignedDays,
       loanable,
       loanedFrom,
       loanDays,
@@ -512,9 +534,16 @@
       rhythm,
       ap,
       apv,
+      ap0,
+      apm,
       adaptedPos,
       adaptingPos,
       adaptStage,
+      sk,
+      skv,
+      sks,
+      skn,
+      skillStage,
       mp,
       swappedMain,
       seasonGoals,

@@ -45,7 +45,7 @@ function skillStackCellHtml(p) {
   if (nonSt) { cls = 'b-crit'; lbl = 'NON-STACK'; }
   else if (grade === 'GOD') { cls = 'b-good'; lbl = `GOD +${pct}%`; }
   else if (grade === 'GOOD') { cls = 'b-info'; lbl = `GOOD +${pct}%`; }
-  const tip = (p && p.stackNote) || (nonSt ? tipFor('NONSTACK') : (grade === 'GOD' ? tipFor('GOD') : ''));
+  const tip = (p && p.stackNote) || (nonSt ? tipFor('NONSTACK') : (grade === 'GOD' ? tipFor('GOD') : (pct === 0 && p && (p.s1 || p.s2) ? '0% bonus sektor dasar (skill tetap berguna situasional seperti CRU crossing/korner, VEL sprint, PAS assist)' : '')));
   return `<div class="stack-cell" title="${esc(tip)}"><span class="badge ${cls}">${lbl}</span><span class="stack-sk">${fmtSkills(p && p.s1, p && p.s2)}</span></div>`;
 }
 
@@ -515,18 +515,36 @@ function renderTrainingAudit() {
     ? `<div class="alert-item CRITICAL mb-8"><span class="badge b-crit">AUTO AKTIF</span><div><b>Mode AUTO Special Training aktif!</b> Di bytecode #22099, <code>trainAutoPicks</code> Pass 1 hanya memilih usia termuda (&lt;32 thn) tanpa cek potCap, lalu Pass 2 mengisi sisa slot over-cap usia ≤30 (bukan prioritas Wonderkid &amp; Skill Stack terbaikmu). Sebaiknya ubah ke <b>MANUAL</b>!</div></div>`
     : '';
   const ad = D.adaptAudit || null;
+  const sk = D.skillAudit || null;
   const adaptHtml = ad ? (() => {
     const actCards = (ad.active || []).length
-      ? ad.active.map(a => `<div class="alert-item" style="cursor:pointer;margin-bottom:6px;border-color:${a.partialReady ? 'rgba(56,189,248,.45)' : 'var(--border)'}" onclick="openPlayerDrawer('roster','${escJs(a.id)}')">
+      ? ad.active.map(a => {
+          const drwKind = a.teamTag === 'Tim B' ? 'bteam' : 'roster';
+          const injBadge = a.pausedByInjury ? ` · <b class="c-red">⏸ Dijeda Cedera (${a.injuryDays}h)</b>` : '';
+          const teamPill = a.teamTag === 'Tim B' ? '<span class="badge b-accent">Tim B</span> ' : '';
+          const swapNote = a.swapMain ? ' · 🔄 Swap posisi utama @100%' : '';
+          return `<div class="alert-item" style="cursor:pointer;margin-bottom:6px;border-color:${a.partialReady ? 'rgba(56,189,248,.45)' : 'var(--border)'}" onclick="openPlayerDrawer('${drwKind}','${escJs(a.id)}')">
           <span class="badge ${a.partialReady ? 'b-sky' : 'b-info'} mono">${a.pct}%</span>
           <div style="flex:1;min-width:0">
-            <b>${esc(a.name)}</b> <span class="mono">${fmtPos(a.pos)} → <b class="c-green">${fmtPos(a.targetPos)}</b></span>
-            <div class="c-muted" style="font-size:11px;margin-top:2px">+${a.weeklyGain}%/mgg · ETA ~<b>${a.weeksLeft} mgg</b>${a.partialReady ? ' · <b class="c-sky">≥34% aktif 0.85x OOP!</b>' : ' (butuh ≥34% untuk 0.85x)'}</div>
+            ${teamPill}<b>${esc(a.name)}</b> <span class="mono">${fmtPos(a.pos)} → <b class="c-green">${fmtPos(a.targetPos)}</b></span>
+            <div class="c-muted" style="font-size:11px;margin-top:2px">+${a.weeklyGain}%/mgg · ETA ~<b>${a.weeksLeft} mgg</b>${a.partialReady ? ' · <b class="c-sky">≥34% aktif 0.85x OOP!</b>' : ' (butuh ≥34% untuk 0.85x)'}${swapNote}${injBadge}</div>
           </div>
-        </div>`).join('')
-      : `<div class="c-muted" style="font-size:11.5px;margin-bottom:6px">Belum ada pemain yang sedang menjalani adaptasi posisi (${ad.usedSlots}/${ad.slots} slot CT terpakai).</div>`;
+        </div>`;
+        }).join('')
+      : `<div class="c-muted" style="font-size:11.5px;margin-bottom:6px">Belum ada pemain Senior/Tim B yang sedang menjalani adaptasi posisi (${ad.usedSlots}/${ad.slots} slot CT terpakai).</div>`;
+    const queueList = Array.isArray(ad.queue) ? ad.queue : [];
+    const queueHtml = queueList.length
+      ? `<div style="margin-bottom:8px;padding:7px 9px;background:var(--bg3);border:1px solid var(--border);border-radius:8px;font-size:11px">
+          <b>📋 Antrean Adaptasi (save.adaptQueue: ${queueList.length}/${ad.queueMax || 10}, Senior + Tim B):</b>
+          <div style="margin-top:4px;display:flex;flex-wrap:wrap;gap:5px">${queueList.map((q, idx) => {
+            const drwKind = q.teamTag === 'Tim B' ? 'bteam' : 'roster';
+            const sub = q.ineligibleReason ? `⚠ ${esc(q.ineligibleReason)}` : `~${q.weeksLeft} mgg${q.pausedByInjury ? ' · dijeda cedera' : ''}`;
+            return `<span class="tl-pill" onclick="openPlayerDrawer('${drwKind}','${escJs(q.id)}')" title="${esc(sub)}">#${idx + 1} <b>${esc(q.name)}</b> ${q.teamTag === 'Tim B' ? '(B) ' : ''}<span class="mono c-sky">${fmtPos(q.pos)}→${fmtPos(q.targetPos)}</span></span>`;
+          }).join('')}</div>
+        </div>`
+      : '';
     const donePills = (ad.completed || []).length
-      ? `<div style="margin-bottom:8px;display:flex;flex-wrap:wrap;gap:5px;align-items:center"><span class="c-muted" style="font-size:11px">✅ Selesai (100%):</span>${ad.completed.map(c => `<span class="tl-pill" onclick="openPlayerDrawer('roster','${escJs(c.id)}')"><b>${esc(c.name)}</b> <span class="mono c-green">${fmtPos(c.pos)}+${fmtPos(c.adaptedPos)}</span></span>`).join('')}</div>`
+      ? `<div style="margin-bottom:8px;display:flex;flex-wrap:wrap;gap:5px;align-items:center"><span class="c-muted" style="font-size:11px">✅ Selesai (100%):</span>${ad.completed.map(c => `<span class="tl-pill" onclick="openPlayerDrawer('${c.teamTag === 'Tim B' ? 'bteam' : 'roster'}','${escJs(c.id)}')"><b>${esc(c.name)}</b>${c.teamTag === 'Tim B' ? ' (B)' : ''} <span class="mono c-green">${fmtPos(c.pos)}+${fmtPos(c.adaptedPos)}</span></span>`).join('')}</div>`
       : '';
     const recCards = (ad.recommendations || []).length
       ? ad.recommendations.slice(0, 4).map(r => `<div class="alert-item" style="cursor:pointer;margin-bottom:6px" onclick="openPlayerDrawer('roster','${escJs(r.id)}')">
@@ -537,16 +555,42 @@ function renderTrainingAudit() {
           </div>
         </div>`).join('')
       : '<div class="c-muted" style="font-size:11.5px">Kedalaman tiap posisi sudah merata.</div>';
+    const skillHtml = sk ? (() => {
+      const skAct = (sk.active || []).length
+        ? sk.active.map(s => {
+            const drwKind = s.teamTag === 'Tim B' ? 'bteam' : 'roster';
+            const injTxt = s.pausedByInjury ? ` · <b class="c-red">⏸ Dijeda Cedera (${s.injuryDays}h)</b>` : '';
+            return `<div class="alert-item" style="cursor:pointer;margin-bottom:6px" onclick="openPlayerDrawer('${drwKind}','${escJs(s.id)}')">
+              <span class="badge b-sky mono">${s.pct}%</span>
+              <div style="flex:1;min-width:0">
+                ${s.teamTag === 'Tim B' ? '<span class="badge b-accent">Tim B</span> ' : ''}<b>${esc(s.name)}</b> <span class="mono">Slot ${s.slot} → <b class="c-green">${esc(s.targetSkill)}</b></span>
+                <div class="c-muted" style="font-size:11px;margin-top:2px">+${s.weeklyGain}%/mgg · ETA ~<b>${s.weeksLeft} mgg</b>${injTxt}</div>
+              </div>
+            </div>`;
+          }).join('')
+        : `<div class="c-muted" style="font-size:11.5px;margin-bottom:6px">Belum ada pemain aktif melatih skill (${sk.usedSlots}/${sk.slots} slot Senior · maks 1 perubahan/musim, usia ≤33, tanpa antrean skill).</div>`;
+      const skBlocked = (sk.ineligible || []).length
+        ? `<div style="margin-top:4px;display:flex;flex-wrap:wrap;gap:5px;align-items:center"><span class="c-muted" style="font-size:11px">⛔ Terkunci Skill:</span>${sk.ineligible.map(b => `<span class="tl-pill" onclick="openPlayerDrawer('roster','${escJs(b.id)}')" title="${esc(b.reason)}"><b>${esc(b.name)}</b> <span class="c-amber">(${esc(b.reason)})</span></span>`).join('')}</div>`
+        : '';
+      return `<div style="margin-top:10px;padding-top:10px;border-top:1px solid var(--border)">
+        <div class="flex-between mb-8" style="gap:6px;flex-wrap:wrap">
+          <b>🧬 Latihan Skill Mingguan <span class="c-muted mono">(${sk.usedSlots}/${sk.slots} Slot · M${sk.season})</span></b>
+          <span class="badge b-info">≤23th 8mgg · 24–29th 10mgg · &gt;29th 14mgg (CT −4%/lv, cap 0.5×)</span>
+        </div>
+        ${skAct}${skBlocked}
+      </div>`;
+    })() : '';
     return `<div style="margin-top:12px;padding-top:10px;border-top:1px solid var(--border)">
       <div class="flex-between mb-8" style="gap:6px;flex-wrap:wrap">
-        <b title="${esc(tipFor('ADAPT'))}">🎯 Adaptasi Posisi OTA 3.0.0 <span class="c-muted mono">(${ad.usedSlots}/${ad.slots} Slot · CT Lv ${ad.ctLevel})</span></b>
-        <span class="badge b-info">≥34% → 0.85x · 100% → 1.00x</span>
+        <b title="${esc(tipFor('ADAPT'))}">🎯 Adaptasi Posisi OTA 3.1.0 <span class="c-muted mono">(${ad.usedSlots}/${ad.slots} Slot Senior+B · CT Lv ${ad.ctLevel})</span></b>
+        <span class="badge b-info">≥34% → 0.85x · 100% → 1.00x · Antrean maks ${ad.queueMax || 10}</span>
       </div>
-      ${donePills}
+      ${donePills}${queueHtml}
       <div class="grid g2">
         <div><h3>📌 Sedang Adaptasi (${(ad.active || []).length}/${ad.slots})</h3>${actCards}</div>
         <div><h3>✨ Kandidat Adaptasi Terbaik</h3>${recCards}</div>
       </div>
+      ${skillHtml}
     </div>`;
   })() : '';
 

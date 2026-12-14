@@ -54,6 +54,41 @@ def load_save_on_page(page, save_path):
     page.wait_for_function("() => window.D && window.D.meta && document.getElementById('hdr-badge')", timeout=15000)
 
 
+def run_ota_cache_migration_check(browser, url):
+    ctx = browser.new_context(viewport={'width': 390, 'height': 844}, is_mobile=True, has_touch=True)
+    page = ctx.new_page()
+    page.goto(url + 'manifest.json')
+    page.evaluate("""async () => {
+      const source = await (await fetch('js/storage.js', {cache:'no-store'})).text();
+      const dbVersion = Number(source.match(/STATIC_DB:\\s*'static_db_v(\\d+)'/)[1]);
+      const dashVersion = Number(source.match(/LAST_DASHBOARD:\\s*'last_dashboard_v(\\d+)'/)[1]);
+      const db = await new Promise((resolve, reject) => {
+        const req = indexedDB.open('LigaFootOptimizerDB', 1);
+        req.onupgradeneeded = () => req.result.createObjectStore('kv');
+        req.onsuccess = () => resolve(req.result); req.onerror = () => reject(req.error);
+      });
+      await new Promise((resolve, reject) => {
+        const tx = db.transaction('kv', 'readwrite'), store = tx.objectStore('kv');
+        store.put({players:{stale:{name:'Old database'}},clubs:{}}, 'static_db_v' + (dbVersion - 1));
+        store.put({data:{meta:{teamName:'Old dashboard'}}}, 'last_dashboard_v' + (dashVersion - 1));
+        store.put({sentinel:'preserved'}, 'history_snapshots_v1');
+        tx.oncomplete = resolve; tx.onerror = () => reject(tx.error);
+      });
+      db.close();
+    }""")
+    page.goto(url, wait_until='domcontentloaded')
+    page.wait_for_function("() => document.getElementById('db-status-badge').textContent.includes('SIAP')", timeout=30000)
+    result = page.evaluate("""async () => ({
+      db: (await LFStorage.getStaticDb()).players.stale || null,
+      dashboard: await LFStorage.getLastDashboard(),
+      history: await LFStorage.getHistory()
+    })""")
+    assert result['db'] is None and result['dashboard'] is None, 'Cache OTA lama tidak boleh dipakai'
+    assert result['history'].get('sentinel') == 'preserved', 'History tidak boleh terhapus saat migrasi cache'
+    print('  OTA cache migration PASS: database baru, dashboard lama tidak dipakai, history tetap ada.')
+    ctx.close()
+
+
 def run_drive_timeout_check(browser, url):
     ctx = browser.new_context(viewport={'width': 390, 'height': 844}, is_mobile=True, has_touch=True)
     page = ctx.new_page()
@@ -602,6 +637,7 @@ def main():
         with sync_playwright() as p:
             browser = launch_chromium(p)
             try:
+                run_ota_cache_migration_check(browser, url)
                 run_drive_timeout_check(browser, url)
                 run_desktop_checks(browser, url, save_path, expected_ver)
                 run_mobile_checks(browser, url, save_path, expected_ver)

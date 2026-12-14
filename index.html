@@ -7,7 +7,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes" />
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
 <meta name="apple-mobile-web-app-title" content="LigaFoot Opt" />
-<title>LigaFoot Optimizer v8.28.4 — Web App &amp; PWA</title>
+<title>LigaFoot Optimizer v8.28.5 — Web App &amp; PWA</title>
 <link rel="manifest" href="manifest.json" />
 <link rel="icon" type="image/png" href="icon-192.png" />
 <link rel="apple-touch-icon" href="icon-192.png" />
@@ -27,7 +27,7 @@
       <div class="brand">
         <div class="brand-ico">⚽</div>
         <div>
-          <h1>LigaFoot Optimizer <span class="c-green">v8.28.4 PWA</span></h1>
+          <h1>LigaFoot Optimizer <span class="c-green">v8.28.5 PWA</span></h1>
           <div class="sub">100% Lokal di HP/Browser • Engine v1.2.0 (Bytecode v9) • Tanpa Upload</div>
         </div>
       </div>
@@ -177,7 +177,7 @@
         <div class="brand">
           <div class="brand-ico">⚽</div>
           <div>
-            <h1 id="hdr-title">LigaFoot Optimizer v8.28.4</h1>
+            <h1 id="hdr-title">LigaFoot Optimizer v8.28.5</h1>
             <div class="sub" id="hdr-sub">Memuat data...</div>
           </div>
         </div>
@@ -190,7 +190,7 @@
             <div class="top-more-pop">
               <button type="button" class="btn btn-sm" style="width:100%;text-align:left" onclick="openGlossary();document.getElementById('top-more-menu').removeAttribute('open')">📖 Kamus Istilah</button>
               <button type="button" class="btn btn-sm" id="btn-density" style="width:100%;text-align:left" onclick="toggleDensity()">↕️ Mode: Lega</button>
-              <div class="top-more-ver"><span class="badge b-good" id="hdr-badge">v8.28.4 PWA</span></div>
+              <div class="top-more-ver"><span class="badge b-good" id="hdr-badge">v8.28.5 PWA</span></div>
             </div>
           </details>
         </div>
@@ -908,6 +908,41 @@
             <button type="button" class="btn btn-sm" onclick="setFinePct(100)">100% (Merah)</button>
           </div>
           <div id="c-fine-out" style="font-size:12px"></div>
+        </div>
+
+        <div class="card" id="calc-card-6">
+          <h2>💹 Kalkulator Laba Bersih Flip &amp; Kontrak</h2>
+          <div class="calc-pick-row">
+            <select id="c-flip-player" onchange="fillCalcFromPlayer('flip', this.value)">
+              <option value="">⚡ Isi otomatis dari Pemain Skuad / Scout...</option>
+            </select>
+          </div>
+          <div class="calc-grid-2">
+            <label class="calc-field">Harga Beli (M)
+              <input id="c-flip-buy" class="input" type="number" step="0.1" value="3.5" oninput="calcAll()" />
+            </label>
+            <label class="calc-field">Target Jual (M)
+              <input id="c-flip-resale" class="input" type="number" step="0.1" value="8.0" oninput="calcAll()" />
+            </label>
+            <label class="calc-field">Bonus Masuk / Renew (M)
+              <input id="c-flip-bonus" class="input" type="number" step="0.05" value="0" oninput="calcAll()" />
+            </label>
+            <label class="calc-field">Gaji / Bln (K)
+              <input id="c-flip-sal" class="input" type="number" step="1" value="60" oninput="calcAll()" />
+            </label>
+            <label class="calc-field">Durasi Tahan (Bln)
+              <input id="c-flip-months" class="input" type="number" min="1" max="60" value="12" oninput="calcAll()" />
+            </label>
+            <label class="calc-field">Jalur Masuk &amp; Jual
+              <select id="c-flip-mode" onchange="calcAll()">
+                <option value="NORMAL_CTR">Beli Klub · Counter (0% Fee)</option>
+                <option value="NORMAL_DIRECT">Beli Klub · Jual Langsung</option>
+                <option value="BOSMAN_CTR">Bosman 0€ · Tanpa Kunci</option>
+                <option value="FREE_CTR">Free Agent 0€ · Kunci 365d</option>
+              </select>
+            </label>
+          </div>
+          <div id="c-flip-out" style="font-size:12px"></div>
         </div>
       </div>
     </div>

@@ -435,6 +435,91 @@
     return 1.0;
   }
 
+  /**
+   * Step 5: Kalkulator Laba Bersih Flip & Kontrak.
+   * Laba Bersih = Hasil Jual (net fee) - Harga Beli - Bonus Masuk - Biaya/Bonus Perpanjangan - Gaji Selama Ditahan.
+   * Catatan bytecode (#2046, #23545, #28584):
+   * - Free Agent (`isFree`/`freeSigned`): terkunci 365 hari; perpanjang kontrak TIDAK membuka kunci freeNoSale.
+   * - Bosman (`isBosman`): transfer 0€, TIDAK mengeset freeSigned (bisa dijual lagi setelah tiba).
+   */
+  function calcNetFlipMetrics(opts = {}) {
+    const buyPrice = Math.max(0, safeNum(opts.buyPrice, 0));
+    const signingBonus = Math.max(0, safeNum(opts.signingBonus, 0));
+    const monthlySalary = Math.max(0, safeNum(opts.monthlySalary, 0));
+    const holdMonths = Math.max(1, Math.min(60, safeInt(opts.holdMonths, 12)));
+    const contractDaysStart = Math.max(1, safeInt(opts.contractDays, 365));
+    const resaleGross = Math.max(0, safeNum(opts.resaleGross, 0));
+    const useCounter = Boolean(opts.useCounter);
+    const isFree = Boolean(opts.isFree || opts.freeSigned);
+    const isBosman = Boolean(opts.isBosman);
+    const lockDays = C.FREE_LOCK_DAYS || 365;
+    const holdDays = Math.round(holdMonths * 30.4);
+    const freeLockRemaining = isFree ? Math.max(0, lockDays - holdDays) : 0;
+    const canSellAtExit = !isFree || freeLockRemaining <= 0;
+
+    let renewBonus = 0;
+    let renewTermDays = contractDaysStart;
+    let salaryAfterRenew = monthlySalary;
+    let preRenewMonths = holdMonths;
+    let postRenewMonths = 0;
+    let wageDeltaDuringHold = 0;
+    let explicitRenewFee = 0;
+
+    if (opts.renewalCost !== undefined && opts.renewalCost !== null) {
+      explicitRenewFee = Math.max(0, safeNum(opts.renewalCost, 0));
+      if (opts.forceRenew && contractDaysStart < holdDays + 60) {
+        renewTermDays = contractDaysStart + 1095;
+      }
+    } else {
+      const renewTermIdx = opts.renewTermIdx !== undefined && opts.renewTermIdx !== null ? safeInt(opts.renewTermIdx, 3) : 3;
+      const renewCutIdx = safeInt(opts.renewCutIdx, 0);
+      const shouldRenew = Boolean(opts.forceRenew || (opts.autoRenewPlan !== false && contractDaysStart <= holdDays + 90));
+      if (shouldRenew) {
+        const daysAtRenew = clamp(safeInt(opts.daysAtRenew, contractDaysStart <= 59 ? contractDaysStart : Math.min(contractDaysStart, 30)), 1, 1825);
+        const r = renewalWithBonus(monthlySalary, daysAtRenew, renewTermIdx, renewCutIdx, { longBaseSalary: opts.longBaseSalary });
+        if (r && r.minimum != null) {
+          renewBonus = Math.max(0, r.bonus || 0);
+          salaryAfterRenew = r.minimum;
+          preRenewMonths = clamp(Math.round((contractDaysStart - daysAtRenew) / 30.4), 0, holdMonths);
+          postRenewMonths = Math.max(0, holdMonths - preRenewMonths);
+          wageDeltaDuringHold = Math.round((salaryAfterRenew - monthlySalary) * postRenewMonths);
+          renewTermDays = r.termDays || 1095;
+        }
+      }
+    }
+
+    const holdingWages = Math.round(monthlySalary * preRenewMonths + salaryAfterRenew * postRenewMonths);
+    const effectiveRenewDaysLeft = (opts.forceRenew || postRenewMonths > 0)
+      ? Math.max(0, renewTermDays - Math.round(postRenewMonths * 30.4))
+      : Math.max(0, contractDaysStart - holdDays);
+    const exitSaleFee = useCounter ? 0 : Math.round(resaleGross * terminationFeeRate(effectiveRenewDaysLeft));
+    const resaleNet = Math.max(0, Math.round(resaleGross - exitSaleFee));
+    const upfrontBonusAndRenew = Math.round(signingBonus + renewBonus + explicitRenewFee);
+    const netProfit = Math.round(resaleNet - buyPrice - upfrontBonusAndRenew - holdingWages);
+    const costBasis = Math.max(buyPrice + upfrontBonusAndRenew + holdingWages, 120000);
+    const roiPct = Math.round((netProfit / costBasis) * 100);
+
+    return {
+      buyPrice: Math.round(buyPrice),
+      signingBonus: Math.round(signingBonus),
+      renewBonus: Math.round(renewBonus + explicitRenewFee),
+      renewalCost: Math.round(renewBonus + explicitRenewFee + wageDeltaDuringHold),
+      holdingWages,
+      exitSaleFee,
+      resaleGross: Math.round(resaleGross),
+      resaleNet,
+      totalCost: Math.round(buyPrice + upfrontBonusAndRenew + holdingWages + exitSaleFee),
+      netProfit,
+      roiPct,
+      holdMonths,
+      salaryAfterRenew: Math.round(salaryAfterRenew),
+      isFree,
+      isBosman,
+      freeLockRemaining,
+      canSellAtExit,
+    };
+  }
+
   // Bytecode #21358 bondWageMul: Idol ('i'/'idol') -> 0.85 (-15% gaji), Foe ('d'/'foe') -> 1.30 (+30% gaji)
   function bondWageMul(bondOrDyn) {
     const cb = (bondOrDyn && typeof bondOrDyn === 'object') ? (bondOrDyn.cb || bondOrDyn.coachBond || bondOrDyn.bond || '') : bondOrDyn;
@@ -1263,6 +1348,7 @@
   contractLengthAllowed,
   renewalWithBonus,
   endingSaleFactor,
+  calcNetFlipMetrics,
   bondWageMul,
   salaryCutFloorMul,
     injuryTier,

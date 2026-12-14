@@ -3,7 +3,7 @@
  * Cache-First + Background Refresh untuk seluruh App Shell sehingga
  * aplikasi bisa dibuka 100% offline di HP (termasuk Mode Pesawat).
  */
-const CACHE_NAME = 'ligafoot-opt-pwa-v8-28-4';
+const CACHE_NAME = 'ligafoot-opt-pwa-v8-28-5-ota-01a27295-db26';
 
 const APP_SHELL_FILES = [
   './',
@@ -39,9 +39,7 @@ const APP_SHELL_FILES = [
 self.addEventListener('install', (event) => {
   event.waitUntil(
     caches.open(CACHE_NAME).then((cache) =>
-      Promise.all(
-        APP_SHELL_FILES.map((url) => cache.add(url).catch(() => null))
-      )
+      Promise.all(APP_SHELL_FILES.map((url) => cache.add(url)))
     )
   );
   self.skipWaiting();
@@ -50,7 +48,7 @@ self.addEventListener('install', (event) => {
 self.addEventListener('activate', (event) => {
   event.waitUntil(
     caches.keys().then((keys) =>
-      Promise.all(keys.filter((k) => k !== CACHE_NAME).map((k) => caches.delete(k)))
+      Promise.all(keys.filter((k) => k.startsWith('ligafoot-opt-pwa-') && k !== CACHE_NAME).map((k) => caches.delete(k)))
     )
   );
   self.clients.claim();
@@ -72,14 +70,14 @@ self.addEventListener('fetch', (event) => {
   // Database statis sudah di-cache di IndexedDB oleh storage.js
   if (url.pathname.includes('static_db')) {
     event.respondWith(
-      fetch(req).catch(() => caches.match(req))
+      fetch(req).catch(() => caches.open(CACHE_NAME).then((cache) => cache.match(req)))
     );
     return;
   }
 
   // App Shell: Stale-While-Revalidate (buka instan dari cache, perbarui diam-diam di background)
   event.respondWith(
-    caches.match(req).then((cached) => {
+    caches.open(CACHE_NAME).then((cache) => cache.match(req)).then((cached) => {
       const netPromise = fetch(req)
         .then((resp) => {
           if (resp && resp.status === 200 && resp.type === 'basic') {
@@ -93,7 +91,7 @@ self.addEventListener('fetch', (event) => {
         event.waitUntil(netPromise);
         return cached;
       }
-      return netPromise.then((r) => r || caches.match('./index.html'));
+      return netPromise.then((r) => r || (req.mode === 'navigate' ? caches.open(CACHE_NAME).then((cache) => cache.match('./index.html')) : null));
     })
   );
 });

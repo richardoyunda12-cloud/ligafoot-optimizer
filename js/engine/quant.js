@@ -851,9 +851,10 @@
     const finMul = U.safeNum(attPow.finBonusMul, 1.025);
     const convMul = U.safeNum(attPow.conversionMul, 0.965 * U.clamp((st.includes('counter') ? 1.09 : 1.0) * finMul, 0.88, 1.12));
     const mm = Math.max(0.8, U.safeNum(missMul, 1.0));
+    const earlyComp = (C && C.EARLY_GOAL_COMP) || 1.08;
     const mkConv = (numC, gkDen) => {
       const other = gkDen * gkF + 15 * missF * mm;
-      return [0.125, 0.25, 0.45, 1.05].map(early =>
+      return [0.125, 0.25, 0.45, earlyComp].map(early =>
         T.goalConversionProbability(numC, other, convMul, early, goalMul));
     };
 
@@ -883,8 +884,9 @@
     const uRedLance = (uRedProb > 0 && rnd() < uRedProb) ? Math.floor(rnd() * 48) : 99;
     const oRedLance = (oRedProb > 0 && rnd() < oRedProb) ? Math.floor(rnd() * 48) : 99;
 
+    const earlyComp = (C && C.EARLY_GOAL_COMP) || 1.08;
     for (let i = 0; i < 48; i++) {
-      const early = i === 0 ? 0.125 : (i === 1 ? 0.25 : (i === 2 ? 0.45 : 1.05));
+      const early = i === 0 ? 0.125 : (i === 1 ? 0.25 : (i === 2 ? 0.45 : earlyComp));
       const earlyIndex = Math.min(i, 3);
 
       const phaseRates = i >= 24 && secondHalfRates

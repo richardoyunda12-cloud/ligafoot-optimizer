@@ -381,6 +381,19 @@ function enrichScoutRow(r, cm) {
   const estProfit = estResale - estBuy;
   const costBasis = Math.max(estBuy, sal3y * 12, 120000);
   const roiPct = Math.round((estProfit / costBasis) * 100);
+  const netFlipFn = window.LFEngine && window.LFEngine.utils && window.LFEngine.utils.calcNetFlipMetrics;
+  const netFlip = netFlipFn ? netFlipFn({
+    buyPrice: isBosman ? 0 : estBuy,
+    monthlySalary: sal3y,
+    contractDays: r[15] || 365,
+    resaleGross: estResale,
+    holdMonths: 12,
+    isFree: flags.includes('FREE'),
+    isBosman,
+    useCounter: true,
+  }) : null;
+  const netProfit = netFlip ? netFlip.netProfit : (estProfit - sal3y * 12);
+  const netRoiPct = netFlip ? netFlip.roiPct : roiPct;
   const fillsHole = (D.holePositions || []).includes(r[1]);
   const hc = D.meta.country;
   const scFnE = window.LFEngine && window.LFEngine.utils && window.LFEngine.utils.sameCountry;
@@ -416,7 +429,7 @@ function enrichScoutRow(r, cm) {
   const smartScore = +(upgradeScore * 0.65 + Math.min(45, Math.max(-20, roiPct * 0.12)) + r[17] * 0.35).toFixed(1);
 
   return {
-    r, flags, isBosman, estBuy, sal3y, estResale, projGain, estProfit, roiPct,
+    r, flags, isBosman, estBuy, sal3y, estResale, projGain, estProfit, roiPct, netFlip, netProfit, netRoiPct,
     fillsHole, isForeign, swap, affordCode, netCostIfSwap, dp25, inst12, inst24, instCap,
     upgradeScore: +upgradeScore.toFixed(1),
     smartScore,
@@ -1607,16 +1620,16 @@ function renderScout() {
             ? `<div class="c-muted" style="font-size:10px" title="Slot Latihan + Main Rutin: ${eta.train.peakAge}th (${eta.train.years} msm) · Tanpa Slot: ${eta.normal.reached ? eta.normal.peakAge + 'th' : 'F' + eta.normal.endForce}">⏱ Cap ~${eta.train.peakAge}th (${eta.train.years} msm)</div>`
             : `<div class="c-muted" style="font-size:10px" title="Maks sebelum usia turun @${decAge}th">⏱ Max F${eta.train.endForce} @${decAge}th</div>`;
         })()}
-        <div><span class="badge ${r[11] ? 'b-crit' : 'b-muted'}">${fmtSkills(r[8], r[9])} (+${r[10]}%)</span></div>
+        <div><span class="badge ${r[11] ? 'b-crit' : 'b-muted'}" title="${r[10] === 0 ? 'Bonus sektor dasar +0% untuk posisi ini (CRU/PAS tidak masuk rumus sektor DEF; hanya DES/MAR/CAB/VEL yang memberi +%). Tetap berguna untuk crossing/korner/assist.' : 'Bonus stacking sektor pada posisi alami'}">${fmtSkills(r[8], r[9])} (+${r[10]}%)</span></div>
       </td>
       <td class="mono">
-        <b>${it.isBosman ? '<span class="c-green">0€*</span>' : fmtM(it.estBuy)}</b> ${fitBadge}
+        <b title="${(it.flags || '').includes('EXP6') ? 'EXP6: sisa kontrak ≤180d tapi pra-kontrak belum buka/menolak pindah, sehingga Est. Beli tetap harga tebus normal.' : ''}">${it.isBosman ? '<span class="c-green">0€*</span>' : fmtM(it.estBuy)}</b> ${fitBadge}
         <div class="c-muted" style="font-size:10px">${it.isBosman ? 'Tebus ' + fmtM(it.estBuy) + ' · ' : (it.affordCode === 'INST' ? `DP ${fmtM(it.dp25)} (${fmtM(it.inst24)}/b) · ` : '')}Gaji ${fmtM(it.sal3y)}</div>
       </td>
       <td class="col-hide-mob">${swCell}</td>
       <td class="mono col-hide-mob">
-        <b class="${it.estProfit > 0 ? 'c-green' : 'c-muted'}">${it.estProfit >= 0 ? '+' : ''}${fmtM(it.estProfit)} (${it.roiPct}%)</b>
-        <div class="c-muted" style="font-size:10px">Jual ~${fmtM(it.estResale)} (+${it.projGain}F)</div>
+        <b class="${it.estProfit > 0 ? 'c-green' : 'c-muted'}" title="Kotor (Jual - Beli): ${it.estProfit >= 0 ? '+' : ''}${fmtM(it.estProfit)} · Laba Bersih 12 bln (−gaji −renew): ${it.netProfit >= 0 ? '+' : ''}${fmtM(it.netProfit)} (${it.netRoiPct}%)">${it.estProfit >= 0 ? '+' : ''}${fmtM(it.estProfit)} (${it.roiPct}%)</b>
+        <div class="c-muted" style="font-size:10px">Jual ~${fmtM(it.estResale)} (+${it.projGain}F)${it.netFlip ? ` · Net 12b: ${it.netProfit >= 0 ? '+' : ''}${fmtM(it.netProfit)}` : ''}</div>
       </td>
       <td class="col-desk-only"><div style="display:flex;gap:4px;align-items:center">${buyBtnsHtml}</div></td>
     </tr>`;

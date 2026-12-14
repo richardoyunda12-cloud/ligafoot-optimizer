@@ -302,10 +302,10 @@ function buildBadgeTips() {
   const pctOff = (f) => Math.round((1 - (f || 1)) * 100);
 
   return {
-    BOSMAN: `Siap Pra-Kontrak GRATIS (0€) di game (#22776): window akhir musim sedang buka (≤${preDays} hari), bukan Key Player (Top-3 klub / Top-5 usia ≤23 / Bintang), dan tidak menolak pindah.`,
-    EXP6: `Sisa kontrak ≤${preDays} hari, tetapi Pra-Kontrak belum bisa ditandatangani (window akhir musim >${preDays} hari / menolak pindah).`,
+    BOSMAN: `Siap Pra-Kontrak GRATIS (0€) di game (#22776): window akhir musim sedang buka (≤${preDays} hari), bukan Key Player (Top-3 klub / Top-5 usia ≤23 / Bintang), tidak menolak pindah, dan kontrak baru tiba TANPA kunci freeNoSale.`,
+    EXP6: `Sisa kontrak ≤${preDays} hari, tetapi Pra-Kontrak belum bisa ditandatangani (window akhir musim >${preDays} hari atau menolak pindah) sehingga Est. Beli masih harga tebus penuh. Jika pemain berstatus KEY_LOCK, lencana KEY_LOCK ditampilkan lebih dulu.`,
     UNH: 'Pemain tidak bahagia (Unhappy) di klub AI — diskon harga beli -15% dan tuntutan gaji dipotong -50%!',
-    FREE: 'Free Agent (tanpa klub) — gratis biaya transfer. Catatan: terkunci tidak bisa Sell Now selama 1 tahun.',
+    FREE: `Free Agent (tanpa klub) — gratis biaya transfer (#2046). Catatan: terkunci freeNoSale selama ${C.FREE_LOCK_DAYS || 365} hari; perpanjang kontrak TIDAK membuka kunci ini (berbeda dengan Bosman yang tanpa kunci).`,
     SALE: 'Pemain masuk daftar jual (For Sale) oleh klub AI — harga normal 1.0x MV tanpa markup klub penjual.',
     LOAN: 'Tersedia untuk dipinjam (Loanable) oleh klub AI.',
     SCARCE: `Klub AI hanya punya 2 stok di sektor ini — harga naik +${Math.round((sc.starter || 0.5) * 100)}% (pemain terbaik) atau +${Math.round((sc.backup || 0.3) * 100)}% (pelapis). Jika cuma 1 stok, klub menolak jual (LAST_POS).`,
@@ -335,7 +335,7 @@ function buildBadgeTips() {
     YSCOUT: 'Prospek U-21 (#25091): pemain senior U-21 dengan margin potensi tinggi (rawan ditawar AI ~2.0x MV). Untuk bajak akademi junior rival, cek panel Olheiro da Base di Tab Akademi.',
     INJDISC: `Diskon Cedera (#23498 INJURED_SALE): harga pasar sedang terpotong -${pctOff(inj.minorFactor)}% (≤${inj.minorMaxDays}d), -${pctOff(inj.moderateFactor)}% (≤${inj.moderateMaxDays}d), -${pctOff(inj.majorFactor)}% (≤${inj.majorMaxDays}d), atau -${pctOff(inj.severeFactor)}% (>${inj.majorMaxDays}d) karena cedera.`,
     BUG343: 'Bug Engine v1.2.0 (#34992): slot ke-11 pada formasi 3-4-3 memakai rule 18 yang jatuh ke sektor X (ATK hilang -33%)!',
-    ADAPT: 'Adaptasi Posisi (OTA 3.0.0): capai ≥34% untuk penalti ringan 0.85x OOP (bukan 0.70x) & 100% untuk natural penuh 1.00x! CT Lv <5 = 1 slot, CT Lv ≥5 = 2 slot.',
+    ADAPT: 'Adaptasi Posisi (OTA 3.1.0 #1952): capai ≥34% untuk penalti ringan 0.85x OOP (bukan 0.70x) & 100% untuk natural penuh 1.00x! CT Lv <5 = 1 slot, CT Lv ≥5 = 2 slot; antrean maks 10 untuk Senior + Tim B (dijeda jika cedera).',
     STYLEFIT: 'Style Fit (OTA 3.0.0): gaya baru hanya memberi bonus sektor penuh (+50% s.d. 120%) jika minimal 40–50% pemain XI punya skill yang cocok!',
     ADS: 'Papan Iklan Stadion (Ads OTA 3.0.0): pendapatan bulanan dari sponsor papan stadion berdasarkan divisi, reputasi, kapasitas, & tingkat keterisian stadion.',
     FOOTA: 'Ambidextrous / Kedua Kaki (Both): bisa bermain di slot LB/RB tanpa pengali salah kaki 0,95 dan pembulatannya.',
@@ -887,6 +887,30 @@ function openPlayerDrawer(kind, id) {
         })()}
         <div class="drawer-kv"><span>Skill &amp; Stacking</span><span class="badge ${p.nonStack ? 'b-crit' : 'b-good'}">${fmtSkills(p.s1, p.s2)} (+${p.stackPct}%)</span></div>
         <div class="c-muted" style="font-size:11px;margin-top:4px">${esc(p.stackNote)}</div>
+        ${(() => {
+          const ctLv = (D.meta && D.meta.ctLevel) || 1;
+          const tac = window.LFEngine && LFEngine.tactics;
+          const lines = [];
+          if (p.sk) {
+            const wg = tac && tac.skillWeeklyGain ? tac.skillWeeklyGain(p, ctLv) : 0;
+            const wl = tac && tac.skillWeeksLeft ? tac.skillWeeksLeft(p, ctLv) : 0;
+            lines.push(`<div class="drawer-kv"><span>Latihan Skill Aktif</span><span class="mono">Slot ${p.sks || 1} → <b class="c-sky">${esc(p.sk)} (${Math.round(p.skv || 0)}%)</b> · +${wg}%/mgg (~${wl} mgg${p.injured ? ', <b class="c-red">jeda cedera</b>' : ''})</span></div>`);
+          } else if (tac && tac.canStartSkillReason) {
+            const skBusy = (D.skillAudit && D.skillAudit.usedSlots) || 0;
+            const chk = tac.canStartSkillReason(p, ctLv, skBusy, D.meta && D.meta.season);
+            if (!chk.ok) lines.push(`<div class="drawer-kv"><span>Status Latihan Skill</span><span class="c-amber mono">⛔ ${esc(chk.reason)}</span></div>`);
+          }
+          if (p.ap) {
+            if (p.apv >= 100) {
+              lines.push(`<div class="drawer-kv"><span>Adaptasi Posisi</span><span class="badge b-good">✅ Natural 100%: ${fmtPos(p.ap)}</span></div>`);
+            } else {
+              const wgA = tac && tac.adaptWeeklyGain ? tac.adaptWeeklyGain(p, p.ap, ctLv) : 0;
+              const wlA = tac && tac.adaptWeeksLeft ? tac.adaptWeeksLeft(p, p.ap, ctLv) : 0;
+              lines.push(`<div class="drawer-kv"><span>Adaptasi Posisi</span><span class="mono"><b class="c-sky">${fmtPos(p.ap)} (${Math.round(p.apv || 0)}%)</b> · +${wgA}%/mgg (~${wlA} mgg${p.injured ? ', <b class="c-red">jeda cedera</b>' : ''})</span></div>`);
+            }
+          }
+          return lines.join('');
+        })()}
       </div>
 
       <div class="drawer-sec">
@@ -923,7 +947,7 @@ function openPlayerDrawer(kind, id) {
           const maxAuc = p.maxAuctionPrice || Math.round(effMv * 1.20);
           let stTxt = `Purchase Offers maks <b class="c-green">${fmtM(maxAsk)}</b> (1.10x MV) · Lelang maks <b class="c-sky">${fmtM(maxAuc)}</b> (+20%)`;
           if (p.loanedFrom) stTxt = '<b class="c-amber">⚠ Pemain pinjaman — tidak bisa dijual</b>';
-          else if (p.freeSigned) stTxt = '<b class="c-amber">⚠ Terkunci freeNoSale (rekrut gratis)</b>';
+          else if (p.freeSigned) stTxt = `<b class="c-amber">⚠ Terkunci freeNoSale (${p.freeSignedDays || 365}h tersisa — renew kontrak TIDAK membuka kunci; Bosman bebas jual)</b>`;
           else if (p.pos === 'G' && gkCnt <= 1) stTxt = '<b class="c-amber">⚠ Terkunci minimal 1 kiper</b>';
           else if (p.lastInPositionLock) stTxt = '<b class="c-amber">⚠ Terkunci lastInPosition (stok lini 1/1 — promosikan pelapis dulu)</b>';
           else {
@@ -1042,8 +1066,8 @@ function openPlayerDrawer(kind, id) {
           const nrTxt = eta.normal.reached ? `${eta.normal.peakAge} thn` : `F${eta.normal.endForce}`;
           return `<div class="drawer-kv"><span>Est. Capai PotCap</span><span class="mono c-green">🏋️ ${trTxt} <span class="c-muted">· Tanpa Slot ${nrTxt}</span></span></div>`;
         })()}
-        <div class="drawer-kv"><span>Skill &amp; Stacking</span><span class="badge ${r[11] ? 'b-crit' : 'b-good'}">${fmtSkills(r[8], r[9])} (+${r[10]}%)</span></div>
-        <div class="drawer-kv"><span>Sisa Kontrak</span><b class="mono ${flags.includes('BOSMAN') ? 'c-green' : ''}">${r[15]} hari ${flags.includes('BOSMAN') ? '(BOSMAN 0€!)' : (r[15] <= 180 ? '(≤180h · Cek Kunci/Window)' : '')}</b></div>
+        <div class="drawer-kv"><span>Skill &amp; Stacking</span><span class="badge ${r[11] ? 'b-crit' : 'b-good'}" title="Bonus sektor dasar posisi ini. Skill +0% di sektor utama bisa tetap berguna situasional (mis. CRU crossing/korner, VEL sprint, PAS assist).">${fmtSkills(r[8], r[9])} (+${r[10]}%)</span></div>
+        <div class="drawer-kv"><span>Sisa Kontrak</span><b class="mono ${flags.includes('BOSMAN') ? 'c-green' : ''}">${r[15]} hari ${flags.includes('BOSMAN') ? '(BOSMAN 0€ · Tanpa freeNoSale!)' : (flags.includes('KEY_LOCK') && r[15] <= 180 ? '(≤180h · Terkunci KEY_LOCK)' : (r[15] <= 180 ? '(≤180h · EXP6: Pra-kontrak belum buka/menolak pindah)' : ''))}</b></div>
       </div>
       <div class="drawer-sec">
         <h3>💸 Estimasi Harga &amp; Flip ROI</h3>
@@ -1071,7 +1095,8 @@ function openPlayerDrawer(kind, id) {
         <div class="drawer-kv"><span>Gaji Kontrak 3 Tahun (-5%)</span><b class="mono">${fmtM(Math.round(r[12] * 0.95))}/bln</b></div>
         ${it ? `
         <div class="drawer-kv"><span>Proyeksi Jual (1–2 Musim)</span><b class="mono c-green">${fmtM(it.estResale)} (+${it.projGain}F)</b></div>
-        <div class="drawer-kv"><span>Est. Profit &amp; ROI</span><b class="mono ${it.estProfit > 0 ? 'c-green' : 'c-muted'}">${it.estProfit >= 0 ? '+' : ''}${fmtM(it.estProfit)} (${it.roiPct}%)</b></div>` : ''}
+        <div class="drawer-kv"><span>Est. Profit Kotor &amp; ROI</span><b class="mono ${it.estProfit > 0 ? 'c-green' : 'c-muted'}">${it.estProfit >= 0 ? '+' : ''}${fmtM(it.estProfit)} (${it.roiPct}%)</b></div>
+        ${it.netFlip ? `<div class="drawer-kv" title="Hasil jual dikurangi harga beli, bonus/biaya perpanjangan jika kontrak pendek, dan total gaji ditahan 12 bulan."><span>Laba Bersih Flip (12 bln, −Gaji −Renew)</span><b class="mono ${it.netFlip.netProfit > 0 ? 'c-green' : 'c-amber'}">${it.netFlip.netProfit >= 0 ? '+' : ''}${fmtM(it.netFlip.netProfit)} (${it.netFlip.roiPct}% · gaji ${fmtM(it.netFlip.holdingWages)}${it.netFlip.renewBonus ? ' · bonus ' + fmtM(it.netFlip.renewBonus) : ''})</b></div>` : ''}` : ''}
       </div>
       ${sw ? `<div class="drawer-sec">
         <h3>⇄ Cocok Menggantikan</h3>
