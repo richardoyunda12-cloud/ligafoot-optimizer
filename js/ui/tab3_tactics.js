@@ -3,16 +3,21 @@ let tab3McIter = 400;
 let tab3McRunId = 0;
 let tab3SimXi = null;
 let tab3McActiveKey = null;
+let tab3LatestMcSnapshot = null;
+
+function getLatestMcSnapshot() {
+  return tab3LatestMcSnapshot;
+}
 
 function setTab3SimXi(formation, mode, xi) {
   tab3SimXi = xi ? { formation, mode, xi, dataRef: D } : null;
 }
 
-
 function resetTab3McCache() {
   tab3McCache = {};
   tab3SimXi = null;
   tab3McActiveKey = null;
+  tab3LatestMcSnapshot = null;
   tab3McRunId++;
 }
 
@@ -160,7 +165,23 @@ function runTab3UniversalMC(iterOverride) {
   const dataRef = D;
   const myId = ++tab3McRunId;
   tab3McActiveKey = cacheKey;
+  const publishMcSnap = (resObj) => {
+    if (!resObj || !resObj.best) return;
+    const tac = window.LFEngine && LFEngine.tactics;
+    tab3LatestMcSnapshot = {
+      signature: tac && tac.buildSkillContextSignature ? tac.buildSkillContextSignature(dataRef) : '',
+      cacheKey,
+      rotationMode: Boolean(options.rotationMode),
+      best: resObj.best,
+      rows: Array.isArray(resObj.rows) ? resObj.rows.slice(0, 6) : [],
+    };
+    const trEl = document.getElementById('t4-training');
+    if (trEl && trEl.innerHTML.trim() && typeof renderTrainingAudit === 'function') {
+      try { renderTrainingAudit(); } catch (_) {}
+    }
+  };
   if (tab3McCache[cacheKey]) {
+    publishMcSnap(tab3McCache[cacheKey]);
     renderTab3UniversalMcResult(tab3McCache[cacheKey]);
     return;
   }
@@ -173,6 +194,7 @@ function runTab3UniversalMC(iterOverride) {
   runner.run('runUniversalFormationMonteCarlo', roster, options).then(res => {
     if (myId !== tab3McRunId || D !== dataRef) return;
     tab3McCache[cacheKey] = res;
+    publishMcSnap(res);
     renderTab3UniversalMcResult(res);
   }).catch(err => {
     if (myId === tab3McRunId && D === dataRef && el) {
@@ -710,6 +732,43 @@ function renderTab3Pitch() {
       } else {
         weakBox.innerHTML = '';
       }
+    }
+  }
+
+  // Indikator ringkas peluang latihan skill untuk starter XI formasi aktif/terpilih (SSOT)
+  let skBox = document.getElementById('t3-xi-skill-notes');
+  if (!skBox && absBox && absBox.parentNode) {
+    skBox = document.createElement('div');
+    skBox.id = 't3-xi-skill-notes';
+    absBox.parentNode.appendChild(skBox);
+  }
+  if (skBox && typeof getCurrentSkillPlan === 'function') {
+    const skPlan = getCurrentSkillPlan({ formation: fk });
+    if (skPlan && skPlan.context) {
+      const c = skPlan.context;
+      const stBefore = c.styleStatusBefore || {};
+      const allStarters = [
+        ...((skPlan.startable && skPlan.startable.starters) || []),
+        ...((skPlan.planned && skPlan.planned.starters) || []),
+      ];
+      const pills = allStarters.slice(0, 4).map(ev => {
+        const stTag = ev.planGroup === 'startable' ? 'Bisa mulai' : 'Terjadwal';
+        const secTag = ev.sector.deltaPct > 0 ? `Sektor ${ev.sector.sectorCode} +${ev.sector.deltaPct}%` : (ev.playStyle.deltaFit > 0 ? `Fit +${ev.playStyle.deltaFit.toFixed(2)}` : (ev.special.gained[0] || 'Efek khusus'));
+        const nsNote = (ev.sector.afterNonStack && ev.sector.nonStackPair) ? ` · ${ev.sector.nonStackPair} tak tumpuk di sektor, tetap bantu gaya/peran` : '';
+        return `<span class="tl-pill" onclick="openPlayerDrawer('roster','${escJs(ev.playerId)}')" title="${esc(stTag + ' · ' + secTag + nsNote)}"><b>${esc(ev.playerName)}</b> <span class="mono c-sky">${fmtPos(ev.role.slotPos)} S${ev.slotNum}:${esc(fmtSkill(ev.oldSkill) || '-')}→${esc(fmtSkill(ev.newSkill))}</span> <span class="c-muted">(${esc(secTag)})</span></span>`;
+      }).join('');
+      const styleInfo = stBefore.skills && stBefore.skills.length
+        ? `${esc(stBefore.label)} (${stBefore.matchCount}/${stBefore.outCount} · Fit ${Number(stBefore.fit || 1).toFixed(2)}x)`
+        : esc(c.playStyleLabel);
+      skBox.innerHTML = `<div style="margin-top:8px;padding:9px 11px;background:var(--bg2);border:1px solid var(--border);border-radius:10px;font-size:11.5px">
+        <div class="flex-between" style="gap:6px;flex-wrap:wrap;margin-bottom:5px">
+          <div><b>🧬 Evaluasi Skill Starter (${esc(fmtForm(fk))})</b> · <span class="c-muted mono">${styleInfo}</span></div>
+          <button type="button" class="btn btn-sm" onclick="goToView('t3','t3-train')">Detail &amp; Rencana Skill →</button>
+        </div>
+        ${pills ? `<div style="display:flex;flex-wrap:wrap;gap:5px">${pills}</div>` : '<div class="c-muted" style="font-size:11px">Skill starter XI saat ini sudah selaras atau belum ada opsi latihan yang memberi kenaikan bersih pada formasi &amp; gaya main ini.</div>'}
+      </div>`;
+    } else {
+      skBox.innerHTML = '';
     }
   }
 }

@@ -555,31 +555,7 @@ function renderTrainingAudit() {
           </div>
         </div>`).join('')
       : '<div class="c-muted" style="font-size:11.5px">Kedalaman tiap posisi sudah merata.</div>';
-    const skillHtml = sk ? (() => {
-      const skAct = (sk.active || []).length
-        ? sk.active.map(s => {
-            const drwKind = s.teamTag === 'Tim B' ? 'bteam' : 'roster';
-            const injTxt = s.pausedByInjury ? ` · <b class="c-red">⏸ Dijeda Cedera (${s.injuryDays}h)</b>` : '';
-            return `<div class="alert-item" style="cursor:pointer;margin-bottom:6px" onclick="openPlayerDrawer('${drwKind}','${escJs(s.id)}')">
-              <span class="badge b-sky mono">${s.pct}%</span>
-              <div style="flex:1;min-width:0">
-                ${s.teamTag === 'Tim B' ? '<span class="badge b-accent">Tim B</span> ' : ''}<b>${esc(s.name)}</b> <span class="mono">Slot ${s.slot} → <b class="c-green">${esc(s.targetSkill)}</b></span>
-                <div class="c-muted" style="font-size:11px;margin-top:2px">+${s.weeklyGain}%/mgg · ETA ~<b>${s.weeksLeft} mgg</b>${injTxt}</div>
-              </div>
-            </div>`;
-          }).join('')
-        : `<div class="c-muted" style="font-size:11.5px;margin-bottom:6px">Belum ada pemain aktif melatih skill (${sk.usedSlots}/${sk.slots} slot Senior · maks 1 perubahan/musim, usia ≤33, tanpa antrean skill).</div>`;
-      const skBlocked = (sk.ineligible || []).length
-        ? `<div style="margin-top:4px;display:flex;flex-wrap:wrap;gap:5px;align-items:center"><span class="c-muted" style="font-size:11px">⛔ Terkunci Skill:</span>${sk.ineligible.map(b => `<span class="tl-pill" onclick="openPlayerDrawer('roster','${escJs(b.id)}')" title="${esc(b.reason)}"><b>${esc(b.name)}</b> <span class="c-amber">(${esc(b.reason)})</span></span>`).join('')}</div>`
-        : '';
-      return `<div style="margin-top:10px;padding-top:10px;border-top:1px solid var(--border)">
-        <div class="flex-between mb-8" style="gap:6px;flex-wrap:wrap">
-          <b>🧬 Latihan Skill Mingguan <span class="c-muted mono">(${sk.usedSlots}/${sk.slots} Slot · M${sk.season})</span></b>
-          <span class="badge b-info">≤23th 8mgg · 24–29th 10mgg · &gt;29th 14mgg (CT −4%/lv, cap 0.5×)</span>
-        </div>
-        ${skAct}${skBlocked}
-      </div>`;
-    })() : '';
+    const skillHtml = sk ? renderSkillPlanSectionHtml(sk) : '';
     return `<div style="margin-top:12px;padding-top:10px;border-top:1px solid var(--border)">
       <div class="flex-between mb-8" style="gap:6px;flex-wrap:wrap">
         <b title="${esc(tipFor('ADAPT'))}">🎯 Adaptasi Posisi OTA 3.1.0 <span class="c-muted mono">(${ad.usedSlots}/${ad.slots} Slot Senior+B · CT Lv ${ad.ctLevel})</span></b>
@@ -610,6 +586,205 @@ function renderTrainingAudit() {
       <div><h3>✨ Rekomendasi Terbaik (Top ${totalSlots} + Alternatif)</h3>${idealCards || '<div class="c-muted">Tidak ada kandidat muda dengan gap > 0.</div>'}</div>
     </div>
     ${adaptHtml}`;
+}
+
+function setSkillPlanGoal(goal) {
+  if (typeof skillPlanPrefs === 'undefined') return;
+  skillPlanPrefs.goal = goal || 'season_xi';
+  if (typeof _skillPlanUiCache !== 'undefined') _skillPlanUiCache = null;
+  renderTrainingAudit();
+}
+
+function setSkillPlanFormation(fk) {
+  if (typeof skillPlanPrefs === 'undefined') return;
+  skillPlanPrefs.formation = fk || 'auto';
+  if (typeof _skillPlanUiCache !== 'undefined') _skillPlanUiCache = null;
+  renderTrainingAudit();
+}
+
+function setSkillPlanPlayStyle(st) {
+  if (typeof skillPlanPrefs === 'undefined') return;
+  skillPlanPrefs.playStyle = st || 'auto';
+  if (typeof _skillPlanUiCache !== 'undefined') _skillPlanUiCache = null;
+  renderTrainingAudit();
+}
+
+function setSkillPlanMatchIdx(idx) {
+  if (typeof skillPlanPrefs === 'undefined') return;
+  skillPlanPrefs.matchIdx = Number(idx) || 0;
+  if (typeof _skillPlanUiCache !== 'undefined') _skillPlanUiCache = null;
+  renderTrainingAudit();
+}
+
+function renderSkillRecCard(ev, rankIdx, isPrimary) {
+  if (!ev) return '';
+  const role = ev.role || {};
+  const st = ev.status || {};
+  const tm = ev.timing || {};
+  const isStart = ev.planGroup === 'startable';
+  const roleTxt = role.isStarter
+    ? `Starter · Slot ${fmtPos(role.slotPos)} (Sektor ${role.sectorCode}${role.isWildcard ? ' · Wildcard' : ''})`
+    : `Cadangan / Prospek (Sektor ${role.sectorCode})`;
+  let statusBadge = isStart
+    ? `<span class="badge b-good">Bisa dimulai</span>`
+    : `<span class="badge b-warn">Menunggu · ${esc(st.reason || 'terjadwal')}</span>`;
+  if (tm.afterMatchDeadline) {
+    statusBadge = `<span class="badge b-crit">Selesai setelah laga</span> ${statusBadge}`;
+  }
+  const altsHtml = (ev.alternatives && ev.alternatives.length)
+    ? `<div class="c-muted" style="font-size:10.5px;margin-top:4px">Alternatif relevan: ${ev.alternatives.map(a => `<span class="mono">Slot ${a.slotNum}: ${esc(fmtSkill(a.oldSkill) || '-')}→<b>${esc(fmtSkill(a.newSkill))}</b> (Sektor ${a.sector.deltaPct >= 0 ? '+' : ''}${a.sector.deltaPct}%)</span>`).join(' · ')}</div>`
+    : '';
+  return `<div class="alert-item" style="cursor:pointer;margin-bottom:6px;border-color:${tm.afterMatchDeadline ? 'rgba(239,68,68,.45)' : (isStart && isPrimary ? 'rgba(16,185,129,.42)' : 'var(--border)')}" onclick="openPlayerDrawer('roster','${escJs(ev.playerId)}')">
+    <span class="badge ${tm.afterMatchDeadline ? 'b-crit' : (isStart ? 'b-info' : 'b-muted')} mono">#${rankIdx + 1}</span>
+    <div style="flex:1;min-width:0">
+      <div class="flex-between" style="gap:6px;flex-wrap:wrap">
+        <div><b>${esc(ev.playerName)}</b> <span class="c-muted">(${fmtPos(ev.pos)} · ${ev.age}th · F${ev.force}→${ev.potCap})</span></div>
+        <div>${statusBadge}</div>
+      </div>
+      <div class="c-muted" style="font-size:11px;margin-top:2px">${esc(roleTxt)}</div>
+      <div class="mono" style="font-size:11.5px;margin-top:3px">Skill ${ev.slotNum}: <span class="c-muted">${esc(fmtSkill(ev.oldSkill) || 'Kosong')}</span> → <b class="c-green">${esc(fmtSkill(ev.newSkill))}</b> · estimasi <b>~${tm.etaWeeks} mgg</b> <span class="c-muted">(+${tm.weeklyGain}%/mgg)</span></div>
+      ${typeof formatSkillChangeSummaryHtml === 'function' ? formatSkillChangeSummaryHtml(ev) : ''}
+      ${altsHtml}
+    </div>
+  </div>`;
+}
+
+function renderSkillPlanSectionHtml(sk) {
+  if (!sk) return '';
+  const plan = typeof getCurrentSkillPlan === 'function' ? getCurrentSkillPlan() : null;
+  const ctx = plan && plan.context ? plan.context : null;
+  const prefs = typeof skillPlanPrefs !== 'undefined' ? skillPlanPrefs : { goal: 'season_xi', formation: 'auto', playStyle: 'auto', matchIdx: 0 };
+
+  const skAct = (sk.active || []).length
+    ? sk.active.map(s => {
+        const drwKind = s.teamTag === 'Tim B' ? 'bteam' : 'roster';
+        const injTxt = s.pausedByInjury ? ` · <b class="c-red">⏸ Dijeda Cedera (${s.injuryDays}h)</b>` : '';
+        return `<div class="alert-item" style="cursor:pointer;margin-bottom:6px" onclick="openPlayerDrawer('${drwKind}','${escJs(s.id)}')">
+          <span class="badge b-sky mono">${s.pct}%</span>
+          <div style="flex:1;min-width:0">
+            ${s.teamTag === 'Tim B' ? '<span class="badge b-accent">Tim B</span> ' : ''}<b>${esc(s.name)}</b> <span class="mono">Slot ${s.slot} → <b class="c-green">${esc(fmtSkill(s.targetSkill))}</b></span>
+            <div class="c-muted" style="font-size:11px;margin-top:2px">+${s.weeklyGain}%/mgg · ETA ~<b>${s.weeksLeft} mgg</b>${injTxt}</div>
+          </div>
+        </div>`;
+      }).join('')
+    : `<div class="c-muted" style="font-size:11.5px;margin-bottom:6px">Belum ada pemain aktif melatih skill (${sk.usedSlots}/${sk.slots} slot Senior · maks 1 perubahan/musim, usia ≤33, tanpa antrean skill).</div>`;
+  const skBlocked = (sk.ineligible || []).length
+    ? `<div style="margin-top:4px;margin-bottom:8px;display:flex;flex-wrap:wrap;gap:5px;align-items:center"><span class="c-muted" style="font-size:11px">⛔ Terkunci Skill:</span>${sk.ineligible.map(b => `<span class="tl-pill" onclick="openPlayerDrawer('roster','${escJs(b.id)}')" title="${esc(b.reason)}"><b>${esc(b.name)}</b> <span class="c-amber">(${esc(b.reason)})</span></span>`).join('')}</div>`
+    : '';
+
+  if (!plan || !ctx) {
+    return `<div style="margin-top:10px;padding-top:10px;border-top:1px solid var(--border)">
+      <div class="flex-between mb-8" style="gap:6px;flex-wrap:wrap">
+        <b>🧬 Latihan Skill Mingguan <span class="c-muted mono">(${sk.usedSlots}/${sk.slots} Slot · M${sk.season})</span></b>
+        <span class="badge b-info">≤23th 8mgg · 24–29th 10mgg · &gt;29th 14mgg (CT −4%/lv, cap 0.5×)</span>
+      </div>
+      ${skAct}${skBlocked}
+    </div>`;
+  }
+
+  const goals = [
+    ['season_xi', 'Tim utama sepanjang musim'],
+    ['match_strategy', 'Strategi laga'],
+    ['youth_invest', 'Investasi pemain muda'],
+  ];
+  const goalPills = goals.map(([k, lbl]) =>
+    `<button type="button" class="qchip ${ctx.goal === k ? 'active' : ''}" onclick="setSkillPlanGoal('${k}')">${lbl}</button>`
+  ).join('');
+
+  const formKeys = [...Object.keys(D.formations || {})];
+  if (D.meta && D.meta.isCustomFormation && D.meta.activeFormationRaw && !formKeys.includes(D.meta.activeFormationRaw)) {
+    formKeys.unshift(D.meta.activeFormationRaw);
+  }
+  const formOpts = `<option value="auto" ${prefs.formation === 'auto' ? 'selected' : ''}>Formasi: Otomatis</option>` +
+    formKeys.map(fk => `<option value="${esc(fk)}" ${prefs.formation === fk ? 'selected' : ''}>${esc(fmtForm(fk))}</option>`).join('');
+
+  const stylesAll = (CFG && Array.isArray(CFG.PLAY_STYLES_ALL)) ? CFG.PLAY_STYLES_ALL : ['balanced', 'offensive', 'counter', 'defensive', 'possession', 'vertical', 'direct', 'highPress', 'counterPress', 'lowBlock'];
+  const stLabels = (CFG && CFG.PLAY_STYLE_LABELS) || {};
+  const styleOpts = `<option value="auto" ${prefs.playStyle === 'auto' ? 'selected' : ''}>Gaya: Otomatis</option>` +
+    stylesAll.map(k => `<option value="${esc(k)}" ${prefs.playStyle === k ? 'selected' : ''}>${esc(stLabels[k] || k)}</option>`).join('');
+
+  const upcomingList = Array.isArray(D.upcoming) ? D.upcoming : [];
+  const matchSel = (ctx.goal === 'match_strategy' && upcomingList.length)
+    ? `<select onchange="setSkillPlanMatchIdx(this.value)" style="max-width:240px">${upcomingList.map((fx, i) => `<option value="${i}" ${i === (ctx.matchMeta ? ctx.matchMeta.index : 0) ? 'selected' : ''}>vs ${esc(fx.oppName)} (${esc(fx.dateStr || '-')})</option>`).join('')}</select>`
+    : '';
+
+  const stBefore = ctx.styleStatusBefore || {};
+  const stBeforeTxt = stBefore.skills && stBefore.skills.length
+    ? `${stBefore.matchCount}/${stBefore.outCount} outfield · Fit ${Number(stBefore.fit || 1).toFixed(2)}x${stBefore.saturated ? ' (Maks 1.20x)' : ''}`
+    : `${esc(ctx.playStyleLabel)}`;
+
+  const warns = [];
+  if (ctx.mcStale) {
+    warns.push(`<div class="alert-item mb-8"><span class="badge b-warn">MC USANG</span><div>Hasil Universal Monte Carlo sebelumnya tidak lagi cocok dengan skuad/formasi/save saat ini; konteks turun ke <b>${esc(ctx.sourceLabel)}</b>. <a class="clickable-name" onclick="goToView('t3','t3-xi')"><b>Perbarui MC di Tab Taktik →</b></a></div></div>`);
+  }
+  if (!ctx.xiValid) {
+    warns.push(`<div class="alert-item CRITICAL mb-8"><span class="badge b-crit">XI BELUM LENGKAP</span><div>XI legal konteks gagal terbentuk penuh (kosong: ${esc((ctx.missingSlots || []).map(x => fmtPos(x.slot)).join(', ') || '-')}). Hasil dibatasi sampai skuad memenuhi kiper/kuota.</div></div>`);
+  }
+  if (ctx.goal === 'match_strategy' && !ctx.matchMeta) {
+    warns.push(`<div class="alert-item mb-8"><span class="badge b-warn">JADWAL KOSONG</span><div>Tidak ada laga mendatang di save untuk mode Strategi laga.</div></div>`);
+  }
+  if (ctx.goal === 'youth_invest') {
+    warns.push(`<div class="c-muted mb-8" style="font-size:11px">Catatan: Penilaian investasi pemain muda bersifat proyeksi peran masa depan, bukan kepastian pemain menjadi starter.</div>`);
+  }
+
+  const startPrimary = (plan.startable && plan.startable.primary) || [];
+  const startSecondary = (plan.startable && plan.startable.secondary) || [];
+  const planPrimary = (plan.planned && plan.planned.primary) || [];
+  const planSecondary = (plan.planned && plan.planned.secondary) || [];
+
+  const renderGroup = (title, list, emptyMsg, isPrimary, maxCount = 6) => {
+    const shown = list.slice(0, maxCount);
+    const body = shown.length
+      ? shown.map((ev, i) => renderSkillRecCard(ev, i, isPrimary)).join('')
+      : `<div class="c-muted" style="font-size:11px;margin-bottom:6px">${esc(emptyMsg)}</div>`;
+    const rest = list.length > maxCount
+      ? `<details class="glossary-inline" style="margin-bottom:6px"><summary>Lihat ${list.length - maxCount} kandidat lainnya (${list.length} total) ▼</summary><div style="margin-top:6px">${list.slice(maxCount).map((ev, i) => renderSkillRecCard(ev, maxCount + i, isPrimary)).join('')}</div></details>`
+      : '';
+    return `<div style="margin-top:6px"><div style="font-weight:700;font-size:12px;margin-bottom:4px">${esc(title)} <span class="c-muted mono">(${list.length})</span></div>${body}${rest}</div>`;
+  };
+
+  const secTag = ctx.formationManual ? 'Formasi Manual' : ctx.sourceLabel;
+  const styleTag = ctx.playStyleManual ? `${ctx.playStyleLabel} (Manual)` : ctx.playStyleLabel;
+  const ctxMatchLine = (ctx.goal === 'match_strategy' && ctx.matchMeta)
+    ? ` · Laga: <b>vs ${esc(ctx.matchMeta.oppName)}</b> (${esc(ctx.matchMeta.dateStr || '-')}${ctx.matchMeta.daysUntil != null ? `, ${ctx.matchMeta.daysUntil}h lagi` : ''})`
+    : '';
+
+  return `<div id="t4-skill-plan-wrap" style="margin-top:10px;padding-top:10px;border-top:1px solid var(--border)">
+    <div class="flex-between mb-8" style="gap:6px;flex-wrap:wrap">
+      <b>🧬 Rekomendasi Latihan Skill <span class="c-muted mono">(${sk.usedSlots}/${sk.slots} Slot · M${sk.season})</span></b>
+      <span class="badge b-info">≤23th 8mgg · 24–29th 10mgg · &gt;29th 14mgg (CT −4%/lv, cap 0.5×)</span>
+    </div>
+    <div class="pill-row mb-8" style="gap:5px;align-items:center;flex-wrap:wrap">
+      <span class="c-muted" style="font-size:11px;font-weight:700">Tujuan:</span>${goalPills}
+    </div>
+    <div class="pill-row mb-8" style="gap:6px;align-items:center;flex-wrap:wrap">
+      <select onchange="setSkillPlanFormation(this.value)" style="max-width:210px">${formOpts}</select>
+      <select onchange="setSkillPlanPlayStyle(this.value)" style="max-width:190px">${styleOpts}</select>
+      ${matchSel}
+    </div>
+    <div style="margin-bottom:8px;padding:7px 10px;background:var(--bg3);border:1px solid var(--border);border-radius:8px;font-size:11px;line-height:1.45">
+      <div><b>Konteks:</b> <span class="mono c-green">${esc(fmtForm(ctx.formation))}</span>${ctx.isCustom ? ' <span class="badge b-accent">CUSTOM</span>' : ''} · <b>${esc(styleTag)}</b> (<span class="mono">${stBeforeTxt}</span>)${ctxMatchLine}</div>
+      <div class="c-muted">Sumber: <b>${esc(secTag)}</b> · Save: <span class="mono">${esc(ctx.currentDate || '-')}</span></div>
+    </div>
+    ${warns.join('')}
+    <div style="margin-bottom:10px">
+      <h3>📌 1. Sedang Berjalan (${(sk.active || []).length}/${sk.slots} Slot)</h3>
+      ${skAct}${skBlocked}
+    </div>
+    <div style="margin-bottom:10px">
+      <h3>✨ 2. Bisa Dimulai (${startPrimary.length + startSecondary.length})</h3>
+      ${plan.slots.available <= 0 ? '<div class="c-muted" style="font-size:11px;margin-bottom:4px">Seluruh slot CT Skill sedang penuh — kandidat legal dialihkan ke daftar <b>Direncanakan</b> di bawah.</div>' : ''}
+      ${renderGroup(plan.startable.primaryTitle, startPrimary, 'Tidak ada kandidat siap dimulai pada daftar utama saat ini.', true, 5)}
+      ${renderGroup(plan.startable.secondaryTitle, startSecondary, 'Tidak ada kandidat siap dimulai pada daftar ini.', false, 3)}
+    </div>
+    <details class="glossary-inline" ${startPrimary.length === 0 && (planPrimary.length + planSecondary.length > 0) ? 'open' : ''}>
+      <summary style="font-weight:700">📋 3. Direncanakan (${planPrimary.length + planSecondary.length} — menunggu slot CT / musim berikutnya / latihan aktif selesai) ▼</summary>
+      <div style="margin-top:6px">
+        ${renderGroup(plan.planned.primaryTitle, planPrimary, 'Belum ada rencana tertunda pada daftar utama.', true, 5)}
+        ${renderGroup(plan.planned.secondaryTitle, planSecondary, 'Belum ada rencana tertunda pada daftar ini.', false, 3)}
+      </div>
+    </details>
+  </div>`;
 }
 
 // ==================== PELACAK PROGRESI WONDERKID & MULTI-SAVE (TIER 3) ====================

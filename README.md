@@ -1,4 +1,4 @@
-# LigaFoot Optimizer v8.28.5 — Web App & PWA
+# LigaFoot Optimizer v8.28.6 — Web App & PWA
 
 Optimizer 360° untuk **LigaFoot Manager** (menggunakan sebagian aturan yang diperiksa terhadap bytecode OTA 3.1.0) yang berjalan **100% lokal di browser HP/PC tanpa backend server** dan mendukung mode **offline (PWA)**.
 

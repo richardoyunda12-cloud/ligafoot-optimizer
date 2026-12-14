@@ -891,10 +891,39 @@ function openPlayerDrawer(kind, id) {
           const ctLv = (D.meta && D.meta.ctLevel) || 1;
           const tac = window.LFEngine && LFEngine.tactics;
           const lines = [];
+          const plan = typeof getCurrentSkillPlan === 'function' ? getCurrentSkillPlan() : null;
+          const pEntry = plan && plan.byPlayerId ? plan.byPlayerId[p.id] : null;
+          const bestEv = pEntry && pEntry.best ? pEntry.best : null;
           if (p.sk) {
             const wg = tac && tac.skillWeeklyGain ? tac.skillWeeklyGain(p, ctLv) : 0;
             const wl = tac && tac.skillWeeksLeft ? tac.skillWeeksLeft(p, ctLv) : 0;
-            lines.push(`<div class="drawer-kv"><span>Latihan Skill Aktif</span><span class="mono">Slot ${p.sks || 1} → <b class="c-sky">${esc(p.sk)} (${Math.round(p.skv || 0)}%)</b> · +${wg}%/mgg (~${wl} mgg${p.injured ? ', <b class="c-red">jeda cedera</b>' : ''})</span></div>`);
+            lines.push(`<div class="drawer-kv"><span>Latihan Skill Aktif</span><span class="mono">Slot ${p.sks || 1} → <b class="c-sky">${esc(fmtSkill(p.sk))} (${Math.round(p.skv || 0)}%)</b> · +${wg}%/mgg (~${wl} mgg${p.injured ? ', <b class="c-red">jeda cedera</b>' : ''})</span></div>`);
+          }
+          if (pEntry) {
+            const st = pEntry.baseStatus || {};
+            const stCls = st.planGroup === 'startable' ? 'b-good' : (st.planGroup === 'planned' ? 'b-warn' : 'b-crit');
+            const stLbl = st.planGroup === 'startable' ? 'BISA DIMULAI' : (st.planGroup === 'planned' ? 'DIRENCANAKAN' : 'TIDAK TERSEDIA');
+            lines.push(`<div class="drawer-kv"><span>Status Latihan Skill</span><span class="badge ${stCls}">${stLbl}</span></div>`);
+            if (!st.ok && st.reason) {
+              lines.push(`<div class="c-amber" style="font-size:11px;margin:-2px 0 4px">${esc(st.reason)}</div>`);
+            }
+            if (Array.isArray(pEntry.pool) && pEntry.pool.length) {
+              lines.push(`<div class="c-muted" style="font-size:11px;margin:2px 0">Pool legal ${esc(fmtPos(p.pos))}: <span class="mono">${pEntry.pool.map(s => esc(fmtSkill(s))).join(' · ')}</span></div>`);
+            }
+            if (bestEv && plan && plan.context) {
+              const c = plan.context;
+              const roleTxt = bestEv.role.isStarter
+                ? `Starter Slot ${fmtPos(bestEv.role.slotPos)} (Sektor ${bestEv.role.sectorCode}${bestEv.role.isWildcard ? ' · Wildcard' : ''})`
+                : 'Cadangan / Prospek';
+              lines.push(`<div style="margin-top:6px;padding:7px 9px;background:var(--bg2);border:1px solid var(--border);border-radius:8px;font-size:11px">
+                <div class="flex-between" style="gap:6px;flex-wrap:wrap">
+                  <b>✨ Saran Skill (${esc(fmtForm(c.formation))} · ${esc(c.playStyleLabel)})</b>
+                  <span class="badge ${bestEv.timing.afterMatchDeadline ? 'b-crit' : 'b-info'} mono">Slot ${bestEv.slotNum}: ${esc(fmtSkill(bestEv.oldSkill) || 'Kosong')} → ${esc(fmtSkill(bestEv.newSkill))} (~${bestEv.timing.etaWeeks} mgg)</span>
+                </div>
+                <div class="c-muted" style="margin-top:2px">${esc(roleTxt)}</div>
+                ${typeof formatSkillChangeSummaryHtml === 'function' ? formatSkillChangeSummaryHtml(bestEv) : ''}
+              </div>`);
+            }
           } else if (tac && tac.canStartSkillReason) {
             const skBusy = (D.skillAudit && D.skillAudit.usedSlots) || 0;
             const chk = tac.canStartSkillReason(p, ctLv, skBusy, D.meta && D.meta.season);
@@ -1179,6 +1208,93 @@ function openPlayerDrawer(kind, id) {
   }
 }
 
+let shortShowAll = false;
+let skillPlanPrefs = { goal: 'season_xi', formation: 'auto', playStyle: 'auto', matchIdx: 0 };
+let _skillPlanUiCache = null;
+
+function resetSkillPlanUiState() {
+  skillPlanPrefs = { goal: 'season_xi', formation: 'auto', playStyle: 'auto', matchIdx: 0 };
+  _skillPlanUiCache = null;
+}
+
+function getCurrentSkillPlan(override = null) {
+  const tac = window.LFEngine && LFEngine.tactics;
+  if (!D || !tac || typeof tac.recommendSkillTraining !== 'function') return null;
+  const mcSnap = typeof getLatestMcSnapshot === 'function' ? getLatestMcSnapshot() : null;
+  const merged = { ...skillPlanPrefs, ...(override || {}), mcSnapshot: mcSnap };
+  const sig = typeof tac.buildSkillContextSignature === 'function' ? tac.buildSkillContextSignature(D) : '';
+  const mcKey = mcSnap ? (mcSnap.cacheKey || mcSnap.signature || '') : '';
+  const cacheKey = `${sig}|${merged.goal}|${merged.formation}|${merged.playStyle}|${merged.matchIdx}|${mcKey}`;
+  if (!override && _skillPlanUiCache && _skillPlanUiCache.key === cacheKey) {
+    return _skillPlanUiCache.plan;
+  }
+  const plan = tac.recommendSkillTraining(D, merged);
+  if (!override) _skillPlanUiCache = { key: cacheKey, plan };
+  return plan;
+}
+
+function formatSkillChangeSummaryHtml(ev) {
+  if (!ev) return '';
+  const parts = [];
+  const sec = ev.sector || {};
+  const secDeltaTxt = sec.deltaPct > 0 ? `+${sec.deltaPct}%` : `${sec.deltaPct}%`;
+  let secLine = `<b>Sektor ${esc(sec.sectorCode)}:</b> +${sec.beforePct}% → <b>+${sec.afterPct}%</b> (${secDeltaTxt})`;
+  if (sec.afterNonStack && sec.nonStackNote) {
+    secLine += ` · <span class="c-amber">${esc(sec.nonStackNote)}</span>`;
+  } else if (sec.beforeNonStack && !sec.afterNonStack) {
+    secLine += ` · <span class="c-green">lepas non-stack ${esc(sec.nonStackPair || '')}</span>`;
+  }
+  parts.push(`<div>${secLine}</div>`);
+
+  const ps = ev.playStyle || {};
+  if (ps.isDirectXiEffect) {
+    let stLine = `<b>Playstyle (${esc(ps.styleLabel)}):</b> `;
+    if (ps.skills && ps.skills.length) {
+      stLine += `${ps.beforeMatch}/${ps.outCount} → <b>${ps.afterMatch}/${ps.outCount}</b>`;
+      if (ps.styleKey === 'counter') {
+        stLine += ` (konversi ${ps.counterBeforePct}% → <b>${ps.counterAfterPct}%</b>)`;
+      } else {
+        stLine += ` · Fit ${Number(ps.beforeFit).toFixed(2)}x → <b>${Number(ps.afterFit).toFixed(2)}x</b>`;
+      }
+      if (ps.saturatedBefore && ps.saturatedAfter) stLine += ' <span class="c-muted">(sudah maksimal 1.20x)</span>';
+      if (ps.lostStyleMatch) stLine += ' <span class="c-red">⚠ kecocokan gaya turun</span>';
+    } else {
+      stLine += `${esc(ps.styleLabel)} tidak memakai bonus kuota skill khusus`;
+    }
+    parts.push(`<div>${stLine}</div>`);
+  } else {
+    parts.push(`<div class="c-muted"><b>Playstyle (${esc(ps.styleLabel)}):</b> Dampak langsung XI: tidak (cadangan/prospek).</div>`);
+  }
+
+  const sp = ev.special || {};
+  if (sp.gained && sp.gained.length) {
+    parts.push(`<div class="c-green"><b>Efek tambah:</b> ${sp.gained.map(x => esc(x)).join(' · ')}</div>`);
+  }
+  if (sp.lost && sp.lost.length) {
+    parts.push(`<div class="c-red"><b>⚠ Efek lama hilang (${esc(fmtSkill(ev.oldSkill))}):</b> ${sp.lost.map(x => esc(x)).join(' · ')}</div>`);
+  } else if (ev.oldSkill && !sp.lost?.length && sec.deltaPct <= 0 && !ps.lostStyleMatch) {
+    parts.push(`<div class="c-muted">Skill lama diganti: ${esc(fmtSkill(ev.oldSkill))}</div>`);
+  } else if (ev.oldSkill && ps.lostStyleMatch && (!sp.lost || !sp.lost.length)) {
+    parts.push(`<div class="c-amber">Skill lama hilang: ${esc(fmtSkill(ev.oldSkill))} (mengurangi kecocokan ${esc(ps.styleLabel)})</div>`);
+  }
+
+  const tm = ev.timing || {};
+  if (tm.afterMatchDeadline || tm.matchDeadlineUnknown) {
+    parts.push(`<div class="c-red"><b>⏳ Laga:</b> ${esc(tm.deadlineNote)}</div>`);
+  } else if (tm.deadlineNote) {
+    parts.push(`<div class="c-green"><b>✅ Laga:</b> ${esc(tm.deadlineNote)}</div>`);
+  }
+  if (tm.pausedByInjury) {
+    parts.push(`<div class="c-amber">⏸ Sedang cedera (${tm.injuryDays}h) — progres mingguan dijeda sampai pulih.</div>`);
+  }
+
+  const alt = ev.altResilience || {};
+  if (alt.totalAlts > 0) {
+    parts.push(`<div class="c-muted">Ketahanan alternatif: berguna/netral di <b>${alt.keptCount}/${alt.totalAlts}</b> formasi teratas (${(alt.details || []).map(d => `${esc(fmtForm(d.formation))}:${d.deltaPct >= 0 ? '+' : ''}${d.deltaPct}%`).join(', ')}).</div>`);
+  }
+  return `<div style="margin-top:4px;line-height:1.45">${parts.join('')}</div>`;
+}
+
 // ==================== SHORTLIST PERSISTEN & STICKY CART BAR (v8.0 TAHAP 3) ====================
 function getShortlistKey() { return 'lf_opt_v8_shortlist_' + (D.meta && D.meta.userId ? D.meta.userId : 'club'); }
 
@@ -1295,6 +1411,7 @@ window.LFResetUIState = function () {
   if (typeof wkTrackerSelectedId !== 'undefined') wkTrackerSelectedId = null;
   if (typeof bpShowAll !== 'undefined') bpShowAll = false;
   if (typeof t3TrainScope !== 'undefined') t3TrainScope = 'ALL';
+  if (typeof resetSkillPlanUiState === 'function') resetSkillPlanUiState();
   if (typeof yScoutTab !== 'undefined') yScoutTab = 'LOCAL';
   if (typeof calRangeMode !== 'undefined') calRangeMode = (typeof window !== 'undefined' && window.innerWidth <= 768) ? '4m' : '12m';
   activeDrawer = null;

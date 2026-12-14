@@ -66,7 +66,7 @@ function runStage1Syntax() {
     execFileSync(process.execPath, ['--check', f], { stdio: 'pipe' });
   }
   console.log(`  PASS: ${files.length} file JavaScript lolos node --check.`);
-  for (const test of ['test_player_scoring.cjs','test_xi_assignment.cjs','test_tactical_search.cjs','test_match_alignment.cjs','test_economy_ota.cjs','test_ota_season_cap.cjs','test_ota_cache.cjs','test_fast_league.cjs','test_worker_responsiveness.cjs','test_drive_responsiveness.cjs','test_player_worker.cjs','test_cache_context.cjs','test_ota_precontract.cjs','test_ota_skill_adapt.cjs']) {
+  for (const test of ['test_player_scoring.cjs','test_xi_assignment.cjs','test_tactical_search.cjs','test_match_alignment.cjs','test_economy_ota.cjs','test_ota_season_cap.cjs','test_ota_cache.cjs','test_fast_league.cjs','test_worker_responsiveness.cjs','test_drive_responsiveness.cjs','test_player_worker.cjs','test_cache_context.cjs','test_ota_precontract.cjs','test_ota_skill_adapt.cjs','test_skill_recommendations.cjs']) {
     execFileSync(process.execPath, [path.join(REPO_ROOT, 'scripts', test)], { stdio: 'inherit' });
   }
 

@@ -318,6 +318,24 @@
   const SKILL_BASE_WEEKS = { young: 8, mid: 10, old: 14 }; // <=23: 8 mgg, 24-29: 10 mgg, >29: 14 mgg
   const SKILL_CT_BONUS = 0.04; // max(0.5, 1 - 0.04 * max(0, ctLevel - 1))
 
+  // Bytecode #1737 & #18655 getSkillPoolForPosition: pool legal latihan skill per posisi
+  const GK_SKILLS = ['COL', 'REF', 'SAI', 'DPE'];
+  const FIELD_SKILLS = ['FIN', 'PAS', 'DES', 'MAR', 'CAB', 'CRU', 'DRI', 'ARM', 'VEL', 'RES'];
+  const POSITION_SKILL_POOLS = {
+    G:   ['COL', 'REF', 'SAI', 'DPE'],
+    ZD:  ['DES', 'MAR', 'CAB', 'RES', 'VEL'],
+    ZE:  ['DES', 'MAR', 'CAB', 'RES', 'VEL'],
+    LD:  ['CRU', 'VEL', 'MAR', 'DES', 'RES', 'PAS'],
+    LE:  ['CRU', 'VEL', 'MAR', 'DES', 'RES', 'PAS'],
+    VOL: ['DES', 'MAR', 'PAS', 'CAB', 'RES'],
+    MC:  ['PAS', 'DES', 'FIN', 'ARM', 'RES', 'CAB'],
+    MA:  ['ARM', 'DRI', 'FIN', 'PAS', 'VEL'],
+    PD:  ['VEL', 'DRI', 'CRU', 'FIN', 'PAS'],
+    PE:  ['VEL', 'DRI', 'CRU', 'FIN', 'PAS'],
+    SA:  ['FIN', 'DRI', 'ARM', 'VEL', 'PAS'],
+    ATA: ['FIN', 'DRI', 'VEL', 'CAB', 'PAS'],
+  };
+
   const ADAPT_PAIRS = {
     LD:  { LE: 1, ZD: 2, MD: 2 },
     LE:  { LD: 1, ZE: 2, ME: 2 },
@@ -1211,6 +1229,9 @@
       SKILL_TRAIN_MAX_AGE,
       SKILL_BASE_WEEKS,
       SKILL_CT_BONUS,
+      GK_SKILLS,
+      FIELD_SKILLS,
+      POSITION_SKILL_POOLS,
       ADAPT_PAIRS,
       ADAPT_HELPERS,
       ADS_SHARE,
