@@ -116,7 +116,7 @@ function renderTab5() {
     const devCol = devPct >= 90 ? 'var(--green)' : (devPct >= 60 ? 'var(--sky)' : 'var(--amber)');
     const actCls = y.action.includes('PROMO') ? 'b-good' : (y.action.includes('TAHAN') ? 'b-info' : 'b-muted');
     const age20Badge = (y.age || 0) > 20 ? '<span class="badge b-crit">⚠ STALLED 21+</span>' : ((y.age || 0) === 20 ? '<span class="badge b-warn">⏳ LAMBAT 20th</span>' : '');
-    const starBadge = y.star ? '<span class="badge b-warn" style="border-color:rgba(251,191,36,.6);color:#fde68a" title="Status STAR langka (1%): +4 plafon PotCap &amp; +5% bonus permanen Match Engine (Value ×1,7)">⭐ STAR</span>' : '';
+    const starBadge = y.star ? '<span class="badge b-warn" style="border-color:rgba(251,191,36,.6);color:#fde68a" title="STAR: bonus pada rentang PotCap awal; skala 100 +3, skala klasik +4.">⭐ STAR</span>' : '';
     const stackCell = typeof skillStackCellHtml === 'function' ? skillStackCellHtml(y) : `<span class="badge ${y.nonStack ? 'b-crit' : 'b-good'}">${fmtSkills(y.s1, y.s2)} (+${y.stackPct}%)</span>`;
     const hasPromo = y.promoForceMin !== undefined && y.promoForceMin !== null;
     const pNowTxt = hasPromo

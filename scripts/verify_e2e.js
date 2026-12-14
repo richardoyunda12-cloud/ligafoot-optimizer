@@ -66,7 +66,7 @@ function runStage1Syntax() {
     execFileSync(process.execPath, ['--check', f], { stdio: 'pipe' });
   }
   console.log(`  PASS: ${files.length} file JavaScript lolos node --check.`);
-  for (const test of ['test_player_scoring.cjs','test_xi_assignment.cjs','test_tactical_search.cjs','test_match_alignment.cjs','test_economy_ota.cjs','test_fast_league.cjs','test_worker_responsiveness.cjs','test_drive_responsiveness.cjs','test_player_worker.cjs','test_cache_context.cjs','test_ota_precontract.cjs']) {
+  for (const test of ['test_player_scoring.cjs','test_xi_assignment.cjs','test_tactical_search.cjs','test_match_alignment.cjs','test_economy_ota.cjs','test_ota_season_cap.cjs','test_fast_league.cjs','test_worker_responsiveness.cjs','test_drive_responsiveness.cjs','test_player_worker.cjs','test_cache_context.cjs','test_ota_precontract.cjs']) {
     execFileSync(process.execPath, [path.join(REPO_ROOT, 'scripts', test)], { stdio: 'inherit' });
   }
 
@@ -375,11 +375,12 @@ function runStage2Engine(savePath) {
   }
 }
 
-  // Regresi v8.21.0 (OTA 3.0.2 Contracts, Ending Sale, Coach Bond, SAF Deal, Sponsor Renew)
+  // Regresi v8.21.0 + OTA 3.1.0 Contracts, Ending Sale, Coach Bond, SAF Deal, Sponsor Renew
   const U2 = global.LFEngine.utils;
-  assert.strictEqual(U2.renewalSalaryDelta(5, 3), 0.20, 'Kontrak <=10d harus +20% (RENEWAL_LAST_RAISE)');
-  assert.strictEqual(U2.renewalSalaryDelta(30, 3), -0.12, 'Kontrak 11-59d (<60d) harus -12% (Golden Window)');
-  assert.strictEqual(U2.renewalSalaryDelta(90, 3), 0.05, 'Kontrak >=60d harus +5% (RENEWAL_RAISE_MID)');
+  assert.strictEqual(U2.renewalSalaryDelta(5, 3), 0.38, 'Kontrak <=10d 3th harus +38% (RENEWAL_LAST_RAISE)');
+  assert.strictEqual(U2.renewalSalaryDelta(30, 3), -0.02, 'Kontrak 11-59d 3th harus -2% (Golden Window OTA 3.1.0)');
+  assert.strictEqual(U2.renewalSalaryDelta(30, 2), -0.05, 'Kontrak 11-59d 2th harus -5% (Golden Window terhemat)');
+  assert.strictEqual(U2.renewalSalaryDelta(90, 3), 0.18, 'Kontrak >=60d 3th harus +18% (RENEWAL_RAISE_MID)');
   assert.strictEqual(U2.endingSaleFactor(90), 0.45, 'Ending sale <=90d harus 0.45x');
   assert.strictEqual(U2.endingSaleFactor(180), 0.6, 'Ending sale <=180d harus 0.60x');
   assert.strictEqual(U2.endingSaleFactor(365), 0.8, 'Ending sale <=365d harus 0.80x');
@@ -387,8 +388,8 @@ function runStage2Engine(savePath) {
   assert.strictEqual(U2.bondWageMul('i'), 0.85, 'COACH_BOND Idol harus 0.85x');
   assert.strictEqual(U2.bondWageMul('d'), 1.3, 'COACH_BOND Foe harus 1.30x');
   const rwbTest = U2.renewalWithBonus(100000, 30, 3, 3);
-  assert.strictEqual(rwbTest.baseMin, 88000, 'renewalWithBonus baseMin 30d 3th harus 88000');
-  assert.strictEqual(rwbTest.minimum, 61600, 'renewalWithBonus opt3 (-30%) harus 61600');
+  assert.strictEqual(rwbTest.baseMin, 98000, 'renewalWithBonus baseMin 30d 3th harus 98000');
+  assert.strictEqual(rwbTest.minimum, 68600, 'renewalWithBonus opt3 (-30%) harus 68600');
   assert.strictEqual(rwbTest.cut, 0.3, 'renewalWithBonus opt3 cut harus 0.3');
 
 // Regresi v8.10.5 (Batch 1 Bytecode Parity): saleFeeRate vs 0% incoming/Arab, 1.25x counter, loanBuyPrice, stadium tier single-rate, shop clubHistory[0], kindScale=1.0, loanLimit repLvl=0, installment ceil/floor
@@ -1047,6 +1048,24 @@ function runStage2Engine(savePath) {
     const powCkNone = T.computeEngineSectorPower(D.bestXi, D.bestXi.formation, { style: 'Balanced', cornerTaker: { pos: 'LD', s1: '', s2: '' } });
     assert.ok(powCkS1.conversionMul > powCkNone.conversionMul * 1.02,
       'cornerTaker CRU (s1) harus memberi +3% conversionMul');
+  }
+
+  // Regresi Step 3 OTA 3.1.0: seasonPotCap pada wonderkids, trainAudit.seasonUpsideNames, & guard target 99
+  {
+    const zavoli = D.roster.find(p => /Zavoli/i.test(p.name));
+    if (zavoli && zavoli.potCap === 97 && zavoli.age <= 28 && zavoli.gamesPlayed >= 15) {
+      assert.strictEqual(zavoli.seasonPotCap && zavoli.seasonPotCap.status, 'projected');
+      assert.strictEqual(zavoli.seasonPotCap.projected, 98, 'Zavoli 97 dengan avg >=7 harus diproyeksikan 98');
+    }
+    const loris = D.roster.find(p => /Loris/i.test(p.name));
+    if (loris && loris.potCap === 98 && loris.age <= 28 && loris.gamesPlayed >= 15) {
+      assert.strictEqual(loris.seasonPotCap && loris.seasonPotCap.projected, 98, 'Loris 98 harus tetap 98 (target 99 belum terbukti)');
+    }
+    assert.ok(Array.isArray(D.trainAudit && D.trainAudit.seasonUpsideNames), 'trainAudit.seasonUpsideNames harus array');
+    const upWk = D.progression.wonderkids.find(w => w.projSeasonPotCap && w.projSeasonPotCap !== w.potCap);
+    if (upWk) {
+      assert.ok(Array.isArray(upWk.projSeasonCurve) && upWk.projSeasonCurve.length > 0, 'wonderkid skenario naik harus punya projSeasonCurve');
+    }
   }
 
   console.log(

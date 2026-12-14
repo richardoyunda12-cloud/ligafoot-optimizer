@@ -151,7 +151,7 @@ function getAlertActionSpec(a) {
   if (c.includes('akademi')) {
     return { lbl: 'Buka Akademi →', act: "goToView('t3','t3-acad')" };
   }
-  if (c.includes('kontrak -12%') || t.includes('golden window')) {
+  if (c.includes('kontrak golden') || c.includes('kontrak -12%') || t.includes('golden window')) {
     return { lbl: 'Filter Golden →', act: "openSquadWithFilter('GOLDEN')" };
   }
   if (c.includes('ending sale') || c.includes('coach bond')) {
@@ -348,7 +348,7 @@ function renderTab1() {
       </div>`;
   }
 
-  // 2B2. RINGKASAN POTENSI CUAN / HEMAT BULANAN (Tiket Preset + Potong Gaji + Golden -12% + Tim B)
+  // 2B2. RINGKASAN POTENSI CUAN / HEMAT BULANAN (Tiket Preset + Potong Gaji + Golden 2Th -5%/3Th -2% + Tim B)
   let profitEl = document.getElementById('t1-profit-strip');
   if (!profitEl && stripEl && stripEl.parentNode) {
     profitEl = document.createElement('div');
@@ -363,9 +363,10 @@ function renderTab1() {
     const cutSaveMo = roster
       .filter(p => !p.salaryCutLocked && p.contractDays >= 60 && p.salary > 0)
       .reduce((s, p) => s + Math.round(p.salary * Math.max(0, 1 - (p.salaryFloorFactor || 0.90))), 0);
+    const goldDiscBest = Math.abs(Math.min(0, ...(window.LFEngine?.config?.RENEWAL_DISCOUNT || [-0.05])));
     const goldSaveMo = roster
       .filter(p => p.contractDays >= 11 && p.contractDays <= 59 && !p.loanedFrom && p.salary > 0)
-      .reduce((s, p) => s + Math.round(p.salary * 0.12), 0);
+      .reduce((s, p) => s + Math.round(p.salary * goldDiscBest), 0);
     const btLeakMo = (D.bTeamInfo && D.bTeamInfo.hasBTeam && D.bTeamInfo.seasonStarted && D.bTeamInfo.zeroMinPayrollLeak > 0)
       ? D.bTeamInfo.zeroMinPayrollLeak
       : 0;
@@ -379,7 +380,7 @@ function renderTab1() {
         chips.push(`<button type="button" class="badge b-good mono" style="cursor:pointer" onclick="goToView('t3','t3-squad')" title="Pemain kuota 0/1 siap Potong Gaji (termasuk yg reset pasca naik gaji)">✂️ Potong Gaji +${fmtM(cutSaveMo)}/bln</button>`);
       }
       if (goldSaveMo > 0) {
-        chips.push(`<button type="button" class="badge b-good mono" style="cursor:pointer" onclick="openSquadWithFilter('GOLDEN')" title="Perpanjang 3 tahun di Golden Window (11-59h) hemat -12%">💎 Golden -12% +${fmtM(goldSaveMo)}/bln</button>`);
+        chips.push(`<button type="button" class="badge b-good mono" style="cursor:pointer" onclick="openSquadWithFilter('GOLDEN')" title="Perpanjang di Golden Window (11-59h) hemat 2Th -5% / 3Th -2%">💎 Golden -5%/-2% +${fmtM(goldSaveMo)}/bln</button>`);
       }
       if (btLeakMo > 0) {
         chips.push(`<button type="button" class="badge b-crit mono" style="cursor:pointer" onclick="goToView('t3','t3-bteam')" title="Gaji pemain Tim B dengan 0 menit bermain">🅱️ Tim B 0-mnt +${fmtM(btLeakMo)}/bln</button>`);
@@ -606,7 +607,7 @@ function renderActionPlaybook() {
     : '<span class="c-muted">Belum ada pemain di bawah potCap.</span>';
 
   const step3Parts = [];
-  if (goldList.length) step3Parts.push(`<b>Renew 3Th (-12%):</b> ${goldList.slice(0, 4).map(p => `${pLink(p)} (${p.contractDays}d)`).join(', ')}`);
+  if (goldList.length) step3Parts.push(`<b>Renew Golden (-5%/-2%):</b> ${goldList.slice(0, 4).map(p => `${pLink(p)} (${p.contractDays}d)`).join(', ')}`);
   if (loopList.length) step3Parts.push(`<b>Loophole 0% (≤10d):</b> ${loopList.slice(0, 4).map(pLink).join(', ')}`);
   if (yRisks.length) step3Parts.push(`<span class="c-amber"><b>Waspada 2 Kuning:</b> ${yRisks.map(x => esc(x.name)).join(', ')}</span>`);
   if (needMins.length) step3Parts.push(`<b>Butuh Menit (8%):</b> ${needMins.slice(0, 3).map(pLink).join(', ')}`);

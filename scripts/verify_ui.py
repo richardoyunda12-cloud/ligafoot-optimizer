@@ -294,8 +294,9 @@ def run_desktop_checks(browser, url, save_path, expected_ver):
     page.evaluate("() => { goToView('t6', 't6-tel'); }")
     tel_txt = page.text_content('#t6-tel-wrap') or ''
     assert len(tel_txt.strip()) > 30, 'Forensik Laga (t6-tel) kosong'
-    if page.locator('#t6-tel-wrap button:has-text("Musim")').count() > 0:
-        page.locator('#t6-tel-wrap button:has-text("Musim")').first.click()
+    musim_btn = page.locator('#t6-tel-wrap button:has-text("Musim")').first
+    if page.locator('#t6-tel-wrap button:has-text("Musim")').count() > 0 and musim_btn.is_enabled():
+        musim_btn.click()
 
     page.evaluate("() => { goToView('t5', 't5-ov'); }")
     assert len((page.text_content('#t6-calendar-12m') or '').strip()) > 20, 'Kalender 12M kosong'

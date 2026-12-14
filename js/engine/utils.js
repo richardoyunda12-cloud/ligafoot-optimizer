@@ -332,9 +332,9 @@
     return 0.30;
   }
 
-  // Bytecode #22387 renewalMinimumSalary (#22388 renewalWithBonus):
-  //   <=10d -> [+25%, +30%, +35%, +20%]; 11..59d -> [-1%, -3%, -5%, -12%]; >=60d -> [+10%, +12%, +15%, +5%].
-  // termIdx: 0=6bln (180d), 1=1th (365d), 2=2th (730d), 3=3th (1095d).
+  // Bytecode #23542 renewalMinimumSalary (#23545 renewContract):
+  //   <=10d -> [+25%, +30%, +35%, +38%, +40%, +48%]; 11..59d -> [-1%, -3%, -5%, -2%, +3%, +10%]; >=60d -> [+10%, +12%, +15%, +18%, +20%, +28%].
+  // termIdx: 0=6bln (180d), 1=1th (365d), 2=2th (730d), 3=3th (1095d), 4=4th (1460d), 5=5th (1825d).
   function renewalSalaryDelta(contractDays, termIdx = 3) {
     const d = safeInt(contractDays, 0);
     const i = Math.max(0, Math.min((C.RENEWAL_TERMS_DAYS || []).length - 1, safeInt(termIdx, 3)));

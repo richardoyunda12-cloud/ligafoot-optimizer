@@ -371,7 +371,7 @@ function renderCashflowCalendar12m() {
   if (sumEl) {
     sumEl.innerHTML =
       `Kas Kini <b class="c-sky">${fmtM(cal.startBudget)}</b> → 12 Bln <b class="${cal.endBudget12m >= cal.startBudget ? 'c-green' : 'c-amber'}">${fmtM(cal.endBudget12m)}</b> · ` +
-      `Sponsor/Naming: <b>${cal.commercialEventsCount}</b> · Golden -12%: <b class="c-green">${cal.goldenQueueCount}</b>`;
+      `Sponsor/Naming: <b>${cal.commercialEventsCount}</b> · Golden -5%/-2%: <b class="c-green">${cal.goldenQueueCount}</b>`;
   }
 
   const visMonths = (calRangeMode === '4m' && cal.months.length > 4) ? cal.months.slice(0, 4) : cal.months;

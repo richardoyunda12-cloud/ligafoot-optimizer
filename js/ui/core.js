@@ -319,7 +319,7 @@ function buildBadgeTips() {
     SLUMP: 'Fine Slump: penurunan performa dinamis -(3 + 0.05×pct)% (mis. -4.1% @21%, -5.5% @50%, -8.0% @100%; total cap -20%) selama 30 hari karena denda kartu merah >20%.',
     NONSTACK: 'Skill tidak menumpuk (TCK+MRK di bek cuma +5% sekali; PAS+PLY di gelandang cuma +3% sekali).',
     ARAB: `Arab Watch: pemain Top-5 skuad usia ≥26 thn punya peluang harian 0.33%/hari (sekitar 10% per bulan) ditawar klub Arab ${arabLo}x–${arabHi}x Market Value!`,
-    GOLDEN: `Golden Window (${renewGoldLo}–${renewGoldHi} hari, syarat >${renewLast} & <${renewMin} hari): perpanjang kontrak 3 tahun di jendela ini untuk potong gaji -12% GRATIS (+ opsi DP potong hingga -30% ekstra)! Di <=${renewLast}h naik +20–35%, di >=${renewMin}h naik +5–15%.`,
+    GOLDEN: `Golden Window (${renewGoldLo}–${renewGoldHi} hari, syarat >${renewLast} & <${renewMin} hari): perpanjang di jendela ini untuk diskon gaji gratis −5% (2Th) / −2% (3Th) (+ opsi DP potong hingga −30% ekstra)! Di <=${renewLast}h 3Th naik +38% (+25–48%), di >=${renewMin}h 3Th naik +18% (+10–28%).`,
     ENDSALE: `Jebakan Jual Kontrak Pendek (Ending Sale): pemain dengan sisa kontrak <=365h otomatis kena penalti nilai jual AI (<=90h: 0.45x, <=180h: 0.60x, <=365h: 0.80x). Perpanjang >365h dulu sebelum masuk bursa jual!`,
     BOND: `Coach Bond (Idol/Foe): mainkan >=15 laga selama 2 musim untuk status IDOL (diskon tuntutan gaji -15% tiap renew), atau waspadai FOE (+30% lebih mahal jika dijadwalkan/dikonflikkan).`,
     LOOPHOLE: 'Loophole Auto-Renew 0%: nyalakan Auto-Renew sementara untuk pemain inti ≤10 hari agar diperpanjang +180 hari dengan gaji lama (0% naik).',
@@ -738,6 +738,69 @@ function minutesQuotaBarHtml(minPct, reqPct, mood) {
   </div>`;
 }
 
+function seasonPotCapDrawerHtml(p) {
+  const sp = p && p.seasonPotCap;
+  if (!sp) return '';
+  if (sp.status === 'projected') {
+    const cap98Note = (sp.current === 98 && sp.deltaInternal > 0 && sp.projected === 98)
+      ? ' PotCap 98 bertahan karena pembulatan kurva (jalur menuju 99 belum terbukti).'
+      : '';
+    const cap99Note = sp.projected === 99
+      ? ' Angka 99 berasal dari plafon save saat ini; jalur kenaikan performa ke 99 belum terbukti.'
+      : '';
+    return `<div class="drawer-kv"><span>Proyeksi PotCap akhir musim (OTA baru)</span><span class="mono"><b>${sp.current} → ${sp.projected}</b> · ${sp.games} laga / ${sp.ratingCount} rating · ${sp.average.toFixed(2)}</span></div><div class="c-muted" style="font-size:11px">Perkiraan dari data saat ini; hasil dapat berubah sebelum akhir musim. Perubahan internal: ${sp.deltaInternal >= 0 ? '+' : ''}${sp.deltaInternal}.${cap98Note}${cap99Note}</div>`;
+  }
+  if (sp.status === 'insufficient_data') {
+    return `<div class="drawer-kv"><span>Proyeksi PotCap akhir musim (OTA baru)</span><span class="c-muted mono">${sp.current} → belum cukup data (${sp.games}/15 laga · ${sp.ratingCount}/15 rating)</span></div>`;
+  }
+  if (sp.status === 'missing_data') {
+    return '<div class="c-muted" style="font-size:11px">Proyeksi PotCap akhir musim: belum cukup data laga atau rating.</div>';
+  }
+  return '';
+}
+
+function drawerPeakEtaHtml(p) {
+  const Ueng = window.LFEngine && LFEngine.utils;
+  const sp = p && p.seasonPotCap;
+  const projRaw = (sp && sp.status === 'projected' && Number.isFinite(Number(sp.projected))) ? Number(sp.projected) : null;
+  const projCap = projRaw !== null ? Math.min(98, projRaw) : null;
+  const hasAltCap = projCap !== null && projCap !== p.potCap && projCap > p.force;
+  const renderLine = (lbl, targetCap, cls = 'c-green') => {
+    if (!(targetCap > p.force && p.age < p.declineAge)) return '';
+    if (Ueng && Ueng.calcGrowthProjection) {
+      const opts = {
+        clubLevel: D.meta && D.meta.userTeamLevel,
+        country: D.meta && D.meta.country,
+        ctLevel: D.meta && D.meta.ctLevel,
+        played: (p.gamesPlayed || 0) > 0 || (p.seasonMinutes || 0) > 0,
+        gkBoost: D.trainAudit?.gkStaffBoost || 0,
+        unhappy: p.mood === 'unhappy' || Boolean(p.roleSore) || Boolean(p.raiseSore),
+        realScale: Boolean(D.meta && D.meta.realScale),
+        fieldCurve: D.meta && D.meta.fieldCurve,
+      };
+      const simP = targetCap === p.potCap ? p : { ...p, potCap: targetCap };
+      const pTr = Ueng.calcGrowthProjection(simP, { ...opts, inTrain: true });
+      const pNr = Ueng.calcGrowthProjection(simP, { ...opts, inTrain: false });
+      const trAge = Math.round((p.age + pTr.weeksToCap / 52) * 10) / 10;
+      const nrAge = Math.round((p.age + pNr.weeksToCap / 52) * 10) / 10;
+      const trReach = pTr.weeksToCap > 0 && pTr.weeksToCap < 520 && trAge <= p.declineAge;
+      const nrReach = pNr.weeksToCap > 0 && pNr.weeksToCap < 520 && nrAge <= p.declineAge;
+      const trTxt = trReach ? `<b>${trAge} thn</b> (${Math.round((pTr.weeksToCap / 52) * 10) / 10} msm)` : `Sebelum @${p.declineAge}th belum capai penuh`;
+      const nrTxt = nrReach ? `${nrAge} thn` : `@${p.declineAge}th`;
+      return `<div class="drawer-kv"><span>${lbl}${p.aheadOfAge ? ' (inc. 0.5×)' : ''}</span><span class="mono ${cls}">🏋️ ${trTxt} <span class="c-muted">· Tanpa Slot ${nrTxt}</span></span></div>`;
+    }
+    const eta = (window.LFEngine && LFEngine.roster && LFEngine.roster.estimatePeakEta)
+      ? LFEngine.roster.estimatePeakEta(p.age, p.force, targetCap, p.growthFrac, D.meta && D.meta.userTeamLevel, D.meta && D.meta.ctLevel, p.declineAge)
+      : null;
+    if (!eta) return '';
+    const trTxt = eta.train.reached ? `<b>${eta.train.peakAge} thn</b> (${eta.train.years} msm)` : `Mentok F${eta.train.endForce} @${p.declineAge}th`;
+    const nrTxt = eta.normal.reached ? `${eta.normal.peakAge} thn` : `F${eta.normal.endForce}`;
+    return `<div class="drawer-kv"><span>${lbl}</span><span class="mono ${cls}">🏋️ ${trTxt} <span class="c-muted">· Tanpa Slot ${nrTxt}</span></span></div>`;
+  };
+  return renderLine('Est. Capai PotCap saat ini', p.potCap, 'c-green')
+    + (hasAltCap ? renderLine(`Skenario Akhir Musim (PotCap ${projCap})`, projCap, 'c-sky') : '');
+}
+
 function openPlayerDrawer(kind, id) {
   const bg = document.getElementById('player-drawer-bg');
   const body = document.getElementById('player-drawer-body');
@@ -793,7 +856,8 @@ function openPlayerDrawer(kind, id) {
 
       <div class="drawer-sec">
         <h3>📊 Kekuatan, PotCap &amp; Pertumbuhan</h3>
-        <div class="drawer-kv"><span>Force → PotCap (Plafon Asli)</span><b class="mono"><span style="font-size:15px">${p.force}</span> → <span class="c-green">${p.potCap}</span> <span class="c-muted">(+${gap} ruang)</span></b></div>
+        <div class="drawer-kv"><span>Force → PotCap saat ini</span><b class="mono"><span style="font-size:15px">${p.force}</span> → <span class="c-green">${p.potCap}</span> <span class="c-muted">(+${gap} ruang)</span></b></div>
+        ${seasonPotCapDrawerHtml(p)}
         <div class="mini-bar-bg" style="height:9px;margin:5px 0 8px"><div class="mini-bar-fill" style="width:${curFill}%;background:linear-gradient(90deg,var(--sky),var(--green))"></div></div>
         <div class="drawer-kv"><span>Tampilan Potential UI</span><span class="mono">${p.potential} ${p.isTrap ? '<b class="c-red">(lebih tinggi dr asli!)</b>' : ''}</span></div>
         <div class="drawer-kv"><span>Progress GrowthFrac</span>${growthBarHtml(p.growthFrac, p.nearDrop, p.nextStepGf, p.aheadOfAge)}</div>
@@ -801,42 +865,16 @@ function openPlayerDrawer(kind, id) {
           ${(p.nextStepGf || 1) > 1 ? `Naik <b>F${p.force}→${p.force + 1}</b> butuh <b class="mono">gf ≥ ${Number(p.nextStepGf).toFixed(2)}</b>${p.gameUiStalled ? ' — UI game melabeli <i>Stop improving</i> karena gf ≥ 1.00, padahal pertumbuhan terus lanjut!' : ' (saat gf ≥ 1.00, UI game sementara melabeli <i>Stop improving</i> #18547)'}.` : ''}
           ${p.aheadOfAge ? ` Melampaui age-cap ${p.age}th (F${p.ageCapForce}): laju growth dipotong <b>0.5×</b> (#19414).` : ''}
         </div>` : ''}
-        ${(() => {
-          const Ueng = window.LFEngine && LFEngine.utils;
-          if (Ueng && Ueng.calcGrowthProjection && p.potCap > p.force && p.age < p.declineAge) {
-            const opts = {
-              clubLevel: D.meta && D.meta.userTeamLevel,
-              country: D.meta && D.meta.country,
-              ctLevel: D.meta && D.meta.ctLevel,
-              played: (p.gamesPlayed || 0) > 0 || (p.seasonMinutes || 0) > 0,
-              gkBoost: D.trainAudit?.gkStaffBoost || 0,
-              unhappy: p.mood === 'unhappy' || Boolean(p.roleSore) || Boolean(p.raiseSore),
-              realScale: Boolean(D.meta && D.meta.realScale),
-              fieldCurve: D.meta && D.meta.fieldCurve,
-            };
-            const pTr = Ueng.calcGrowthProjection(p, { ...opts, inTrain: true });
-            const pNr = Ueng.calcGrowthProjection(p, { ...opts, inTrain: false });
-            const trAge = Math.round((p.age + pTr.weeksToCap / 52) * 10) / 10;
-            const nrAge = Math.round((p.age + pNr.weeksToCap / 52) * 10) / 10;
-            const trReach = pTr.weeksToCap > 0 && pTr.weeksToCap < 520 && trAge <= p.declineAge;
-            const nrReach = pNr.weeksToCap > 0 && pNr.weeksToCap < 520 && nrAge <= p.declineAge;
-            const trTxt = trReach ? `<b>${trAge} thn</b> (${Math.round((pTr.weeksToCap / 52) * 10) / 10} msm)` : `Sebelum @${p.declineAge}th belum capai penuh`;
-            const nrTxt = nrReach ? `${nrAge} thn` : `@${p.declineAge}th`;
-            return `<div class="drawer-kv"><span>Est. Capai PotCap${p.aheadOfAge ? ' (inc. 0.5×)' : ''}</span><span class="mono c-green">🏋️ ${trTxt} <span class="c-muted">· Tanpa Slot ${nrTxt}</span></span></div>`;
-          }
-          const eta = (window.LFEngine && LFEngine.roster && LFEngine.roster.estimatePeakEta && p.potCap > p.force && p.age < p.declineAge)
-            ? LFEngine.roster.estimatePeakEta(p.age, p.force, p.potCap, p.growthFrac, D.meta && D.meta.userTeamLevel, D.meta && D.meta.ctLevel, p.declineAge)
-            : null;
-          if (!eta) return '';
-          const trTxt = eta.train.reached ? `<b>${eta.train.peakAge} thn</b> (${eta.train.years} msm)` : `Mentok F${eta.train.endForce} @${p.declineAge}th`;
-          const nrTxt = eta.normal.reached ? `${eta.normal.peakAge} thn` : `F${eta.normal.endForce}`;
-          return `<div class="drawer-kv"><span>Est. Capai PotCap</span><span class="mono c-green">🏋️ ${trTxt} <span class="c-muted">· Tanpa Slot ${nrTxt}</span></span></div>`;
-        })()}
+        ${drawerPeakEtaHtml(p)}
         ${(() => {
           const ta = D.trainAudit || {};
           const inTr = (ta.currentIds || []).includes(p.id);
           const recIdx = (ta.ideal || []).findIndex(x => x.id === p.id || x.name === p.name);
+          const projUp = p.seasonPotCap && p.seasonPotCap.status === 'projected' && p.seasonPotCap.projected > p.potCap && p.age < p.declineAge;
           if (inTr && (p.force >= p.potCap || p.age >= p.declineAge)) {
+            if (projUp && p.age <= 28) {
+              return `<div class="drawer-kv"><span>Special Training</span><span class="badge b-warn">⏸ MENTOK S.D. AKHIR MUSIM (Proyeksi → ${p.seasonPotCap.projected})</span></div>`;
+            }
             return '<div class="drawer-kv"><span>Special Training</span><span class="badge b-crit">⚠ MENTOK POTCAP — KELUARKAN!</span></div>';
           }
           if (inTr) {
@@ -866,10 +904,10 @@ function openPlayerDrawer(kind, id) {
         <h3>💰 Kontrak, Jual &amp; Mini Kalkulator Counter</h3>
         <div class="drawer-kv"><span>Sisa Kontrak</span><b class="mono ${p.contractDays <= 10 ? 'c-red' : (p.contractDays < 60 ? 'c-green' : (p.contractDays <= 90 ? 'c-amber' : ''))}">${p.contractDays} hari${toGolden > 0 ? ` <span class="c-muted">(Golden dlm ${toGolden}h)</span>` : ''}</b></div>
         <div class="drawer-kv"><span>Aksi Kontrak Instan (3Th)</span><span class="mono">${p.contractDays <= 10
-          ? `<b class="c-red">Zona Terlambat (+20%) → pakai Loophole Auto-Renew 0% (${fmtM(p.salary)}/bln)</b>`
+          ? `<b class="c-red">Zona Terlambat (+38%) → pakai Loophole Auto-Renew 0% (${fmtM(p.salary)}/bln)</b>`
           : (p.contractDays < 60
-            ? `<b class="c-green">GOLDEN 11–59h → ~${fmtM(p.renew3yrWinEst || Math.round(p.salary * 0.88 * (p.bondWageMul || 1)))}/bln (−12%${p.coachBond === 'idol' ? ' · Idol -15%' : ''})</b>`
-            : `<b class="c-amber">Renew ≥60h (+5% = ${fmtM(p.renew3yrWinEst || Math.round(p.salary * 1.05 * (p.bondWageMul || 1)))}/bln)${p.contractDays <= 90 ? ' — tunggu 59h' : ''}</b>`)}</span></div>
+            ? `<b class="c-green">GOLDEN 11–59h → 3Th ~${fmtM(p.renew3yrWinEst || Math.round(p.salary * 0.98 * (p.bondWageMul || 1)))}/bln (−2%, 2Th −5%${p.coachBond === 'idol' ? ' · Idol -15%' : ''})</b>`
+            : `<b class="c-amber">Renew ≥60h (+18% = ${fmtM(Math.round(p.salary * 1.18 * (p.bondWageMul || 1)))}/bln)${p.contractDays <= 90 ? ' — tunggu 59h' : ''}</b>`)}</span></div>
         ${p.renewBonus30Est ? `<div class="drawer-kv"><span>Opsi DP Bonus −30% Gaji (1.2×)</span><span class="mono c-sky">Gaji jadi <b>${fmtM(p.renewBonus30Est.minimum)}/bln</b> (DP ${fmtM(p.renewBonus30Est.bonusCost)})</span></div>` : ''}
         <div class="drawer-kv"><span>Coach Bond &amp; Kuota Gaji</span><span class="mono">${p.coachBond === 'idol' ? '<b class="c-green">IDOL (0.85× gaji)</b>' : (p.coachBond === 'foe' ? '<b class="c-red">FOE (1.30× gaji)</b>' : `<span class="c-muted">Netral (${p.coachBondSeasons || 0}/2 msm)</span>`)} · <span class="${p.salaryCutLocked ? 'c-red' : 'c-green'}">Potong ${p.salaryCuts || 0}/1</span></span></div>
         <div class="drawer-kv"><span>Gaji Bulanan (Lantai ${Math.round((p.salaryFloorFactor || 0.90) * 100)}%)</span><b class="mono">${fmtM(p.salary)}/bln</b></div>
@@ -946,11 +984,11 @@ function openPlayerDrawer(kind, id) {
       <div class="pill-row"><span class="badge ${y.action.includes('PROMO') ? 'b-good' : 'b-info'}">${esc(y.action)}</span></div>
       <div class="drawer-sec">
         <h3>🌱 Progres Akademi</h3>
-        <div class="drawer-kv"><span>Status STAR (1%)</span>${y.star ? '<b class="c-amber">⭐ YA (+4 PotCap &amp; +5% Match Engine · Value ×1,7)</b>' : '<span class="c-muted">Normal</span>'}</div>
+        <div class="drawer-kv"><span>Status STAR</span>${y.star ? '<b class="c-amber">⭐ YA (+3 rentang awal skala 100; +4 skala klasik)</b>' : '<span class="c-muted">Normal</span>'}</div>
         <div class="drawer-kv"><span>Force Promosi (Sekarang)</span><span><b class="mono c-sky">${nowTxt}</b> <span class="c-muted" style="font-size:11px">(${y.promoForceExact ? '100% eksak' : 'pasti ≥' + y.promoForceTarget})</span></span></div>
         <div class="drawer-kv"><span>Force Promosi (@Dev 100%)</span><span><b class="mono c-green">${p100Txt}</b> <span class="c-muted" style="font-size:11px">(pasti ≥${y.promo100Target}${gain100 > 0 ? ', +' + gain100 + 'F jika tunggu' : ''})</span></span></div>
         <div class="drawer-kv"><span>Force Akademi (Raw)</span><b class="mono">${y.force}</b></div>
-        <div class="drawer-kv"><span>Est. Pot / PotCap</span><b class="mono c-green">${y.estPotCap || y.potCap || y.force}${Array.isArray(y.estPotRange) ? ` (rentang ${y.estPotRange[0]}–${y.estPotRange[1]})` : ''}</b></div>
+        <div class="drawer-kv"><span>Est. potensi karier</span><b class="mono c-green">${y.estPotCap || y.potCap || y.force}${Array.isArray(y.estPotRange) ? ` (rentang undian ${y.estPotRange[0]}–${y.estPotRange[1]})` : ''}</b></div>
         <div class="drawer-kv"><span>Value (Market Value)</span><b class="mono">${fmtM(y.marketValue)}</b></div>
         <div class="drawer-kv"><span>Gaji Akademi</span><b class="mono">${fmtM(y.salary)}/bln</b></div>
         <div class="drawer-kv"><span>Development</span><b class="mono c-green">${y.development}%</b></div>
@@ -958,7 +996,7 @@ function openPlayerDrawer(kind, id) {
         <div class="drawer-kv"><span>Skill &amp; Stacking</span>${yStackHtml}</div>
         <div class="drawer-kv"><span>Skor Pipeline Akademi</span><b class="mono">${y.pipeScore}</b></div>
       </div>
-      <div class="c-muted mt-12" style="font-size:11px">Catatan engine (#22569): Laju development melambat di usia 20 (rate 0.35) dan berhenti bertambah pada usia 21+. Force promosi (#24143) &amp; PotCap (#23474) di-roll saat klik Promote memakai ★ + Dev% + rata-rata Top-11 senior.</div>`;
+      <div class="c-muted mt-12" style="font-size:11px">Force promosi dipengaruhi bintang, development dan rata-rata 11 senior terkuat. Rentang potensi karier adalah estimasi undian, bukan kepastian PotCap yang langsung tersimpan saat promosi; PotCap dapat berubah mengikuti usia dan performa.</div>`;
   } else if (kind === 'scout') {
     const r = (D.scoutPool || []).find(x => x[19] === id);
     if (!r) return;
@@ -1079,9 +1117,11 @@ function openPlayerDrawer(kind, id) {
       </div>
       <div class="drawer-sec">
         <h3>📊 Kekuatan, PotCap &amp; Pertumbuhan</h3>
-        <div class="drawer-kv"><span>Force → PotCap (Plafon Asli)</span><b class="mono"><span style="font-size:15px">${p.force}</span> → <span class="c-green">${p.potCap}</span> <span class="c-muted">(+${gap} ruang)</span></b></div>
+        <div class="drawer-kv"><span>Force → PotCap saat ini</span><b class="mono"><span style="font-size:15px">${p.force}</span> → <span class="c-green">${p.potCap}</span> <span class="c-muted">(+${gap} ruang)</span></b></div>
+        ${seasonPotCapDrawerHtml(p)}
         <div class="mini-bar-bg" style="height:9px;margin:5px 0 8px"><div class="mini-bar-fill" style="width:${curFill}%;background:linear-gradient(90deg,var(--purple),var(--green))"></div></div>
         <div class="drawer-kv"><span>Progress GrowthFrac</span>${growthBarHtml(p.growthFrac, p.nearDrop, p.nextStepGf, p.aheadOfAge)}</div>
+        ${drawerPeakEtaHtml(p)}
         <div class="drawer-kv"><span>Skill &amp; Stacking</span><span class="badge ${p.nonStack ? 'b-crit' : 'b-good'}">${fmtSkills(p.s1, p.s2)} (+${p.stackPct}%)</span></div>
       </div>
       <div class="drawer-sec">
@@ -1093,7 +1133,7 @@ function openPlayerDrawer(kind, id) {
       <div class="drawer-sec">
         <h3>💰 Kontrak &amp; Nilai Transfer</h3>
         <div class="drawer-kv"><span>Sisa Kontrak</span><b class="mono ${p.contractDays <= 10 ? 'c-red' : (p.contractDays < 60 ? 'c-green' : (p.contractDays <= 90 ? 'c-amber' : ''))}">${p.contractDays} hari</b></div>
-        <div class="drawer-kv"><span>Status Diskon 3Th (−12%)</span><span class="mono">${p.contractDays <= 10 ? '<b class="c-red">Zona Terlambat ≤10h (+20%)</b>' : (p.contractDays < 60 ? '<b class="c-green">GOLDEN WINDOW 11–59h AKTIF!</b>' : (p.contractDays <= 90 ? `<b class="c-amber">Minta naik +5% (Golden dlm ~${toGolden}h)</b>` : `Normal +5% (Golden dlm ~${toGolden}h)`))}</span></div>
+        <div class="drawer-kv"><span>Status Golden 11–59h (2Th −5% / 3Th −2%)</span><span class="mono">${p.contractDays <= 10 ? '<b class="c-red">Zona Terlambat ≤10h (3Th +38%)</b>' : (p.contractDays < 60 ? '<b class="c-green">GOLDEN WINDOW 11–59h AKTIF!</b>' : (p.contractDays <= 90 ? `<b class="c-amber">Minta naik +18% (Golden dlm ~${toGolden}h)</b>` : `Normal +18% (Golden dlm ~${toGolden}h)`))}</span></div>
         <div class="drawer-kv"><span>Gaji Bulanan</span><b class="mono">${fmtM(p.salary)}/bln</b></div>
         <div class="drawer-kv"><span>Market Value</span><span class="mono">${fmtM(p.marketValue)}</span></div>
         <div class="drawer-kv"><span>Fixed/Offer (−${Math.round((p.termFeeRate ?? 0) * 100)}% fee) vs Ctr Masuk (0%)</span><b class="mono c-green">Net ${fmtM(p.estDirectSaleNet)} <span class="c-muted">· Ctr 1.25x: ${fmtM(p.estRealSale)}</span></b></div>

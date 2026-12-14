@@ -1601,8 +1601,8 @@
         m.events.push({
           type: 'GOLDEN',
           sev: m.offset === 0 ? 'GOOD' : 'INFO',
-          title: `${m.goldenPlayers.length} Kontrak Masuk Golden 11–59h (-12%)`,
-          detail: `Diskon 3 Tahun (-12% gaji): ${m.goldenPlayers.slice(0, 3).map(x => `${x.name} (${x.contractDays}d)`).join(', ')}`,
+          title: `${m.goldenPlayers.length} Kontrak Masuk Golden 11–59h (2Th −5% / 3Th −2%)`,
+          detail: `Diskon Golden (2Th −5% / 3Th −2% gaji): ${m.goldenPlayers.slice(0, 3).map(x => `${x.name} (${x.contractDays}d)`).join(', ')}`,
         });
       }
       if (m.trapPlayers.length) {

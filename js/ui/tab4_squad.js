@@ -177,21 +177,21 @@ function renderContractTimeline() {
 
   el.innerHTML = `
     <details class="glossary-inline" ${openAttr} style="padding:8px 11px;margin-bottom:6px">
-      <summary>📅 Kontrak 6 Bln: 🚨 ${bTrap.length} Jebakan · ✅ ${bGold.length} Golden (-12% @11–59h) · ⏳ ${bWait.length} Tunggu 60–90h</summary>
+      <summary>📅 Kontrak 6 Bln: 🚨 ${bTrap.length} Jebakan · ✅ ${bGold.length} Golden (2Th −5%/3Th −2% @11–59h) · ⏳ ${bWait.length} Tunggu 60–90h</summary>
       <div class="timeline-grid mt-12">
         <div class="tl-bucket ${bTrap.length ? 'crit' : ''}">
           <div style="font-size:11px;font-weight:800" class="${bTrap.length ? 'c-red' : 'c-muted'}">🚨 Zona Jebakan ≤10d (${bTrap.length})</div>
-          <div class="c-muted" style="font-size:10px;margin-bottom:4px">Manual +20–35%! Pakai Auto-Renew 0% / Lepas Gratis</div>
+          <div class="c-muted" style="font-size:10px;margin-bottom:4px">Manual +25–48%! Pakai Auto-Renew 0% / Lepas Gratis</div>
           <div>${pills(bTrap)}</div>
         </div>
         <div class="tl-bucket ${bGold.length ? 'good' : ''}">
           <div style="font-size:11px;font-weight:800" class="${bGold.length ? 'c-green' : 'c-muted'}">✅ Golden Window 11–59d (${bGold.length})</div>
-          <div class="c-muted" style="font-size:10px;margin-bottom:4px">Renew 3Th = Diskon -12% Gaji (#22388 OTA 3.0.2)!</div>
+          <div class="c-muted" style="font-size:10px;margin-bottom:4px">Renew 2Th −5% / 3Th −2% Gaji (#23542 OTA 3.1.0)</div>
           <div>${pills(bGold, p => ` (${p.contractDays - 10}d lg)`)}</div>
         </div>
         <div class="tl-bucket ${bWait.length ? 'warn' : ''}">
           <div style="font-size:11px;font-weight:800" class="${bWait.length ? 'c-amber' : 'c-muted'}">⏳ Zona Tunggu 60–90d (${bWait.length})</div>
-          <div class="c-muted" style="font-size:10px;margin-bottom:4px">Renew skrg minta +5–15% — tunggu turun ke 11–59d</div>
+          <div class="c-muted" style="font-size:10px;margin-bottom:4px">Renew skrg minta +10–28% — tunggu turun ke 11–59d</div>
           <div>${pills(bWait, p => ` (-${p.contractDays - 59}d)`)}</div>
         </div>
         <div class="tl-bucket">
@@ -258,7 +258,11 @@ function renderRosterActionRadar() {
       if (p.isTop5Arab) { tag = '💎 ARAB 2.5–3x'; prio = 4; }
       else if (p.squadRank <= 5 && p.age === 25 && p.force >= 42) { tag = '⏳ TAHAN @26TH ARAB'; prio = 3; }
       else if (p.isDeclining || p.age >= p.sellWarnAge) { tag = '📉 FASE REGRESI'; prio = 2; }
-      else if (p.force >= p.potCap && p.age >= 23 && p.squadRank >= 12) { tag = '🔒 MENTOK POTCAP'; prio = 1; }
+      else if (p.force >= p.potCap && p.age >= 23 && p.squadRank >= 12) {
+        const spProj = (p.seasonPotCap && p.seasonPotCap.status === 'projected') ? p.seasonPotCap.projected : null;
+        if (spProj !== null && spProj > p.potCap) { tag = `⏳ PROYEKSI POTCAP → ${spProj}`; prio = 1; }
+        else { tag = '🔒 MENTOK POTCAP'; prio = 1; }
+      }
       return prio > 0 ? { p, tag, prio } : null;
     })
     .filter(Boolean)
@@ -341,7 +345,7 @@ function renderRosterActionRadar() {
         }).join('') : '<div class="c-muted">Belum ada pemain di fase panen/regresi.</div>'}
       </div>
       <div style="background:var(--bg2);border:1px solid var(--border);border-radius:8px;padding:8px 10px;font-size:11px">
-        <div style="font-weight:800;margin-bottom:5px" class="c-sky">✂️ Prioritas Potong Gaji (Kuota 0/1 · Sebelum Renew 3Th)</div>
+        <div style="font-weight:800;margin-bottom:5px" class="c-sky">✂️ Prioritas Potong Gaji (Kuota 0/1 · Sebelum Renew Golden)</div>
         ${cutList.length ? cutList.map(x => {
           const p = x.p;
           return `<div style="display:flex;justify-content:space-between;align-items:center;gap:6px;padding:3px 0;border-bottom:1px solid rgba(255,255,255,.04)">
@@ -427,7 +431,7 @@ function renderRosterTable() {
         ${p.adaptedPos ? `<span class="badge b-good" style="font-size:9px" title="${esc(tipFor('ADAPT'))}">${p.swappedMain ? '⇄' : '+'}${fmtPos(p.adaptedPos)}</span>` : (p.adaptingPos ? `<span class="badge b-sky" style="font-size:9px" title="${esc(tipFor('ADAPT'))}">→${fmtPos(p.adaptingPos)} ${Math.round(p.apv || 0)}%</span>` : '')}
       </td>
       <td class="mono"><b>${p.force}</b></td>
-      <td class="mono"><b class="c-green">${p.potCap}</b><div class="c-muted" style="font-size:10px">UI ${p.potential}${gap > 0 ? ` · +${gap}` : ' · max'}</div></td>
+      <td class="mono"><b class="c-green">${p.potCap}</b>${(p.seasonPotCap && p.seasonPotCap.status === 'projected' && p.seasonPotCap.projected !== p.potCap) ? ` <span class="c-sky" style="font-size:10px">(→${p.seasonPotCap.projected})</span>` : ''}<div class="c-muted" style="font-size:10px">UI ${p.potential}${gap > 0 ? ` · +${gap}` : ' · max'}${(p.seasonPotCap && p.seasonPotCap.status === 'insufficient_data') ? ' · <span title="Syarat evaluasi kenaikan: min. 15 laga & 15 rating">data &lt;15</span>' : ''}</div></td>
       <td>${skillStackCellHtml(p)}</td>
       <td><span class="badge ${cB} mono">${p.contractDays}d</span>${loopTag}${p.benchCutSave ? `<div class="c-sky" style="font-size:10px">Bangku -${fmtM(p.benchCutSave)}</div>` : ''}${narTag}</td>
       <td class="mono">${fmtM(p.salary)}</td>
@@ -456,15 +460,22 @@ function renderTrainingAudit() {
     ? curIds.map((id, idx) => {
         const p = byId[id];
         if (!p) return '';
+        const spProj = (p.seasonPotCap && p.seasonPotCap.status === 'projected') ? p.seasonPotCap.projected : null;
+        const projUp = spProj !== null && spProj > p.potCap && p.age <= 28 && p.age < p.declineAge;
         const isW = wastedSet.has(p.name) || (p.force >= p.potCap);
         const gap = Math.max(0, p.potCap - p.force);
-        return `<div class="alert-item ${isW ? 'CRITICAL' : ''}" style="cursor:pointer;margin-bottom:6px" onclick="openPlayerDrawer('roster','${escJs(p.id)}')">
-          <span class="badge ${isW ? 'b-crit' : 'b-good'}">${isW ? 'MENTOK!' : 'SLOT #' + (idx + 1)}</span>
+        const slotBadgeCls = isW ? (projUp ? 'b-warn' : 'b-crit') : 'b-good';
+        const slotBadgeTxt = isW ? (projUp ? 'MENTOK S.D. AKHIR' : 'MENTOK!') : 'SLOT #' + (idx + 1);
+        const slotSubTxt = isW
+          ? (projUp
+            ? `Mentok kini, proyeksi akhir musim → <b>${spProj}</b>; sementara slot dapat dipakai kandidat ber-gap.`
+            : 'Slot terbuang — ganti dengan kandidat Prioritas di kanan!')
+          : `Growth ${p.growthFrac >= 0 ? '+' : ''}${p.growthFrac} · ${fmtSkills(p.s1, p.s2)} (${p.stackGrade})${projUp ? ` · Akhir musim → <b>${spProj}</b>` : ''}`;
+        return `<div class="alert-item ${isW ? (projUp ? '' : 'CRITICAL') : ''}" style="cursor:pointer;margin-bottom:6px" onclick="openPlayerDrawer('roster','${escJs(p.id)}')">
+          <span class="badge ${slotBadgeCls}">${slotBadgeTxt}</span>
           <div style="flex:1;min-width:0">
             <b>${esc(p.name)}</b> <span class="c-muted">(${fmtPos(p.pos)} ${p.age}th)</span> · <span class="mono c-green">${p.force}→${p.potCap} (+${gap})</span>
-            <div class="c-muted" style="font-size:11px;margin-top:2px">
-              ${isW ? 'Slot terbuang — ganti dengan kandidat Prioritas di kanan!' : `Growth ${p.growthFrac >= 0 ? '+' : ''}${p.growthFrac} · ${fmtSkills(p.s1, p.s2)} (${p.stackGrade})`}
-            </div>
+            <div class="c-muted" style="font-size:11px;margin-top:2px">${slotSubTxt}</div>
           </div>
         </div>`;
       }).join('')
@@ -486,11 +497,16 @@ function renderTrainingAudit() {
 
     const reqGf = (pObj && pObj.nextStepGf) || 1;
     const isNearUp = gf >= reqGf * 0.75;
+    const spProjLine = (x.seasonPotCap && x.seasonPotCap.status === 'projected' && x.seasonPotCap.projected !== x.potCap)
+      ? ` · Akhir musim → <b>${x.seasonPotCap.projected}</b>`
+      : (x.seasonPotCap && x.seasonPotCap.status === 'insufficient_data'
+        ? ` · Rating ${x.seasonPotCap.games}/15 laga, ${x.seasonPotCap.ratingCount}/15 rtg`
+        : (x.seasonPotCap && x.seasonPotCap.status === 'missing_data' ? ' · Data rating belum cukup' : ''));
     return `<div class="alert-item" style="cursor:pointer;margin-bottom:6px;border-color:${isAct ? 'rgba(16,185,129,.45)' : (isTopSlot ? 'rgba(56,189,248,.45)' : 'var(--border)')}" ${resolvedId ? `onclick="openPlayerDrawer('roster','${escJs(resolvedId)}')"` : ''}>
       <span class="badge ${badgeCls}">${badgeTxt}</span>
       <div style="flex:1;min-width:0">
         <b>${esc(x.name)}</b> <span class="c-muted">(${fmtPos(x.pos)} ${x.age}th)</span> · <span class="mono c-green"><b>${x.force}→${x.potCap} (+${x.gap})</b></span> ${stTag}
-        <div class="c-muted" style="font-size:11px;margin-top:2px">Growth <b class="mono">${gf >= 0 ? '+' : ''}${Number(gf).toFixed(2)}</b>${reqGf > 1 ? `/${reqGf.toFixed(2)}` : ''}${isNearUp ? ' 🔥 sebentar lagi +1F!' : ''}</div>
+        <div class="c-muted" style="font-size:11px;margin-top:2px">Growth <b class="mono">${gf >= 0 ? '+' : ''}${Number(gf).toFixed(2)}</b>${reqGf > 1 ? `/${reqGf.toFixed(2)}` : ''}${isNearUp ? ' 🔥 sebentar lagi +1F!' : ''}${spProjLine}</div>
       </div>
     </div>`;
   }).join('');
@@ -640,10 +656,12 @@ function renderWonderkidTracker() {
       })),
     ];
 
+    const hasAltCap = Boolean(sel.projSeasonPotCap && sel.projSeasonPotCap !== sel.potCap && sel.projSeasonPotCap <= 98);
+    const altPts = (hasAltCap && Array.isArray(sel.projSeasonCurve)) ? sel.projSeasonCurve.slice(1) : [];
     const W = 620, H = 195, padL = 42, padR = 26, padT = 24, padB = 28;
     const plotW = W - padL - padR;
     const plotH = H - padT - padB;
-    const vals = allPts.map(x => x.val).concat([sel.potCap]);
+    const vals = allPts.map(x => x.val).concat([sel.potCap], hasAltCap ? [sel.projSeasonPotCap] : [], altPts.map(x => Number(x.eff) || 0));
     const yMin = Math.max(0, Math.floor(Math.min(...vals) - 2));
     const yMax = Math.max(yMin + 5, Math.ceil(Math.max(...vals) + 2));
     const xOf = (idx) => allPts.length <= 1 ? padL + plotW / 2 : (padL + (idx / (allPts.length - 1)) * plotW);
@@ -654,19 +672,26 @@ function renderWonderkidTracker() {
     const projCoords = obsCount >= 1
       ? [[xOf(obsCount - 1), yOf(allPts[obsCount - 1].val), allPts[obsCount - 1]], ...allPts.slice(obsCount).map((p, i) => [xOf(obsCount + i), yOf(p.val), p])]
       : [];
+    const altProjCoords = (obsCount >= 1 && altPts.length)
+      ? [[xOf(obsCount - 1), yOf(allPts[obsCount - 1].val)], ...altPts.map((pt, i) => [xOf(obsCount + i), yOf(Number(pt.eff) || 0)])]
+      : [];
 
     const capY = yOf(sel.potCap);
+    const altCapY = hasAltCap ? yOf(sel.projSeasonPotCap) : null;
     const obsLine = obsCoords.map(c => `${c[0].toFixed(1)},${c[1].toFixed(1)}`).join(' ');
     const projLine = projCoords.map(c => `${c[0].toFixed(1)},${c[1].toFixed(1)}`).join(' ');
+    const altProjLine = altProjCoords.map(c => `${c[0].toFixed(1)},${c[1].toFixed(1)}`).join(' ');
     const showXIdx = new Set([0, Math.max(0, obsCount - 1), allPts.length - 1]);
 
     const svgStr = `
       <svg viewBox="0 0 ${W} ${H}" style="width:100%;max-width:100%;height:auto;display:block;background:var(--bg2);border-radius:10px;border:1px solid var(--border)">
         <line x1="${padL}" y1="${capY.toFixed(1)}" x2="${W - padR}" y2="${capY.toFixed(1)}" stroke="#f59e0b" stroke-width="1.4" stroke-dasharray="5,4" />
         <text x="${W - padR}" y="${Math.max(12, capY - 5).toFixed(1)}" text-anchor="end" fill="#fcd34d" font-size="10.5" font-weight="700">PotCap ${sel.potCap}</text>
+        ${altCapY !== null ? `<line x1="${padL}" y1="${altCapY.toFixed(1)}" x2="${W - padR}" y2="${altCapY.toFixed(1)}" stroke="#c084fc" stroke-width="1.2" stroke-dasharray="3,4" /><text x="${padL + 4}" y="${Math.max(12, altCapY - 4).toFixed(1)}" fill="#d8b4fe" font-size="10" font-weight="700">Skenario ${sel.projSeasonPotCap}</text>` : ''}
         <line x1="${padL}" y1="${padT + plotH}" x2="${W - padR}" y2="${padT + plotH}" stroke="#243449" stroke-width="1" />
         <text x="6" y="${padT + 9}" fill="#8ea3bc" font-size="10.5">${yMax}</text>
         <text x="6" y="${padT + plotH}" fill="#8ea3bc" font-size="10.5">${yMin}</text>
+        ${altProjCoords.length >= 2 ? `<polyline fill="none" stroke="#c084fc" stroke-width="1.8" stroke-dasharray="3,4" points="${altProjLine}" />` : ''}
         ${projCoords.length >= 2 ? `<polyline fill="none" stroke="#38bdf8" stroke-width="2.2" stroke-dasharray="5,4" points="${projLine}" />` : ''}
         ${obsCoords.length >= 2 ? `<polyline fill="none" stroke="#10b981" stroke-width="2.8" points="${obsLine}" />` : ''}
         ${projCoords.slice(1).map(c => `<circle cx="${c[0].toFixed(1)}" cy="${c[1].toFixed(1)}" r="3.6" fill="#38bdf8" /><text x="${c[0].toFixed(1)}" y="${Math.max(14, c[1] - 7).toFixed(1)}" text-anchor="middle" fill="#7dd3fc" font-size="9.5">${c[2].val}</text>`).join('')}
@@ -704,8 +729,8 @@ function renderWonderkidTracker() {
         <div class="t3-mini-strip">
           <div class="t3-mini-card">
             <div class="kpi-lbl">Force → PotCap</div>
-            <div class="kpi-val mono c-green">${sel.effForce} → ${sel.potCap}</div>
-            <div class="kpi-sub">Sisa gap +${sel.gap} (${sel.age}th)</div>
+            <div class="kpi-val mono c-green">${sel.effForce} → ${sel.potCap}${(sel.projSeasonPotCap && sel.projSeasonPotCap !== sel.potCap) ? ` <span class="c-sky">(→${sel.projSeasonPotCap})</span>` : ''}</div>
+            <div class="kpi-sub">Sisa gap +${sel.gap} (${sel.age}th)${(sel.seasonPotCap && (sel.seasonPotCap.status === 'missing_data' || sel.seasonPotCap.status === 'insufficient_data')) ? ' · data &lt;15' : ''}</div>
           </div>
           <div class="t3-mini-card">
             <div class="kpi-lbl">Laju Target Engine</div>
@@ -720,7 +745,7 @@ function renderWonderkidTracker() {
           <div class="t3-mini-card">
             <div class="kpi-lbl">ETA +1F &amp; PotCap</div>
             <div class="kpi-val mono c-amber">~${sel.weeksToNext} pkn</div>
-            <div class="kpi-sub">Cap ~${sel.etaMonthsToCap} bln · ${ctTip}</div>
+            <div class="kpi-sub">Cap ~${sel.etaMonthsToCap} bln${sel.projSeasonEtaMonths ? ` · Skenario ${sel.projSeasonPotCap}: ~${sel.projSeasonEtaMonths} bln` : ''} · ${ctTip}</div>
           </div>
         </div>
         <div class="c-muted" style="font-size:11px;margin-bottom:10px">${esc(sel.paceNote)} <span class="mono">(Hijau = Aktual, Biru Putus = Proyeksi +12 Bln, Kuning = PotCap)</span></div>
@@ -734,10 +759,10 @@ function renderWonderkidTracker() {
     const obsCol = w.obsWeeklyRate !== null ? `<b class="mono ${w.paceStatus === 'BEHIND' ? 'c-amber' : 'c-green'}">+${w.obsWeeklyRate.toFixed(3)}</b>` : '<span class="c-muted">-</span>';
     return `<tr style="cursor:pointer;${isSel ? 'background:rgba(16,185,129,.12)' : ''}" onclick="selectWkTracker('${escJs(w.id)}')">
       <td><b>${esc(w.name)}</b> ${srcTag} <span class="c-muted" style="font-size:10.5px">(${fmtPos(w.pos)} ${w.age}th)</span></td>
-      <td class="mono"><b>${w.effForce}</b>→<b class="c-green">${w.potCap}</b></td>
+      <td class="mono"><b>${w.effForce}</b>→<b class="c-green">${w.potCap}</b>${(w.projSeasonPotCap && w.projSeasonPotCap !== w.potCap) ? ` <span class="c-sky" style="font-size:10px">(→${w.projSeasonPotCap})</span>` : ''}</td>
       <td class="mono c-sky">+${w.estWeeklyRate.toFixed(3)}</td>
       <td>${obsCol}</td>
-      <td class="mono col-hide-mob">~${w.etaMonthsToCap} bln</td>
+      <td class="mono col-hide-mob">~${w.etaMonthsToCap} bln${w.projSeasonEtaMonths ? ` <span class="c-sky" style="font-size:10px">(→${w.projSeasonEtaMonths}b)</span>` : ''}</td>
       <td class="col-hide-mob"><div class="mini-bar-wrap"><div class="mini-bar-bg"><div class="mini-bar-fill" style="width:${pBar}%;background:var(--green)"></div></div><span class="mono" style="font-size:10.5px">${pBar}%</span></div></td>
     </tr>`;
   }).join('') : '<tr><td colspan="6" class="c-muted">Tidak ada prospek di kategori ini.</td></tr>';

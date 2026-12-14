@@ -47,9 +47,9 @@ for(const force of [30,60,85,99])for(const position of ['G','ATA']) {
  assert.equal(U.projectedMonthlySalary(p,scaledCtx),execute(19643,[p,scaledCtx],[scaledEnv]),JSON.stringify({p,scaledCtx}));
 }
 assert.deepStrictEqual(C.RENEWAL_TERMS_DAYS,[180,365,730,1095,1460,1825]);
-assert.deepStrictEqual(C.RENEWAL_RAISE_LAST,[.25,.3,.35,.2,.4,.48]);
-assert.deepStrictEqual(C.RENEWAL_RAISE_MID,[.1,.12,.15,.05,.2,.28]);
-assert.deepStrictEqual(C.RENEWAL_DISCOUNT,[-.01,-.03,-.05,-.12,.03,.1]);
+assert.deepStrictEqual(C.RENEWAL_RAISE_LAST,[.25,.3,.35,.38,.4,.48]);
+assert.deepStrictEqual(C.RENEWAL_RAISE_MID,[.1,.12,.15,.18,.2,.28]);
+assert.deepStrictEqual(C.RENEWAL_DISCOUNT,[-.01,-.03,-.05,-.02,.03,.1]);
 const nativeCfg={RENEWAL_DAYS:C.RENEWAL_TERMS_DAYS,RENEWAL_LAST_DAYS:10,RENEWAL_LONG_FROM_DAYS:1460,
   RENEWAL_LONG:{maxAge:{1460:32,1825:30}},RENEWAL_RAISE:C.RENEWAL_RAISE_MID,
   RENEWAL_NEAR_RAISE:C.RENEWAL_DISCOUNT,RENEWAL_LAST_RAISE:C.RENEWAL_RAISE_LAST};

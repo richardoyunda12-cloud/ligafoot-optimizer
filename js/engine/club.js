@@ -97,10 +97,10 @@
         advice: (autoRenew && hasTrapCore)
           ? 'Aktif taktis ✓ — Siap menangkap Loophole 0% (+180d) untuk pemain inti <=10 hari (pastikan !noAutoRenew pada inti & noAutoRenew pada cadangan!).'
           : (autoRenew
-            ? 'MATIKAN saat normal! Auto-Renew bikin kamu kehilangan Golden Window 11–59 hari (diskon gaji -12% 3 Tahun).'
+            ? 'MATIKAN saat normal! Auto-Renew bikin kamu kehilangan Golden Window 11–59 hari (diskon gaji 2Th -5% / 3Th -2%).'
             : (hasTrapCore
               ? 'OFF — Ada pemain inti <=10 hari! Pertimbangkan nyalakan sementara untuk Loophole 0% (+180d).'
-              : 'OFF ✓ — Renew manual 3 tahun saat sisa 11–59 hari (Window Emas #22388) untuk potong gaji -12% gratis.')),
+              : 'OFF ✓ — Renew manual di 11–59 hari (Golden Window: 2Th -5% / 3Th -2%) untuk potong gaji gratis.')),
       },
       {
         key: 'ctMaint',
@@ -368,9 +368,13 @@
 
     const wonderkids = candidates.map(({ src, pl, inTrain }) => {
       const cap = Math.max(U.safeInt(pl.force, 10), U.safeInt(pl.potCap !== undefined ? pl.potCap : pl.estPotCap, pl.force || 10));
+      const spc = pl.seasonPotCap || null;
+      const projSeasonCap = (spc && spc.status === 'projected' && Number.isFinite(Number(spc.projected)))
+        ? Math.max(U.safeInt(pl.force, 10), Math.min(98, Math.round(Number(spc.projected))))
+        : cap;
       const curGf = U.roundTo(U.safeNum(pl.growthFrac, 0), 3);
       const curEff = U.roundTo(pl.effForce !== undefined && pl.effForce !== null ? U.safeNum(pl.effForce, pl.force + curGf) : (pl.force + curGf), 2);
-      const proj = U.calcGrowthProjection({ ...pl, potCap: cap }, {
+      const projOpts = {
         clubLevel,
         country,
         ctLevel,
@@ -380,7 +384,11 @@
         unhappy: pl.mood === 'unhappy' || Boolean(pl.roleSore) || Boolean(pl.raiseSore),
         realScale: Boolean(C && C._activeRealScale),
         fieldCurve: C._activeFieldCurve,
-      });
+      };
+      const proj = U.calcGrowthProjection({ ...pl, potCap: cap }, projOpts);
+      const projSeason = projSeasonCap !== cap
+        ? U.calcGrowthProjection({ ...pl, potCap: projSeasonCap }, projOpts)
+        : null;
 
       const obsPoints = [];
       for (const d of dates) {
@@ -452,7 +460,13 @@
         age: U.safeInt(pl.age, 20),
         force: U.safeInt(pl.force, 0),
         potCap: cap,
+        projSeasonPotCap: projSeasonCap,
+        seasonPotCap: spc,
+        projSeasonWeeksToCap: projSeason ? projSeason.weeksToCap : null,
+        projSeasonEtaMonths: projSeason ? projSeason.etaMonthsToCap : null,
+        projSeasonCurve: projSeason ? projSeason.projectedCurve : null,
         gap,
+        scenarioGap: Math.max(gap, projSeasonCap - U.safeInt(pl.force, 0)),
         growthFrac: curGf,
         effForce: curEff,
         inTrain,
@@ -482,7 +496,7 @@
       if (a.inTrain !== b.inTrain) return a.inTrain ? -1 : 1;
       const so = (srcOrder[a.src] ?? 9) - (srcOrder[b.src] ?? 9);
       if (so !== 0) return so;
-      return (b.gap - a.gap) || (a.age - b.age);
+      return (Math.max(b.gap, b.scenarioGap || b.gap) - Math.max(a.gap, a.scenarioGap || a.gap)) || (a.age - b.age);
     });
 
     return {
@@ -1016,7 +1030,7 @@
       }
       if (autoGuard.autoRenew && !autoGuard.hasTrapCore) {
         add('MEDIUM', 'Auto-Guard', 'Auto-Renew Kontrak sedang ON!',
-          'Matikan saat normal agar kamu bisa mengincar diskon gaji -12% di Golden Window 11–59 hari (#22388).');
+          'Matikan saat normal agar kamu bisa mengincar diskon gaji Golden Window 11–59 hari (2Th -5% / 3Th -2%).');
       }
     }
 
@@ -1040,7 +1054,7 @@
         ? ` PENTING: Matikan dulu centang noAutoRenew pada ${blockedNoAuto.map(p => p.name).join(', ')}!`
         : '';
       add('CRITICAL', 'Loophole 0%', `${trapCore.length} pemain inti masuk Zona Jebakan <=10 hari!`,
-        `${names}. Jangan renew manual (+20%–35%)! Nyalakan Auto-Renew sementara (tandai noAutoRenew di cadangan) agar diperpanjang 180d dengan gaji 0% naik!${extraWarn}`);
+        `${names}. Jangan renew manual (+25%–48%)! Nyalakan Auto-Renew sementara (tandai noAutoRenew di cadangan) agar diperpanjang 180d dengan gaji 0% naik!${extraWarn}`);
     } else if (trapOther.length) {
       const names = trapOther.slice(0, 4).map(p => `${p.name} (${p.contractDays}d)`).join(', ');
       add('HIGH', 'Kontrak', `${trapOther.length} pemain cadangan kontrak <=10 hari.`,
@@ -1090,8 +1104,8 @@
     const goldC = userRoster.filter(p => p.contractDays >= C.RENEW_GOLDEN_MIN && p.contractDays <= C.RENEW_GOLDEN_MAX && !p.loanedFrom);
     if (goldC.length) {
       const names = goldC.slice(0, 5).map(p => `${p.name} (${p.contractDays}d)`).join(', ');
-      add('HIGH', 'Kontrak -12%', `${goldC.length} pemain di GOLDEN WINDOW (11–59 hari)!`,
-        `${names}. Di bytecode #22388 OTA 3.0.2, diskon 3 Tahun (-12% gaji) berlaku di 11–59 hari (di >=60 hari minta +5–15%, di <=10 hari +20–35%). Perpanjang sekarang sebelum turun <=10 hari!`);
+      add('HIGH', 'Kontrak Golden', `${goldC.length} pemain di GOLDEN WINDOW (11–59 hari)!`,
+        `${names}. Di OTA 3.1.0 (#23542), Golden Window 11–59 hari memberi diskon -5% (2Th) / -2% (3Th) — lebih murah dari ≥60h (+10–18%) dan ≤10h (+25–38%). Perpanjang sekarang sebelum turun <=10 hari!`);
     }
 
     if (safAudit && safAudit.renewable) {
@@ -1196,6 +1210,10 @@
       add('MEDIUM', 'Training', `Slot latihan terbuang di pemain mentok potCap: ${trainAudit.wastedNames.join(', ')}!`,
         'Pindahkan trainMode ke Manual dan isi slot dengan pemain muda ber-gap (potCap - force) terbesar.');
     }
+    if (trainAudit.seasonUpsideNames && trainAudit.seasonUpsideNames.length) {
+      add('LOW', 'Training', `Mentok sementara sampai evaluasi akhir musim: ${trainAudit.seasonUpsideNames.join(', ')}.`,
+        'PotCap saat ini sudah tercapai, tetapi berproyeksi naik akhir musim; selama musim berjalan slot bisa diisi sementara kandidat lain yang masih punya ruang tumbuh.');
+    }
 
     const readyY = youthRanked.filter(y => y.action === 'PROMOSIKAN SEKARANG');
     if (readyY.length) {
@@ -1256,7 +1274,7 @@
         .join(', ');
       add('HIGH', 'Potong Gaji',
         `${raiseAsksAudit.acceptedResetCuts.length} pemain pasca-naik gaji terbuka lagi jatah Potong Gaji (salaryCuts = 0)!`,
-        `${topCuts}. Terima naik gaji me-reset salaryCuts ke 0 (#39924) — potong -10% (0 risiko mood) atau cadangkan #12+ dulu sebelum renew -12%.`);
+        `${topCuts}. Terima naik gaji me-reset salaryCuts ke 0 (#39924) — potong -10% (0 risiko mood) atau cadangkan #12+ dulu sebelum renew Golden (-5%/-2%).`);
     }
 
     if (staffAudit && staffAudit.hasSaveStaff) {
@@ -1642,10 +1660,16 @@
     const idealTrain = [...pass1Train, ...pass2Train].slice(0, idealCount);
 
     const wastedTrain = [];
+    const seasonUpsideNames = [];
     for (const tid of rawTrainIds.slice(0, trainSlots)) {
       const tp = pById[tid];
       if (tp && (tp.force >= U.getOverCapLimit(tp.potCap) || (tp.force >= tp.potCap && tp.age > 30) || tp.age >= tp.declineAge)) {
-        wastedTrain.push(tp.name);
+        const spProj = (tp.seasonPotCap && tp.seasonPotCap.status === 'projected') ? tp.seasonPotCap.projected : null;
+        if (spProj !== null && spProj > tp.potCap && tp.age < tp.declineAge && tp.age <= 28) {
+          seasonUpsideNames.push(`${tp.name} (${tp.potCap}→${spProj})`);
+        } else {
+          wastedTrain.push(tp.name);
+        }
       }
     }
     const trainAudit = {
@@ -1653,20 +1677,27 @@
       mode: trainMode,
       currentIds: rawTrainIds.slice(0, trainSlots),
       currentNames: rawTrainIds.slice(0, trainSlots).filter(tid => tid in pById).map(tid => pById[tid].name),
-      ideal: idealTrain.map(p => ({
-        id: p.id,
-        name: p.name,
-        pos: p.pos,
-        age: p.age,
-        force: p.force,
-        potCap: p.potCap,
-        gap: p.potCap - p.force,
-        overCap: p.force >= p.potCap,
-        growthFrac: p.growthFrac,
-        stackGrade: p.stackGrade,
-        nonStack: p.nonStack,
-      })),
+      ideal: idealTrain.map(p => {
+        const spProj = (p.seasonPotCap && p.seasonPotCap.status === 'projected') ? p.seasonPotCap.projected : p.potCap;
+        return {
+          id: p.id,
+          name: p.name,
+          pos: p.pos,
+          age: p.age,
+          force: p.force,
+          potCap: p.potCap,
+          seasonPotCap: p.seasonPotCap,
+          scenarioPotCap: spProj,
+          gap: p.potCap - p.force,
+          scenarioGap: Math.max(0, spProj - p.force),
+          overCap: p.force >= p.potCap,
+          growthFrac: p.growthFrac,
+          stackGrade: p.stackGrade,
+          nonStack: p.nonStack,
+        };
+      }),
       wastedNames: wastedTrain,
+      seasonUpsideNames,
     };
 
     const autoGuard = auditAutoSettings(save, uTeam, userRoster, trainAudit);
@@ -2523,8 +2554,9 @@
           bAction = 'GOLDEN WINDOW';
           bCls = 'b-good';
         } else if (gap <= 1 && p.age >= 21) {
-          bAction = 'MENTOK POTCAP';
-          bCls = 'b-amber';
+          const spProj = (p.seasonPotCap && p.seasonPotCap.status === 'projected') ? p.seasonPotCap.projected : null;
+          bAction = (spProj !== null && spProj > p.potCap) ? `MENTOK KINI (PROYEKSI → ${spProj})` : 'MENTOK POTCAP';
+          bCls = (spProj !== null && spProj > p.potCap) ? 'b-info' : 'b-amber';
         }
         return {
           ...p,
@@ -3104,7 +3136,7 @@
     const data = {
       cfg: C.getClientConfig(),
       meta: {
-        version: 'v8.28.3 Web PWA (Engine v1.2.0 • OTA 3.1.0 ? pemeriksaan parsial)',
+        version: 'v8.28.4 Web PWA (Engine v1.2.0 • OTA 3.1.0 01a27175)',
         realScale: isRealScale,
         fieldCurve: C._activeFieldCurve,
         foreignLimitsOff,

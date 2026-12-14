@@ -24,6 +24,33 @@
     return Math.round(grossFee * (1.0 - feeRate));
   }
 
+  function projectSeasonPotCap(player, realScale, curveVer) {
+    const cap = Number(player.potCap);
+    if (!Number.isFinite(cap) || cap <= 0) return { status: 'missing_cap' };
+    if (player.careerPlayer || player.retired || Number(player.age || 25) > 28) return { status: 'ineligible', current: cap };
+    if (player.gamesPlayed == null || !Number.isFinite(Number(player.gamesPlayed)) || !player.ratingByComp || typeof player.ratingByComp !== 'object' || Array.isArray(player.ratingByComp)) return { status: 'missing_data', current: cap };
+    let count = 0, sum = 0;
+    for (const r of Object.values(player.ratingByComp)) {
+      if (Array.isArray(r) && Number(r[1]) > 0) { sum += Number(r[0]) || 0; count += Number(r[1]) || 0; }
+    }
+    const age = Number(player.age) || 25, games = Number(player.gamesPlayed) || 0, average = count ? sum / count : 0;
+    const ratingReady = games >= 15 && count >= 15;
+    const benchRisk = games < 5 && age >= 23;
+    let delta = 0;
+    if (ratingReady) {
+      delta = average >= 7 ? 3 : average >= 6.7 ? 2 : average >= 6.5 ? 1 : average < 5.8 ? -1 : 0;
+      if (delta > 0 && age > 23) delta = Math.ceil(delta / 2);
+    } else if (benchRisk) delta = -1;
+    const currentLegacy = Math.round(U.legacyForce(cap, realScale, curveVer));
+    const forceLegacy = Math.max(1, Math.round(U.legacyForce(Number(player.force) || 20, realScale, curveVer)));
+    const projectedLegacy = Math.max(forceLegacy, Math.min(86, currentLegacy + delta));
+    const projected = delta ? U.saveForce(projectedLegacy, realScale, curveVer) : cap;
+    if (!ratingReady && !benchRisk) {
+      return { status: 'insufficient_data', current: cap, projected: cap, deltaInternal: 0, games, ratingCount: count, average, evaluatedAt: 'season_end' };
+    }
+    return { status: 'projected', current: cap, projected, deltaInternal: delta, games, ratingCount: count, average, evaluatedAt: 'season_end' };
+  }
+
   function buildPlayerRecord(dynRaw, staticPlayers, isUserTeam = false, teamId = '', teamName = '', teamCountry = '', userDiv = 1, fallbackId = '', isYouthOverride = false) {
     let isArrDyn = Array.isArray(dynRaw);
     let dynExtra = null;
@@ -186,13 +213,21 @@
     const sellWarnAge = declineAge - 1;
     const isDeclining = (age >= declineAge) || (growthFrac <= -0.15);
 
+    const seasonPotCap = isUserTeam
+      ? projectSeasonPotCap({ potCap: capIn, force, age, gamesPlayed: dyn.gamesPlayed, ratingByComp: dyn.ratingByComp, careerPlayer: dyn.careerPlayer, retired: dyn.retired }, C._activeRealScale, C._activeFieldCurve)
+      : null;
+    const scenarioCapRaw = (seasonPotCap && seasonPotCap.status === 'projected' && Number.isFinite(Number(seasonPotCap.projected)))
+      ? Math.round(Number(seasonPotCap.projected))
+      : potCap;
+    const maxPotCap = Math.max(potCap, Math.min(98, scenarioCapRaw));
     const potGap = potCap - force;
+    const scenarioPotGap = maxPotCap - force;
     const isTrap = (potential - potCap) >= 4;
-    const isGem = (potCap - potential) >= 4 || (age <= 22 && potGap >= 8) || (age <= 23 && potGap >= 6 && !stackInfo.nonStack);
+    const isGem = (maxPotCap - potential) >= 4 || (age <= 22 && scenarioPotGap >= 8) || (age <= 23 && scenarioPotGap >= 6 && !stackInfo.nonStack);
     const isSuperGem = Boolean(
       isGem && !isTrap && !stackInfo.nonStack && (
-        (potCap >= 70 && age <= 22 && potGap >= 15)
-        || (potCap - potential >= 25 && age <= 21 && potGap >= 20)
+        (maxPotCap >= 70 && age <= 22 && scenarioPotGap >= 15)
+        || (maxPotCap - potential >= 25 && age <= 21 && scenarioPotGap >= 20)
       )
     );
 
@@ -360,7 +395,10 @@
     const renew3yrSaveMonth = Math.round(salary * -renew3yrDelta);
     const renew3yrWinEst = U.renewalWithBonus(salary, Math.min(59, Math.max(11, contractDays < 60 ? contractDays : 55)), 3, 0);
     const renewBonus30Est = U.renewalWithBonus(salary, contractDays, 3, 3);
-    const doubleDipSaveYear = Math.round(salary * (1.0 - 0.88 * 0.88) * 12);
+    const disc3Pct = Math.round(-(C.RENEWAL_DISCOUNT ? C.RENEWAL_DISCOUNT[3] : -0.02) * 100);
+    const discBestPct = Math.round(Math.abs(Math.min(0, ...(C.RENEWAL_DISCOUNT || [-0.05]))) * 100);
+    const goldDiscMul = 1 + (C.RENEWAL_DISCOUNT ? C.RENEWAL_DISCOUNT[3] : -0.02);
+    const doubleDipSaveYear = Math.round(salary * (1.0 - goldDiscMul * 0.90) * 12);
 
     const youthScoutGap = potential - force;
     const youthScoutEligible = false;
@@ -485,6 +523,9 @@
       assists: seasonAssists,
       gamesPlayed,
       avgRating,
+      seasonPotCap,
+      scenarioPotCap: scenarioCapRaw,
+      scenarioPotGap,
       careerGoals,
       careerGames,
       seasonMinutes,
@@ -546,16 +587,17 @@
       return { action: `PERPANJANG DULU! (SELL -${cutPct}%)`, cls: 'b-red' };
     }
 
+    const spProj = (p.seasonPotCap && p.seasonPotCap.status === 'projected') ? p.seasonPotCap.projected : null;
     if (p.contractDays >= C.RENEW_GOLDEN_MIN && p.contractDays <= C.RENEW_GOLDEN_MAX) {
       if (rankIdx < 16 || p.isGem || p.force >= 38) {
-        return { action: 'RENEW 3TH SEKARANG (-12% GAJI, 11–59h)', cls: 'b-gold' };
+        return { action: 'RENEW GOLDEN SEKARANG (2Th −5% / 3Th −2%, 11–59h)', cls: 'b-gold' };
       }
       return { action: 'LEPAS GRATIS (HEMAT GAJI)', cls: 'b-muted' };
     }
 
     if (p.contractDays >= (C.RENEWAL_DISCOUNT_FROM_DAYS || 60) && p.contractDays <= (C.RENEWAL_ALERT_DAYS || 90)) {
       if ((rankIdx < 14 || p.isGem || p.force >= 40) && !p.loanedFrom) {
-        return { action: 'TUNGGU 11–59h (-12% GAJI · skrg +5–15%)', cls: 'b-amber' };
+        return { action: 'TUNGGU 11–59h (2Th −5% / 3Th −2% · skrg +10–18%)', cls: 'b-amber' };
       }
     }
 
@@ -582,10 +624,16 @@
       return { action: 'JUAL FLIP (TRAP POTCAP)', cls: 'b-amber' };
     }
     if (p.force >= p.potCap && p.age >= 24 && rankIdx >= 11 && !p.isGem) {
+      if (spProj !== null && spProj > p.potCap) {
+        return { action: `MENTOK KINI (PROYEKSI +${spProj - p.potCap} → ${spProj})`, cls: 'b-info' };
+      }
       return { action: 'MENTOK POTCAP — JUAL (+40% CTR)', cls: 'b-amber' };
     }
     if (mood === 'unhappy' && rankIdx >= 11) {
       return { action: 'SET ROLE RESERVE / ROTASI', cls: 'b-amber' };
+    }
+    if (p.force >= p.potCap && spProj !== null && spProj > p.potCap && rankIdx < 11 && !p.isDeclining) {
+      return { action: `MENTOK KINI (PROYEKSI → ${spProj})`, cls: 'b-info' };
     }
     if ((p.isGem && (p.potCap - p.force) >= 6) || ((p.potCap - p.force) >= 6 && p.age <= 22)) {
       return { action: `SLOT TRAINING (+${p.potCap - p.force}F RUANG)`, cls: 'b-cyan' };
@@ -697,6 +745,7 @@
       [25, 30], [27, 33], [30, 36], [33, 39], [36, 43],
       [40, 48], [45, 53], [51, 60], [58, 68], [66, 78],
     ];
+    const YOUTH_CAP_100 = [[55,62],[58,65],[61,68],[64,71],[67,74],[70,77],[75,85],[80,90],[85,93],[88,95]];
     const youth = [];
     const isRealScale = Boolean(C && C._activeRealScale);
     for (const yRow of (Array.isArray(tobj.youthPlayers) ? tobj.youthPlayers : [])) {
@@ -704,24 +753,30 @@
       const yRec = buildPlayerRecord(yRow, staticPlayers, isUserTeam, teamId, teamName, teamCountry, userDiv, '', true);
       yRec.development = U.safeInt(yRow.development, 50);
       yRec.isYouth = true;
-      // Bytecode #21283 youthPeakEstimate + #19234 youthCareerCap (konversi toScale100 bila ratingScale === 100)
+      // Bytecode #22385 youthPeakEstimate + #20086 youthCareerCap100 (cap100 bila scale100 saat createJunior)
+      const useCap100 = isRealScale && Boolean(yRow.cap100);
       const rawStar = U.safeInt(yRow.shownPotential !== undefined && yRow.shownPotential !== null ? yRow.shownPotential : yRec.hash, 1);
       const potStar = U.clamp(yRec.star ? Math.max(8, rawStar) : rawStar, 1, 10);
+      const rollStar = U.clamp(yRec.star ? Math.max(8, U.safeInt(yRow.hash, rawStar)) : U.safeInt(yRow.hash, rawStar), 1, 10);
       const rng = YOUTH_PEAK_RANGES[potStar - 1] || [25, 30];
       const starBump = yRec.star ? 4 : 0;
       const basePeak = Math.round(((rng[0] + rng[1]) / 2) / 5) * 5;
       const rawPeak = basePeak + starBump;
-      const estPeak = isRealScale
-        ? Math.min(100, Math.round(U.toScale100(rawPeak) / 5) * 5)
-        : Math.min(86, Math.round(rawPeak / 5) * 5);
+      const range100 = YOUTH_CAP_100[potStar - 1] || [55, 62];
+      const rollRange100 = yRec.top ? [86, 95] : (YOUTH_CAP_100[rollStar - 1] || [55, 62]).map(v => v + (yRec.star ? 3 : 0));
+      const estPeak = useCap100
+        ? Math.min(100, Math.round((Math.round((range100[0] + range100[1]) / 10) * 5 + (yRec.star ? 3 : 0)) / 5) * 5)
+        : (isRealScale ? Math.min(100, Math.round(U.toScale100(rawPeak) / 5) * 5) : Math.min(86, Math.round(rawPeak / 5) * 5));
       yRec.shownPotential = rawStar;
-      yRec.estPotRange = isRealScale
-        ? [Math.min(96, U.saveForce(rng[0] + starBump, true)), Math.min(96, U.saveForce(rng[1] + starBump, true))]
-        : [Math.min(86, rng[0] + starBump), Math.min(86, rng[1] + starBump)];
+      yRec.estPotRange = useCap100
+        ? [Math.min(96, Math.max(yRec.force, rollRange100[0])), Math.min(96, Math.max(yRec.force, rollRange100[1]))]
+        : (isRealScale
+          ? [Math.min(96, U.saveForce(rng[0] + starBump, true)), Math.min(96, U.saveForce(rng[1] + starBump, true))]
+          : [Math.min(86, rng[0] + starBump), Math.min(86, rng[1] + starBump)]);
       yRec.estPotCap = Math.max(yRec.force, estPeak);
       if (yRow.potential === undefined || yRow.potential === null) {
         const midLeg = Math.round((rng[0] + rng[1]) / 2);
-        yRec.potential = Math.max(yRec.force, isRealScale ? Math.min(96, U.saveForce(midLeg, true)) : midLeg);
+        yRec.potential = Math.max(yRec.force, useCap100 ? Math.round((range100[0] + range100[1]) / 2) : (isRealScale ? Math.min(96, U.saveForce(midLeg, true)) : midLeg));
       }
       if (yRow.potCap === undefined || yRow.potCap === null) {
         yRec.potCap = yRec.estPotCap;
@@ -870,6 +925,7 @@
   LF.roster = {
     calcNetSaleProceeds,
     buildPlayerRecord,
+    projectSeasonPotCap,
     classifyUserAction,
     extractTeamRoster,
     estimatePeakEta,

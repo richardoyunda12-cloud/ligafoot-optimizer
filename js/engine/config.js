@@ -756,21 +756,21 @@
   };
 
   // Kontrak, Ruang Ganti, & Arbitrase Transfer
-  // #22387 renewalMinimumSalary & #22388 renewalWithBonus (diverifikasi langsung di disasm_v9.hasm):
-  //   sisa kontrak <= 10 hari (RENEWAL_LAST_DAYS) -> minta NAIK [+25%, +30%, +35%, +20%]
-  //   11..59 hari (< 60 hari)                      -> DISKON     [-1%, -3%, -5%, -12%] (Golden Window!)
-  //   >= 60 hari                                   -> minta NAIK [+10%, +12%, +15%, +5%]
+  // #23542 renewalMinimumSalary & #23545 renewContract (diverifikasi langsung di OTA 3.1.0):
+  //   sisa kontrak <= 10 hari (RENEWAL_LAST_DAYS) -> minta NAIK [+25%, +30%, +35%, +38%, +40%, +48%]
+  //   11..59 hari (< 60 hari)                      -> DISKON     [-1%, -3%, -5%, -2%, +3%, +10%] (2Th -5%, 3Th -2%)
+  //   >= 60 hari                                   -> minta NAIK [+10%, +12%, +15%, +18%, +20%, +28%]
   // Plus RENEW_BONUS (#1903): bayar signing bonus upfront (1.2× selisih/bln × durasi bln) untuk potong gaji -10%/-20%/-30%.
   const RENEWAL_LAST_DAYS = 10;
   const RENEWAL_ALERT_DAYS = 90;
   const RENEWAL_TERMS_DAYS = [180, 365, 730, 1095, 1460, 1825];
-  const RENEWAL_RAISE_LAST = [0.25, 0.30, 0.35, 0.20, 0.40, 0.48];
-  const RENEWAL_RAISE_MID = [0.10, 0.12, 0.15, 0.05, 0.20, 0.28];
-  const RENEWAL_DISCOUNT = [-0.01, -0.03, -0.05, -0.12, 0.03, 0.10];
+  const RENEWAL_RAISE_LAST = [0.25, 0.30, 0.35, 0.38, 0.40, 0.48];
+  const RENEWAL_RAISE_MID = [0.10, 0.12, 0.15, 0.18, 0.20, 0.28];
+  const RENEWAL_DISCOUNT = [-0.01, -0.03, -0.05, -0.02, 0.03, 0.10];
   const RENEWAL_DISCOUNT_FROM_DAYS = 60;
   const RENEW_GOLDEN_MIN = 11;
   const RENEW_GOLDEN_MAX = 59;
-  const RENEW_DISCOUNT_3YR = 0.12;
+  const RENEW_DISCOUNT_3YR = 0.02;
   const RENEW_BONUS = {
     cuts: [0, 0.1, 0.2, 0.3],
     premium: 1.2,

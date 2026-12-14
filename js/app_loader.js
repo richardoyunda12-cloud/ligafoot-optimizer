@@ -17,6 +17,7 @@
   let cachedLastDashboard = null;
   let isBusy = false;
   let isDriveSyncing = false;
+  let manualDriveTriggered = false;
   let deferredInstallPrompt = null;
   let gdSettingsOpen = false;
   let gdBannerDismissed = false;
@@ -500,7 +501,7 @@
   }
 
   async function autoCheckDriveOnBoot() {
-    if (!GD || !GD.isConfigured() || isDriveSyncing) return;
+    if (!GD || !GD.isConfigured() || isDriveSyncing || manualDriveTriggered) return;
     const cfg = GD.loadConfig();
     if (cfg.autoSync === false) return;
 
@@ -674,6 +675,7 @@
         : (inDashboard && !opts.force && cachedLastDashboard && cachedLastDashboard.source === 'gdrive');
 
       showError('');
+      manualDriveTriggered = true;
       isDriveSyncing = true;
       setProgress(6, 'Menghubungkan ke Google Drive...');
 
