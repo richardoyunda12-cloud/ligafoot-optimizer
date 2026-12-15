@@ -862,6 +862,7 @@ function openPlayerDrawer(kind, id) {
       <div class="drawer-sec">
         <h3>📊 Kekuatan, PotCap &amp; Pertumbuhan</h3>
         <div class="drawer-kv"><span>Force → PotCap saat ini</span><b class="mono"><span style="font-size:15px">${p.force}</span> → <span class="c-green">${p.potCap}</span> <span class="c-muted">(+${gap} ruang)</span></b></div>
+        ${p.atEliteCap100 ? `<div class="c-amber" style="font-size:11.5px;margin-bottom:4px">⚠ Plafon pertumbuhan <b>97</b> (skala 100, OTA 01a273a4 #22459) — meski PotCap save <b>${p.potCap}</b>, pertumbuhan ke atas berhenti di 97.</div>` : ''}
         ${seasonPotCapDrawerHtml(p)}
         <div class="mini-bar-bg" style="height:9px;margin:5px 0 8px"><div class="mini-bar-fill" style="width:${curFill}%;background:linear-gradient(90deg,var(--sky),var(--green))"></div></div>
         <div class="drawer-kv"><span>Tampilan Potential UI</span><span class="mono">${p.potential} ${p.isTrap ? '<b class="c-red">(lebih tinggi dr asli!)</b>' : ''}</span></div>
@@ -876,7 +877,13 @@ function openPlayerDrawer(kind, id) {
           const inTr = (ta.currentIds || []).includes(p.id);
           const recIdx = (ta.ideal || []).findIndex(x => x.id === p.id || x.name === p.name);
           const projUp = p.seasonPotCap && p.seasonPotCap.status === 'projected' && p.seasonPotCap.projected > p.potCap && p.age < p.declineAge;
-          if (inTr && (p.force >= p.potCap || p.age >= p.declineAge)) {
+          if (inTr && p.age >= p.declineAge) {
+            return `<div class="drawer-kv"><span>Special Training</span><span class="badge b-info">🛡️ Veteran di Slot (Tahan Regresi)</span></div>`;
+          }
+          if (inTr && p.atEliteCap100) {
+            return `<div class="drawer-kv"><span>Special Training</span><span class="badge b-warn">⏸ PLAFON PERTUMBUHAN 97 (PotCap save ${p.potCap})</span></div>`;
+          }
+          if (inTr && p.force >= p.potCap) {
             if (projUp && p.age <= 28) {
               return `<div class="drawer-kv"><span>Special Training</span><span class="badge b-warn">⏸ MENTOK S.D. AKHIR MUSIM (Proyeksi → ${p.seasonPotCap.projected})</span></div>`;
             }
@@ -1177,6 +1184,7 @@ function openPlayerDrawer(kind, id) {
       <div class="drawer-sec">
         <h3>📊 Kekuatan, PotCap &amp; Pertumbuhan</h3>
         <div class="drawer-kv"><span>Force → PotCap saat ini</span><b class="mono"><span style="font-size:15px">${p.force}</span> → <span class="c-green">${p.potCap}</span> <span class="c-muted">(+${gap} ruang)</span></b></div>
+        ${p.atEliteCap100 ? `<div class="c-amber" style="font-size:11.5px;margin-bottom:4px">⚠ Plafon pertumbuhan <b>97</b> (skala 100, OTA 01a273a4 #22459) — meski PotCap save <b>${p.potCap}</b>, pertumbuhan ke atas berhenti di 97.</div>` : ''}
         ${seasonPotCapDrawerHtml(p)}
         <div class="mini-bar-bg" style="height:9px;margin:5px 0 8px"><div class="mini-bar-fill" style="width:${curFill}%;background:linear-gradient(90deg,var(--purple),var(--green))"></div></div>
         <div class="drawer-kv"><span>Progress GrowthFrac</span>${growthBarHtml(p.growthFrac, p.nearDrop, p.nextStepGf, p.aheadOfAge)}</div>

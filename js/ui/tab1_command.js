@@ -200,6 +200,8 @@ function getAlertActionSpec(a) {
 }
 
 function expandAutoGuardAndScroll() {
+  const det = document.getElementById('t1-classic-details');
+  if (det) det.open = true;
   guardExpanded = true;
   renderAutoGuard();
   const el = document.getElementById('t1-autoguard-wrap');
@@ -219,7 +221,619 @@ function findRosterIdByName(name) {
   return hit ? hit.id : '';
 }
 
+function renderMiniPitchSvg(formationKey) {
+  const clean = String(formationKey || '4-2-3-1').split('~')[0].replace(/[^\d-]/g, '');
+  const parts = clean.split('-').map(n => parseInt(n, 10)).filter(n => n > 0);
+  const lines = parts.length >= 2 ? parts : [4, 2, 3, 1];
+  const dots = [{ x: 60, y: 80 }];
+  const span = lines.length;
+  lines.forEach((cnt, idx) => {
+    const y = Math.round(64 - (idx * (48 / Math.max(1, span - 1))));
+    for (let i = 0; i < cnt; i++) {
+      const x = Math.round(cnt === 1 ? 60 : 18 + (i * (84 / (cnt - 1))));
+      dots.push({ x, y });
+    }
+  });
+  const circles = dots.slice(0, 11).map((d, i) =>
+    `<circle cx="${d.x}" cy="${d.y}" r="${i === 0 ? 3.8 : 4.2}" fill="${i === 0 ? '#fde047' : '#86efac'}" stroke="#052e16" stroke-width="1.2" />`
+  ).join('');
+  return `<svg viewBox="0 0 120 90" width="100%" aria-hidden="true" style="display:block">
+    <rect x="3" y="3" width="114" height="84" rx="6" fill="none" stroke="rgba(74,222,128,.45)" stroke-width="1.2" />
+    <line x1="3" y1="45" x2="117" y2="45" stroke="rgba(74,222,128,.3)" stroke-width="1" />
+    <circle cx="60" cy="45" r="11" fill="none" stroke="rgba(74,222,128,.3)" stroke-width="1" />
+    <rect x="34" y="3" width="52" height="14" fill="none" stroke="rgba(74,222,128,.3)" stroke-width="1" />
+    <rect x="34" y="73" width="52" height="14" fill="none" stroke="rgba(74,222,128,.3)" stroke-width="1" />
+    ${circles}
+  </svg>`;
+}
+
+let planMarketMode = 'potcap';
+
+function setPlanMarketMode(mode) {
+  planMarketMode = mode === 'need' ? 'need' : 'potcap';
+  renderPlanHome();
+}
+
+function runPlanHomeCrossScenarioMc() {
+  if (typeof runTab3UniversalMC === 'function') {
+    runTab3UniversalMC(400);
+  } else {
+    goToView('t3', 't3-xi');
+  }
+}
+
+function resolvePlanHomeStrategy() {
+  const m = D.meta || {};
+  const fc = Array.isArray(D.formCompare) ? D.formCompare : [];
+  const mcSnap = (typeof getLatestMcSnapshot === 'function') ? getLatestMcSnapshot() : null;
+  const tac = window.LFEngine && window.LFEngine.tactics;
+  const curSig = (tac && typeof tac.buildSkillContextSignature === 'function') ? tac.buildSkillContextSignature(D) : '';
+  const mcValid = Boolean(mcSnap && mcSnap.best && (!curSig || mcSnap.signature === curSig));
+
+  const styleLabels = (window.LFEngine && LFEngine.config && LFEngine.config.PLAY_STYLE_LABELS) || {};
+  const fmtStyle = st => styleLabels[st] || st || 'Balanced';
+
+  if (mcValid && mcSnap.best) {
+    const b = mcSnap.best;
+    const alt = (mcSnap.rows || []).find(r => r.formation !== b.formation) || fc.find(r => r.formation !== b.formation);
+    const verdict = mcSnap.comparisonVerdict
+      || (window.LFEngine && LFEngine.quant && typeof LFEngine.quant.classifyComparisonVerdict === 'function'
+        ? LFEngine.quant.classifyComparisonVerdict(mcSnap.comparison)
+        : null);
+    const strongBest = mcSnap.scenarioBest && mcSnap.scenarioBest.strong;
+    const useStrongAlt = Boolean(strongBest && strongBest.formation && strongBest.formation !== b.formation && strongBest.deltaVsOverallBest >= 1.5);
+    const altForm = useStrongAlt ? strongBest.formation : (alt ? alt.formation : '-');
+    const altNote = useStrongAlt
+      ? `Alternatif lawan kuat (${fmtStyle(strongBest.bestStyle)}, +${strongBest.deltaVsOverallBest}% di laga vs kuat)`
+      : (!alt
+        ? 'Belum ada pembanding kedua.'
+        : (verdict ? `${verdict.label}${mcSnap.comparison && mcSnap.comparison.delta !== undefined ? ` (${mcSnap.comparison.delta >= 0 ? '+' : ''}${mcSnap.comparison.delta} poin %)` : ''}`
+          : 'Pembanding kedua dari simulasi lintas tipe lawan.'));
+
+    const chosenStyle = b.bestStyle || b.playStyle || m.playStyle;
+    const whyLines = [
+      `Strategi utama dipilih dari Simulasi Lintas Tipe Lawan (${mcSnap.iterationsPerForm || 400}×/kandidat): ${fmtForm(b.formation)} · ${fmtStyle(chosenStyle)} (Win ${b.winPct}% · xPts ${b.xPts}).`,
+      verdict ? `${verdict.label}: ${verdict.reason}` : 'Selisih terhadap kandidat kedua dihitung dengan sampel berpasangan.',
+      `Performa lintasan skenario: Lawan Kuat ${b.vsStrongWin ?? '-'}% · Sepadan ${b.vsEqualWin ?? '-'}% · Lemah ${b.vsWeakWin ?? '-'}% · Kandang ${b.homeWinPct ?? '-'}% / Tandang ${b.awayWinPct ?? '-'}%.`,
+      `Instruksi & Fit: StyleFit ${Math.round((b.bestStyleFit || 1) * 100)}%, Garis ${b.bestLineLabel || '-'}, Umpan ${b.bestPassLabel || '-'}, Fokus ${b.bestFocus || '-'}, Marking ${b.bestMarking || 'Heavy'}.`,
+    ];
+    return {
+      mainForm: b.formation || m.activeFormation || '4-2-3-1',
+      mainStyle: fmtStyle(chosenStyle),
+      sourceLabel: `Sumber: Simulasi Lintas Tipe Lawan (${mcSnap.iterationsPerForm || 400}×/kandidat · ${(mcSnap.totalMatches || 0).toLocaleString('id-ID')} laga)`,
+      altForm,
+      altNote,
+      whyLines,
+      mcData: {
+        best: b,
+        runnerUp: alt || null,
+        verdict,
+        comparison: mcSnap.comparison || null,
+        scenarioBest: mcSnap.scenarioBest || null,
+      },
+    };
+  }
+
+  const nextFx = (D.upcoming || [])[0];
+  if (nextFx && nextFx.matchup && nextFx.matchup.recommended) {
+    const rec = nextFx.matchup.recommended;
+    const alt = fc.find(r => r.formation !== rec.formation) || fc[1];
+    const diffAvg = (alt && rec.avgScore !== undefined && alt.avgScore !== undefined) ? Math.abs(rec.avgScore - alt.avgScore) : null;
+    return {
+      mainForm: rec.formation || m.activeFormation || '4-2-3-1',
+      mainStyle: fmtStyle(nextFx.matchup.playStyle || m.playStyle),
+      sourceLabel: `Sumber: Rekomendasi War Room (vs ${nextFx.oppName || 'lawan berikutnya'})`,
+      altForm: alt ? alt.formation : '-',
+      altNote: alt
+        ? (diffAvg !== null && diffAvg < 0.8 ? 'Belum ada perbedaan yang jelas dari skor XI.' : 'Pembanding skor XI tertinggi kedua (belum diuji lintas tipe lawan).')
+        : 'Belum ada formasi alternatif.',
+      whyLines: [
+        `Menggunakan rekomendasi War Room aktif karena simulasi lintas tipe lawan belum dijalankan untuk save ini.`,
+        `Skor XI rata-rata ${rec.avgScore ?? '-'} dengan gaya ${fmtStyle(nextFx.matchup.playStyle || m.playStyle)}.`,
+        'Ketuk "⚡ Uji Lintas Lawan" untuk membandingkan semua formasi melawan rival kuat, sepadan, lemah, kandang, dan tandang.',
+      ],
+      mcData: null,
+    };
+  }
+
+  const top1 = fc[0] || {};
+  const top2 = fc[1] || {};
+  const mainForm = top1.formation || m.activeFormation || '4-2-3-1';
+  const diff = (top1.avgScore !== undefined && top2.avgScore !== undefined) ? Math.abs(top1.avgScore - top2.avgScore) : null;
+  return {
+    mainForm,
+    mainStyle: fmtStyle(m.playStyle),
+    sourceLabel: 'Sumber: Peringkat kekuatan skuad (formCompare saat ini)',
+    altForm: top2.formation || '-',
+    altNote: top2.formation
+      ? (diff !== null && diff < 0.6 ? 'Belum ada perbedaan yang jelas pada skor XI dasar.' : `Selisih skor XI ${diff !== null ? diff.toFixed(1) : '-'} poin (belum diuji lintas tipe lawan).`)
+      : 'Belum ada formasi alternatif.',
+    whyLines: [
+      `Menggunakan peringkat kekuatan XI dasar (formCompare) dari save ${m.currentDate || '-'}.`,
+      `Formasi ${fmtForm(mainForm)} menghasilkan keseimbangan sektor & skor XI tertinggi (${top1.avgScore ?? '-'}) tanpa simulasi lawan spesifik.`,
+      'Ketuk "⚡ Uji Lintas Lawan" untuk menjalankan simulasi lintas tipe lawan & venue.',
+    ],
+    mcData: null,
+  };
+}
+
+function openPlanWhyModal() {
+  const bg = document.getElementById('player-drawer-bg');
+  const body = document.getElementById('player-drawer-body');
+  if (!bg || !body) return;
+  const st = resolvePlanHomeStrategy();
+  const mc = st.mcData;
+  const b = mc && mc.best;
+  const ru = mc && mc.runnerUp;
+  const sec = b && b.sectors ? b.sectors : null;
+  const ruSec = ru && ru.sectors ? ru.sectors : null;
+  body.innerHTML = `
+    <div class="flex-between mb-8">
+      <span class="badge b-good">${mc ? 'PENJELAS LINTAS TIPE LAWAN' : 'PENJELAS STRATEGI DASAR'}</span>
+      <button type="button" class="btn btn-sm" onclick="closePlayerDrawer()">Tutup (ESC)</button>
+    </div>
+    <h2 style="font-size:18px;font-weight:800;margin-bottom:4px">${esc(fmtForm(st.mainForm))} · ${esc(st.mainStyle)}</h2>
+    <div class="c-muted" style="font-size:12px;margin-bottom:12px">${esc(st.sourceLabel)}</div>
+    <div class="drawer-sec">
+      <h3>Kenapa strategi ini ditampilkan?</h3>
+      ${st.whyLines.map(l => `<div style="font-size:12.5px;line-height:1.5;margin-bottom:6px">• ${esc(l)}</div>`).join('')}
+    </div>
+    ${b ? `
+      <div class="drawer-sec">
+        <h3>Ringkasan Sektor &amp; Instruksi</h3>
+        ${sec ? `<div class="drawer-kv"><span>Sektor #1 (GK / DEF / MID / ATK)</span><b class="mono">${sec.GK} / ${sec.DEF} / ${sec.MID} / ${sec.ATK}</b></div>` : ''}
+        ${ruSec ? `<div class="drawer-kv"><span>Pembanding (${esc(fmtForm(ru.formation))})</span><span class="mono c-muted">${ruSec.GK} / ${ruSec.DEF} / ${ruSec.MID} / ${ruSec.ATK}</span></div>` : ''}
+        <div class="drawer-kv"><span>StyleFit &amp; Chemistry</span><span class="mono">${Math.round((b.bestStyleFit || 1) * 100)}% · Chem ${b.chemistry ?? 100}%</span></div>
+        <div class="drawer-kv"><span>Instruksi</span><span class="mono">${esc(b.bestLineLabel || '-')} · ${esc(b.bestPassLabel || '-')} · ${esc(b.bestFocus || '-')} · Mark ${esc(b.bestMarking || 'Heavy')}</span></div>
+      </div>` : ''}
+    <div style="display:flex;gap:8px;margin-top:12px;flex-wrap:wrap">
+      ${mc ? '' : '<button type="button" class="btn btn-green" onclick="closePlayerDrawer();runPlanHomeCrossScenarioMc()">⚡ Uji Lintas Lawan</button>'}
+      <button type="button" class="btn ${mc ? 'btn-green' : ''}" onclick="closePlayerDrawer();goToView('t3','t3-xi')">Buka Simulasi Formasi →</button>
+      <button type="button" class="btn" onclick="closePlayerDrawer()">Mengerti</button>
+    </div>`;
+  bg.classList.add('open');
+}
+
+function pdMakeRowHtml({ title, sub, meta, metaCls, onClick }) {
+  const tag = onClick ? 'button' : 'div';
+  const attr = onClick ? `type="button" class="pd-item-row pd-item-link" onclick="${onClick}"` : 'class="pd-item-row"';
+  return `<${tag} ${attr}>
+    <div class="pd-item-main">
+      <div class="pd-item-title">${esc(title)}</div>
+      ${sub ? `<div class="pd-item-sub">${esc(sub)}</div>` : ''}
+    </div>
+    ${meta ? `<span class="pd-item-meta mono ${metaCls || 'c-green'}">${esc(meta)}</span>` : ''}
+  </${tag}>`;
+}
+
+function getTopPlanScoutTargets(holes, budget, mode = 'potcap') {
+  const pool = Array.isArray(D.scoutPool) ? D.scoutPool : [];
+  if (!pool.length) return [];
+  const holeSet = new Set((holes || []).map(h => h.pos || h.position).filter(Boolean));
+  const weakXiSet = new Set(
+    (D.bestXi && Array.isArray(D.bestXi.xi) ? D.bestXi.xi : [])
+      .slice()
+      .sort((a, b) => Number(a.score ?? a.effForce ?? a.force ?? 999) - Number(b.score ?? b.effForce ?? b.force ?? 999))
+      .slice(0, 3)
+      .map(x => x.pos || (x.player && x.player.pos))
+      .filter(Boolean)
+  );
+  const needPosSet = new Set([...holeSet, ...weakXiSet]);
+  const cm = (typeof getCartMetrics === 'function') ? getCartMetrics() : { projBudget: budget, projForeign: 0 };
+  const availCash = Math.max(0, Number(cm.projBudget ?? budget ?? 0));
+
+  const hardBlocked = fl => /TRAP|REFUSE_POLICY|LAST_POS|INJ|YSCOUT/.test(fl);
+  const collect = (minForce, minPot) => pool.filter(r => {
+    const fl = String(r[18] || '');
+    if (hardBlocked(fl)) return false;
+    const maxAge = r[1] === 'G' ? 28 : 26;
+    return Number(r[5] || 0) >= minForce && Number(r[7] || 0) >= minPot && Number(r[2] || 99) <= maxAge;
+  });
+
+  let candidates = collect(72, 90);
+  if (candidates.length < 3) candidates = collect(62, 84);
+  if (!candidates.length) candidates = pool.filter(r => !hardBlocked(String(r[18] || '')));
+
+  const sortPotCapFirst = (a, b) => {
+    const capDiff = Number(b[7] || 0) - Number(a[7] || 0);
+    if (capDiff !== 0) return capDiff;
+    const affA = Number(a[14] || 0) <= availCash ? 1 : 0;
+    const affB = Number(b[14] || 0) <= availCash ? 1 : 0;
+    if (affB !== affA) return affB - affA;
+    const priceDiff = Number(a[14] || 0) - Number(b[14] || 0);
+    if (priceDiff !== 0) return priceDiff;
+    const stackDiff = (b[11] ? 0 : 1) - (a[11] ? 0 : 1);
+    if (stackDiff !== 0) return stackDiff;
+    const fDiff = Number(b[5] || 0) - Number(a[5] || 0);
+    if (fDiff !== 0) return fDiff;
+    return Number(a[2] || 99) - Number(b[2] || 99);
+  };
+
+  let picked = [];
+  if (mode === 'need' && needPosSet.size) {
+    const matched = candidates.filter(r => needPosSet.has(r[1])).sort(sortPotCapFirst);
+    picked = matched.slice(0, 3);
+    if (picked.length < 3) {
+      const seenIds = new Set(picked.map(r => r[19]));
+      const rest = candidates.filter(r => !seenIds.has(r[19])).sort(sortPotCapFirst);
+      picked = picked.concat(rest.slice(0, 3 - picked.length));
+    }
+  } else {
+    picked = candidates.slice().sort(sortPotCapFirst).slice(0, 3);
+  }
+
+  return picked.map(r => {
+    const it = (typeof enrichScoutRow === 'function') ? enrichScoutRow(r, cm) : null;
+    const price = it && it.buyPrice !== undefined ? it.buyPrice : Number(r[14] || 0);
+    const fl = String(r[18] || '');
+    const isFree = fl.includes('FREE') || price === 0;
+    const isBosman = Number(r[15] || 999) <= 180 || fl.includes('BOSMAN') || isFree;
+    const isSale = fl.includes('SALE');
+    const isUnh = fl.includes('UNH');
+    const isLock = fl.includes('KEY_LOCK');
+    const primaryTag = isFree ? 'FREE' : (Number(r[15] || 999) <= 180 ? '≤180h' : (isSale ? 'SALE' : (isUnh ? 'UNH' : '')));
+    const statusTag = primaryTag && isLock ? `${primaryTag} · Lock` : (primaryTag || (isLock ? 'KEY_LOCK' : ''));
+    const s1 = typeof fmtSkill === 'function' ? fmtSkill(r[8]) : r[8];
+    const s2 = typeof fmtSkill === 'function' ? fmtSkill(r[9]) : r[9];
+    const skillBase = [s1, s2].filter(Boolean).join('/');
+    const stackLabel = r[11] ? 'Non-Stack' : (Number(r[10] || 0) > 0 ? `+${r[10]}%` : '');
+    const skillsTxt = skillBase ? `${skillBase}${stackLabel ? ' ' + stackLabel : ''}` : stackLabel;
+    return {
+      id: r[19],
+      name: r[0],
+      pos: r[1],
+      age: r[2],
+      force: r[5],
+      potCap: r[7],
+      club: r[16],
+      price,
+      isBosman,
+      fillsNeed: needPosSet.has(r[1]),
+      skillsTxt,
+      statusTag,
+    };
+  });
+}
+
+function renderPlanHome() {
+  const wrap = document.getElementById('t1-plan-home');
+  if (!wrap) return;
+  const m = D.meta || {};
+  const cf = D.cashflow || {};
+  const dl = D.deltas || {};
+  const st = resolvePlanHomeStrategy();
+  const titleSt = computeTitleStatus();
+  const bestXi = D.bestXi || {};
+  const holes = Array.isArray(D.holes) ? D.holes : [];
+  const roster = Array.isArray(D.roster) ? D.roster : [];
+
+  const srcMap = { gdrive: 'Google Drive', local: 'File lokal', cache: 'Cache lokal' };
+  const saveSrcLbl = srcMap[m.loadSource] || (m.fileName ? 'File lokal' : 'Cache lokal');
+  const tw = m.transferWindow;
+  const twOpen = (tw === true || tw === 1 || String(tw || '').toLowerCase() === 'open');
+  const twTxt = (tw === undefined || tw === null) ? '' : (twOpen ? ' · Bursa Buka' : ' · Bursa Tutup');
+
+  // KPI 1-4
+  const estNet = cf.estCurrentNet !== undefined ? cf.estCurrentNet : (cf.monthlyNet || 0);
+  const estIn = cf.estCurrentIncome !== undefined ? cf.estCurrentIncome : (cf.monthlyIncome || 0);
+  const estOut = cf.estCurrentExpense !== undefined ? cf.estCurrentExpense : (cf.monthlyExpense || 0);
+  const xiAvg = bestXi.avgScore || 0;
+  const xiForeign = bestXi.foreignCount || 0;
+  const xiCap = m.xiForeignCap ?? m.foreignCap ?? 7;
+  const rankVal = titleSt ? `#${titleSt.userPos} Liga` : `Div ${m.division || 1}`;
+  const rankSub = titleSt
+    ? (titleSt.clinched ? 'Juara Liga!' : `Sisa ${titleSt.remUser} laga (${titleSt.lead >= 0 ? '+' : ''}${titleSt.lead} pts)`)
+    : `${m.country || 'Kompetisi'} · Board ${m.boardConf ?? '-'}%`;
+  const kasSub = dl.prevDate
+    ? `${dl.budgetDelta >= 0 ? '+' : ''}${fmtM(dl.budgetDelta)} vs ${dl.prevDate.slice(5)}`
+    : `Skuad ${fmtM(m.squadValue)} · Hutang ${fmtM(m.bankLoan)}`;
+
+  // Sektor & 2 titik terlemah XI
+  const sec = bestXi.sectors || {};
+  const sectorList = [
+    { key: 'GK', val: Number(sec.GK ?? 0) },
+    { key: 'DEF', val: Number(sec.DEF ?? 0) },
+    { key: 'MID', val: Number(sec.MID ?? 0) },
+    { key: 'ATK', val: Number(sec.ATK ?? 0) },
+  ];
+  const validSectors = sectorList.filter(s => s.val > 0);
+  const minSecVal = validSectors.length ? Math.min(...validSectors.map(s => s.val)) : null;
+  const weakXi = Array.isArray(bestXi.xi)
+    ? bestXi.xi
+        .slice()
+        .sort((a, b) => Number(a.score ?? a.effForce ?? a.force ?? 999) - Number(b.score ?? b.effForce ?? b.force ?? 999))
+        .slice(0, 2)
+    : [];
+
+  // Card A: Latihan & Skill
+  const skPlan = (typeof getCurrentSkillPlan === 'function') ? getCurrentSkillPlan() : null;
+  const trainRows = [];
+  ((skPlan && skPlan.startable && skPlan.startable.primary) || []).slice(0, 2).forEach(item => {
+    const oldTxt = fmtSkill(item.oldSkill) || 'Kosong';
+    const newTxt = fmtSkill(item.newSkill);
+    const etaTxt = item.timing ? `~${item.timing.etaWeeks} mgg` : 'Siap';
+    trainRows.push(pdMakeRowHtml({
+      title: `${item.playerName} (Slot ${item.slotNum})`,
+      sub: `${oldTxt} → ${newTxt}`,
+      meta: etaTxt,
+      metaCls: 'c-green',
+      onClick: item.playerId ? `openPlayerDrawer('roster','${escJs(item.playerId)}')` : "goToView('t3','t3-train')",
+    }));
+  });
+  ((D.skillAudit && D.skillAudit.active) || []).slice(0, Math.max(0, 3 - trainRows.length)).forEach(act => {
+    trainRows.push(pdMakeRowHtml({
+      title: `${act.name} (Sedang latihan)`,
+      sub: `Target ${fmtSkill(act.targetSkill)}${act.pausedByInjury ? ' · Tertunda cedera' : ''}`,
+      meta: `~${act.weeksLeft} mgg`,
+      metaCls: act.pausedByInjury ? 'c-amber' : 'c-sky',
+      onClick: act.id ? `openPlayerDrawer('roster','${escJs(act.id)}')` : "goToView('t3','t3-train')",
+    }));
+  });
+  if (trainRows.length < 3 && D.trainAudit && Array.isArray(D.trainAudit.ideal)) {
+    D.trainAudit.ideal.slice(0, 3 - trainRows.length).forEach(tp => {
+      const capShow = tp.effectiveGrowthCap ?? tp.potCap ?? '-';
+      trainRows.push(pdMakeRowHtml({
+        title: `${tp.name} (${fmtPos(tp.pos)} · ${tp.age}th)`,
+        sub: `F${tp.force} → Cap ${capShow}${tp.stackGrade ? ` · Skill ${tp.stackGrade}` : ''}`,
+        meta: `+${Math.max(0, Number(capShow) - Number(tp.force || 0))}F`,
+        metaCls: 'c-green',
+        onClick: tp.id ? `openPlayerDrawer('roster','${escJs(tp.id)}')` : "goToView('t3','t3-train')",
+      }));
+    });
+  }
+
+  // Card B: Audit Skuad, Kontrak & Regenerasi
+  const squadRows = [];
+  const loopPlayers = roster.filter(p => p.autoRenewLoophole).sort((a, b) => a.contractDays - b.contractDays);
+  const goldPlayers = roster.filter(p => p.contractDays >= 11 && p.contractDays <= 59 && !p.loanedFrom).sort((a, b) => a.contractDays - b.contractDays);
+  const eliteNames = (D.trainAudit && D.trainAudit.eliteCap97InSlotNames) || [];
+  const promoYouth = (Array.isArray(D.youth) ? D.youth : []).filter(y => y.action && y.action.includes('PROMO'));
+
+  if (loopPlayers.length) {
+    const p0 = loopPlayers[0];
+    squadRows.push(pdMakeRowHtml({
+      title: `Loophole kontrak ≤10 hari (${loopPlayers.length})`,
+      sub: `Prioritas: ${p0.name} (${p0.contractDays}h, ${fmtM(p0.salary)}/bln)`,
+      meta: `${p0.contractDays}h`,
+      metaCls: 'c-red',
+      onClick: `openPlayerDrawer('roster','${escJs(p0.id)}')`,
+    }));
+  } else if (goldPlayers.length) {
+    const g0 = goldPlayers[0];
+    squadRows.push(pdMakeRowHtml({
+      title: `Golden Window 11–59h (${goldPlayers.length})`,
+      sub: `Terdekat: ${g0.name} (${g0.contractDays}h) — cocok perpanjang hemat`,
+      meta: `${g0.contractDays}h`,
+      metaCls: 'c-amber',
+      onClick: `openPlayerDrawer('roster','${escJs(g0.id)}')`,
+    }));
+  }
+  if (eliteNames.length) {
+    squadRows.push(pdMakeRowHtml({
+      title: `Slot latihan Force ≥ 97 (${eliteNames.length})`,
+      sub: `${eliteNames.slice(0, 2).join(', ')} — plafon pertumbuhan 97 sedang diverifikasi`,
+      meta: 'Cek',
+      metaCls: 'c-amber',
+      onClick: "goToView('t3','t3-train')",
+    }));
+  }
+  if (promoYouth.length && squadRows.length < 3) {
+    const y0 = promoYouth[0];
+    squadRows.push(pdMakeRowHtml({
+      title: `Promosi akademi (${promoYouth.length} siap)`,
+      sub: `${y0.name} (${fmtPos(y0.pos)} · ${y0.age}th${y0.star ? ' · STAR' : ''})`,
+      meta: `F${y0.promoForceMin ?? y0.force}`,
+      metaCls: 'c-green',
+      onClick: `openPlayerDrawer('youth','${escJs(y0.id)}')`,
+    }));
+  }
+  if (holes.length && squadRows.length < 3) {
+    const h0 = holes[0];
+    const hPos = h0.pos || h0.position || '';
+    squadRows.push(pdMakeRowHtml({
+      title: `Lubang kedalaman: ${fmtPos(hPos)}`,
+      sub: h0.desc || `Stok ${h0.count ?? '-'} / butuh ${h0.needed ?? '-'}`,
+      meta: h0.severity || 'Prioritas',
+      metaCls: 'c-amber',
+      onClick: "goToView('t4','t4-exp')",
+    }));
+  }
+
+  // Card C: Peta Belanja & Top 3 Target Pasar Global (Opsi 3: PotCap Murah + Butuh XI)
+  const topHole = holes[0];
+  const topHolePos = topHole ? (topHole.pos || topHole.position || '') : '';
+  const targets = getTopPlanScoutTargets(holes, m.budget, planMarketMode);
+  const marketRows = targets.map(t => pdMakeRowHtml({
+    title: `${t.name} (${fmtPos(t.pos)} · ${t.age}th)`,
+    sub: `F${t.force} → Cap ${t.potCap}${t.skillsTxt ? ` · ${t.skillsTxt}` : ''}${t.statusTag ? ` · ${t.statusTag}` : ''}`,
+    meta: `${t.isBosman && t.price === 0 ? 'Gratis' : fmtM(t.price)}`,
+    metaCls: t.price <= (m.budget || 0) ? 'c-green' : 'c-amber',
+    onClick: t.id ? `openPlayerDrawer('scout','${escJs(t.id)}')` : "goToView('t4','t4-exp')",
+  }));
+  const mcRunning = (typeof isTab3McRunning === 'function') ? isTab3McRunning() : false;
+  const mcData = st.mcData || null;
+  const mcBest = mcData && mcData.best;
+  const mcVerdict = mcData && mcData.verdict;
+
+  // Block 5: 3 Jadwal Terdekat (War Room)
+  const upcoming = (Array.isArray(D.upcoming) ? D.upcoming : []).slice(0, 3);
+  const schedHtml = upcoming.length
+    ? `<div class="pd-prio-head"><span>Jadwal Terdekat (War Room)</span></div>
+       <div class="pd-sched-grid">
+         ${upcoming.map((fx, idx) => {
+           const cd = (typeof formatMatchCountdown === 'function') ? formatMatchCountdown(fx) : '';
+           const edgeTxt = `Edge ${fx.edge >= 0 ? '+' : ''}${fx.edge}`;
+           return `
+             <button type="button" class="pd-sched-card" onclick="openWarRoomOfficial(${idx})">
+               <div class="pd-sched-top">
+                 <span>${fx.isHome ? '🏠 Kandang' : '✈️ Tandang'} · ${esc(fx.compName || '-')}</span>
+                 <span class="mono">${esc(cd || (fx.roundName || ''))}</span>
+               </div>
+               <div class="pd-sched-opp">vs ${esc(fx.oppName)}</div>
+               <div class="pd-sched-sub mono">Avg ${fx.oppAvg} · ${edgeTxt} · ${fx.safeRotate ? 'Aman rotasi' : 'Full Best XI'}</div>
+             </button>`;
+         }).join('')}
+       </div>`
+    : `<div class="pd-info-card">
+         <div class="pd-card-head">
+           <span class="pd-card-title">🏁 Jeda Musim / Pramusim</span>
+           <button type="button" class="pd-card-cta" onclick="goToView('t4','t4-exp');applyScoutPreset('BOSMAN')">Buru Bosman →</button>
+         </div>
+         <div class="pd-empty-note">Belum ada jadwal resmi — ideal untuk perpanjangan Golden Window, berburu Bosman, dan simulasi formasi musim depan.</div>
+       </div>`;
+
+  wrap.innerHTML = `
+    <div class="pd-plan-wrap">
+      <div class="pd-head-row">
+        <div>
+          <div class="pd-title">Rencana Tim</div>
+          <div class="pd-save-meta">Data yang digunakan: Save <b>${esc(m.currentDate || '-')}</b> · ${esc(saveSrcLbl)}${m.teamName ? ` (${esc(m.teamName)})` : ''}${esc(twTxt)}</div>
+        </div>
+        <button type="button" class="btn btn-sm" onclick="if(window.LFApp)LFApp.openSavePicker()">📂 Perbarui</button>
+      </div>
+      <div class="pd-save-hint">
+        Perlu diperbarui jika: Anda sudah melakukan transfer besar, mengalami cedera panjang, atau mengubah XI utama.
+      </div>
+
+      <div class="pd-kpi-grid">
+        <button type="button" class="pd-kpi-box" onclick="goToView('t5','t5-ov')">
+          <span class="pd-kpi-lbl">Kas Klub</span>
+          <span class="pd-kpi-val mono ${(m.budget || 0) >= 0 ? 'c-green' : 'c-red'}">${fmtM(m.budget)}</span>
+          <span class="pd-kpi-sub">${esc(kasSub)}</span>
+        </button>
+        <button type="button" class="pd-kpi-box" onclick="goToView('t5','t5-ov')">
+          <span class="pd-kpi-lbl">Arus Kas / Bln</span>
+          <span class="pd-kpi-val mono ${estNet >= 0 ? 'c-green' : 'c-amber'}">${estNet >= 0 ? '+' : ''}${fmtM(estNet)}</span>
+          <span class="pd-kpi-sub">+${fmtM(estIn)} / -${fmtM(estOut)}</span>
+        </button>
+        <button type="button" class="pd-kpi-box" onclick="goToView('t3','t3-xi')">
+          <span class="pd-kpi-lbl">Best XI</span>
+          <span class="pd-kpi-val mono c-sky">${xiAvg}</span>
+          <span class="pd-kpi-sub">${esc(fmtForm(bestXi.formation || st.mainForm))} · Asing ${xiForeign}/${xiCap}</span>
+        </button>
+        <button type="button" class="pd-kpi-box" onclick="goToView('t6','t6-lg')">
+          <span class="pd-kpi-lbl">Klasemen</span>
+          <span class="pd-kpi-val mono ${(titleSt && titleSt.userPos === 1) ? 'c-green' : 'c-purple'}">${esc(rankVal)}</span>
+          <span class="pd-kpi-sub">${esc(rankSub)}</span>
+        </button>
+      </div>
+
+      <div class="pd-hero-card">
+        <div style="min-width:0">
+          <div class="pd-hero-kicker">Strategi Utama</div>
+          <div class="pd-hero-form">${esc(fmtForm(st.mainForm))}</div>
+          <span class="pd-style-pill">${esc(st.mainStyle)}</span>
+          <div class="pd-source-line">${esc(st.sourceLabel)}</div>
+          ${mcVerdict ? `<div class="pd-verdict-box">${esc(mcVerdict.label)} — ${esc(mcVerdict.reason)}</div>` : ''}
+          <div class="pd-hero-actions">
+            <button type="button" class="pd-why-btn" onclick="openPlanWhyModal()">Kenapa ini?</button>
+            <button type="button" class="pd-why-btn" ${mcRunning ? 'disabled' : ''} onclick="runPlanHomeCrossScenarioMc()">
+              ${mcRunning ? '⏳ Menguji lintas lawan...' : (mcData ? '↻ Uji Ulang Lintas Lawan' : '⚡ Uji Lintas Lawan')}
+            </button>
+          </div>
+        </div>
+        <div class="pd-pitch-box" title="Skema ${esc(fmtForm(st.mainForm))}">
+          ${renderMiniPitchSvg(st.mainForm)}
+        </div>
+        ${(mcBest || validSectors.length || weakXi.length) ? `
+          <div class="pd-hero-footer">
+            ${mcBest ? `
+              <div class="pd-scenario-strip">
+                <div class="pd-scenario-chip"><span>Kuat</span><b class="mono c-amber">${mcBest.vsStrongWin ?? '-'}%</b></div>
+                <div class="pd-scenario-chip"><span>Sepadan</span><b class="mono c-sky">${mcBest.vsEqualWin ?? '-'}%</b></div>
+                <div class="pd-scenario-chip"><span>Lemah</span><b class="mono c-green">${mcBest.vsWeakWin ?? '-'}%</b></div>
+                <div class="pd-scenario-chip"><span>Kdg / Tdg</span><b class="mono">${mcBest.homeWinPct ?? '-'}% / ${mcBest.awayWinPct ?? '-'}%</b></div>
+              </div>` : ''}
+            ${validSectors.length ? `
+              <div class="pd-sector-row">
+                ${sectorList.map(s => {
+                  const isWeak = minSecVal !== null && s.val > 0 && s.val === minSecVal;
+                  return `<div class="pd-sector-pill ${isWeak ? 'is-weak' : ''}">
+                    <span class="pd-sector-lbl">${s.key}</span>
+                    <span class="pd-sector-val mono">${s.val || '-'}</span>
+                  </div>`;
+                }).join('')}
+              </div>` : ''}
+            ${weakXi.length ? `
+              <div class="pd-weak-row">
+                <span class="pd-weak-label">Titik terlemah XI:</span>
+                ${weakXi.map(p => `
+                  <button type="button" class="pd-weak-chip" onclick="openPlayerDrawer('roster','${escJs(p.id)}')">
+                    <span>${esc(fmtPos(p.slot || p.pos))} · ${esc(p.name)}</span>
+                    <b class="mono">${p.effForce ?? p.force ?? '-'}</b>
+                  </button>`).join('')}
+              </div>` : ''}
+          </div>` : ''}
+      </div>
+
+      <button type="button" class="pd-alt-card" onclick="${mcData ? `openMcWhyModal('${escJs(st.altForm)}')` : "goToView('t3','t3-xi')"}">
+        <div class="pd-alt-left">
+          <div class="pd-alt-ico">◫</div>
+          <div style="min-width:0">
+            <div class="pd-alt-lbl">Formasi Alternatif · ${esc(st.altNote)}</div>
+            <div class="pd-alt-val">${esc(fmtForm(st.altForm))}</div>
+          </div>
+        </div>
+        <span class="pd-chev">›</span>
+      </button>
+
+      <div class="pd-cards-grid">
+        <div class="pd-info-card">
+          <div class="pd-card-head">
+            <span class="pd-card-title">🏋️ Latihan &amp; Skill</span>
+            <button type="button" class="pd-card-cta" onclick="goToView('t3','t3-train')">Buka →</button>
+          </div>
+          <div class="pd-card-list">
+            ${trainRows.length ? trainRows.join('') : '<div class="pd-empty-note">Tidak ada latihan skill mendesak — semua slot terpantau aman.</div>'}
+          </div>
+        </div>
+
+        <div class="pd-info-card">
+          <div class="pd-card-head">
+            <span class="pd-card-title">🧾 Skuad &amp; Kontrak</span>
+            <button type="button" class="pd-card-cta" onclick="goToView('t3','t3-squad')">Skuad →</button>
+          </div>
+          <div class="pd-card-list">
+            ${squadRows.length ? squadRows.join('') : '<div class="pd-empty-note">Kontrak, promosi akademi, dan kedalaman posisi dalam kondisi aman.</div>'}
+          </div>
+        </div>
+
+        <div class="pd-info-card">
+          <div class="pd-card-head">
+            <span class="pd-card-title">🔎 Target Pasar${planMarketMode === 'need' && topHolePos ? ` (${esc(fmtPos(topHolePos))})` : ''}</span>
+            <button type="button" class="pd-card-cta" onclick="goToView('t4','t4-exp')">Pasar →</button>
+          </div>
+          <div class="pd-mode-switch" role="tablist" aria-label="Mode target pasar">
+            <button type="button" class="pd-mode-btn ${planMarketMode === 'potcap' ? 'is-active' : ''}" onclick="setPlanMarketMode('potcap')">PotCap Murah</button>
+            <button type="button" class="pd-mode-btn ${planMarketMode === 'need' ? 'is-active' : ''}" onclick="setPlanMarketMode('need')">Butuh XI</button>
+          </div>
+          <div class="pd-card-list">
+            ${marketRows.length ? marketRows.join('') : `<div class="pd-empty-note">Buka Pasar Global untuk memfilter target · Kas ${fmtM(m.budget)}.</div>`}
+          </div>
+        </div>
+      </div>
+
+      ${schedHtml}
+
+      <div class="pd-quick-grid">
+        <button type="button" class="pd-quick-btn is-primary" onclick="goToView('t3','t3-xi')">
+          <span class="pd-quick-ico">◫</span>
+          <span>Formasi</span>
+        </button>
+        <button type="button" class="pd-quick-btn" onclick="goToView('t4','t4-exp')">
+          <span class="pd-quick-ico">🛒</span>
+          <span>Pasar</span>
+        </button>
+        <button type="button" class="pd-quick-btn" onclick="goToView('t3','t3-squad')">
+          <span class="pd-quick-ico">👥</span>
+          <span>Skuad</span>
+        </button>
+      </div>
+    </div>`;
+}
+
 function renderTab1() {
+  renderPlanHome();
   const m = D.meta || {};
   const cf = D.cashflow || {};
   const dl = D.deltas || {};

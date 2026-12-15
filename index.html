@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-<meta name="theme-color" content="#070c12" />
+<meta name="theme-color" content="#080d0a" />
 <meta name="apple-mobile-web-app-capable" content="yes" />
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
 <meta name="apple-mobile-web-app-title" content="LigaFoot Opt" />
@@ -140,9 +140,12 @@
 
     <!-- Progress Bar -->
     <div id="loader-prog-wrap" class="prog-wrap app-hidden">
-      <div class="flex-between" style="font-size:12px">
+      <div class="flex-between" style="font-size:12px;gap:8px">
         <b id="loader-prog-txt">Memproses save...</b>
-        <span id="loader-prog-pct" class="mono c-green">0%</span>
+        <span style="display:flex;align-items:center;gap:8px;flex-shrink:0">
+          <span id="loader-prog-pct" class="mono c-green">0%</span>
+          <button type="button" id="btn-cancel-load" class="btn btn-sm" onclick="LFApp.cancelSaveLoad()">✕ Batal</button>
+        </span>
       </div>
       <div class="prog-bar-bg"><div id="loader-prog-bar" class="prog-bar-fill"></div></div>
       <div class="kpi-sub">Membedah skuad, 28 formasi War Room, &amp; Global Auto-Scout langsung di browser...</div>
@@ -208,39 +211,45 @@
 
   <main class="wrap">
   <div id="gd-dash-banner" class="gd-banner app-hidden"></div>
-  <!-- ==================== TAB 1: BERANDA (HARI INI) ==================== -->
+  <!-- ==================== TAB 1: BERANDA (01 PITCH DARK + RENCANA TIM) ==================== -->
   <section id="panel-t1" class="panel active">
-    <div id="t1-hero"></div>
-    <div class="grid g4" id="t1-kpis"></div>
-    <div id="t1-club-strip"></div>
+    <div id="t1-plan-home"></div>
     <div id="t1-whats-new"></div>
-    <div id="t1-autoguard-wrap"></div>
+    <details id="t1-classic-details" class="pd-classic-details">
+      <summary><span>📊 Ringkasan Lengkap, Auto-Guard &amp; Detail Laga</span><span class="c-muted" style="font-size:12px">Ketuk buka ▾</span></summary>
+      <div class="pd-classic-inner">
+        <div id="t1-hero"></div>
+        <div class="grid g4" id="t1-kpis"></div>
+        <div id="t1-club-strip"></div>
+        <div id="t1-autoguard-wrap"></div>
 
-    <div class="grid g-main-side mt-12">
-      <div class="card">
-        <h2>
-          <span>📋 Daftar Aksi Hari Ini (Action Queue)</span>
-          <span style="display:flex;gap:6px;align-items:center">
-            <span id="t1-alert-cnt" class="badge b-good">0</span>
-            <button class="btn btn-sm" onclick="resetChecklist()">Reset Centang</button>
-          </span>
-        </h2>
-        <div id="t1-action-queue"></div>
-      </div>
+        <div class="grid g-main-side mt-12">
+          <div class="card">
+            <h2>
+              <span>📋 Daftar Aksi Hari Ini (Action Queue)</span>
+              <span style="display:flex;gap:6px;align-items:center">
+                <span id="t1-alert-cnt" class="badge b-good">0</span>
+                <button class="btn btn-sm" onclick="resetChecklist()">Reset Centang</button>
+              </span>
+            </h2>
+            <div id="t1-action-queue"></div>
+          </div>
 
-      <div class="grid" style="align-content:start">
-        <div class="card">
-          <h2>🏆 Klasemen Ringkas <button class="btn btn-sm" onclick="goToView('t6','t6-lg')">Lihat Penuh →</button></h2>
-          <div id="t1-mini-title" class="mb-8"></div>
-          <div class="tbl-wrap"><table id="t1-mini-standings"></table></div>
-        </div>
-        <div class="card">
-          <h2>🎯 Target Presiden &amp; Delta Save</h2>
-          <div id="t1-pres-goals" style="font-size:12px" class="mb-8"></div>
-          <div id="t1-deltas" style="font-size:12px"></div>
+          <div class="grid" style="align-content:start">
+            <div class="card">
+              <h2>🏆 Klasemen Ringkas <button class="btn btn-sm" onclick="goToView('t6','t6-lg')">Lihat Penuh →</button></h2>
+              <div id="t1-mini-title" class="mb-8"></div>
+              <div class="tbl-wrap"><table id="t1-mini-standings"></table></div>
+            </div>
+            <div class="card">
+              <h2>🎯 Target Presiden &amp; Delta Save</h2>
+              <div id="t1-pres-goals" style="font-size:12px" class="mb-8"></div>
+              <div id="t1-deltas" style="font-size:12px"></div>
+            </div>
+          </div>
         </div>
       </div>
-    </div>
+    </details>
   </section>
 
   <!-- ==================== TAB 2: WAR ROOM (MATCHDAY FOKUS v8.2.1) ==================== -->

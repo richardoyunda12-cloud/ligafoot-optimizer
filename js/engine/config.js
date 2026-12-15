@@ -451,6 +451,8 @@
 
   // OTA 2.1.0 (#3611 & #24952 releaseClauseOf): Klausul rilis per wilayah (ganti buyoutMul flat 2x)
   const RELEASE_CLAUSE = { europe: 3.0, brazil: 1.5, other: 2.0 };
+  // Bytecode OTA 01a273a4 (#22459 weeklyEvolve / #22450 eliteCap100): batas plafon pertumbuhan skala 0-100
+  const ELITE_CAP_100 = 97;
 
   const DECLINE_AGE_BY_CAT = {
     0: 34, // GK
@@ -1413,6 +1415,7 @@
       EARLY_GOAL_COMP,
       LIVE_COACH_GUIDE,
       DECLINE_START_AGE_SCALE100,
+      ELITE_CAP_100,
       SCALE100_CURVE_V1,
       SCALE100_CURVE_V2,
       RELEASE_CLAUSE,

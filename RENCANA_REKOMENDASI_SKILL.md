@@ -1,6 +1,6 @@
 # Rancangan rekomendasi latihan skill
 
-**Status:** draf untuk review, belum diimplementasikan.  
+**Status:** Rilis 1 telah diimplementasikan pada `v8.28.6` (`commit 4452ca7`); Fase 2 Monte Carlo di worker menunggu prioritas.  
 **Tujuan:** membantu memilih pemain, skill, dan slot latihan yang paling bermanfaat untuk tim, dengan mempertimbangkan formasi, XI, playstyle, aturan latihan, dan waktu penyelesaian.
 
 ## Keputusan produk

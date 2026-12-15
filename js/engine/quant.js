@@ -89,6 +89,53 @@
       high: discordant >= 30 && se > 0 ? U.roundTo(Math.min(100, (delta + 1.959963984540054 * se) * 100), 1) : null };
   }
 
+  const PRACTICAL_WIN_DELTA_PTS = 2.5;
+
+  function classifyComparisonVerdict(comparison, practicalDeltaPts = PRACTICAL_WIN_DELTA_PTS) {
+    if (!comparison || comparison.low == null || comparison.high == null) {
+      return {
+        code: 'unclear',
+        label: 'Belum ada perbedaan yang jelas',
+        reason: 'Sampel hasil berpasangan yang berbeda belum cukup untuk memisahkan kedua kandidat secara stabil.',
+        practicalThresholdPts: practicalDeltaPts,
+        delta: comparison ? comparison.delta : null,
+        low: null,
+        high: null,
+      };
+    }
+    if (comparison.low <= 0 && comparison.high >= 0) {
+      return {
+        code: 'unclear',
+        label: 'Belum ada perbedaan yang jelas',
+        reason: `Rentang perkiraan 95% (${comparison.low} s.d. ${comparison.high} poin) masih melintasi 0; sampel simulasi belum memastikan keunggulan kandidat #1.`,
+        practicalThresholdPts: practicalDeltaPts,
+        delta: comparison.delta,
+        low: comparison.low,
+        high: comparison.high,
+      };
+    }
+    if (Math.abs(comparison.delta) < practicalDeltaPts) {
+      return {
+        code: 'small',
+        label: 'Perbedaannya kecil',
+        reason: `Selisih positif (${comparison.delta} poin %) berada di bawah ambang praktis ${practicalDeltaPts} poin % dan tetap tunduk pada keterbatasan model.`,
+        practicalThresholdPts: practicalDeltaPts,
+        delta: comparison.delta,
+        low: comparison.low,
+        high: comparison.high,
+      };
+    }
+    return {
+      code: 'clear',
+      label: 'Unggul terukur di simulasi',
+      reason: `Selisih ${comparison.delta} poin % melampaui ambang praktis ${practicalDeltaPts} poin % pada sampel validasi (tetap perkiraan model, bukan jaminan menang).`,
+      practicalThresholdPts: practicalDeltaPts,
+      delta: comparison.delta,
+      low: comparison.low,
+      high: comparison.high,
+    };
+  }
+
   function pickFormationFinalists(screening, perFormation = 2) {
     const chosen = [], counts = new Map();
     for (const entry of screening) {
@@ -1126,7 +1173,7 @@
     const t0 = (typeof performance !== 'undefined' && performance.now) ? performance.now() : Date.now();
     const list = Array.isArray(roster) ? roster : [];
     if (!list.length) {
-      return { iterationsPerForm: 0, totalMatches: 0, elapsedMs: 0, bestOverall: null, bestGreatFit: null, markingCompare: [], styleRankTop: [], rows: [] };
+      return { iterationsPerForm: 0, totalMatches: 0, elapsedMs: 0, comparisonVerdict: classifyComparisonVerdict(null), scenarioBest: null, bestOverall: null, bestGreatFit: null, markingCompare: [], styleRankTop: [], rows: [] };
     }
     const prevRs = C._activeRealScale;
     const prevFc = C._activeFieldCurve;
@@ -1210,7 +1257,8 @@
       const matchSeed = (opts.seed || 20331130) ^ 0x51f15e ^ (validate ? 0x2d4b6a71 : 0);
       const winOutcomes = validate ? [] : null;
       let wins = 0, draws = 0, losses = 0, totGf = 0, totGa = 0, cs = 0, uReds = 0;
-      const tierStats = [{ w: 0, n: 0 }, { w: 0, n: 0 }, { w: 0, n: 0 }];
+      const tierStats = [{ w: 0, d: 0, n: 0 }, { w: 0, d: 0, n: 0 }, { w: 0, d: 0, n: 0 }];
+      const venueStats = { home: { w: 0, d: 0, n: 0 }, away: { w: 0, d: 0, n: 0 } };
       for (let it = 0; it < samples.length; it++) {
         const sc = samples[it];
         const uPow = sc.isHome ? uPowH : uPowA;
@@ -1223,11 +1271,15 @@
         if (res.ga === 0) cs++;
         if (res.uRed) uReds++;
         tierStats[sc.tier].n++;
-        if (res.gf > res.ga) { wins++; tierStats[sc.tier].w++; }
-        else if (res.gf === res.ga) draws++;
+        const vSt = sc.isHome ? venueStats.home : venueStats.away;
+        vSt.n++;
+        if (res.gf > res.ga) { wins++; tierStats[sc.tier].w++; vSt.w++; }
+        else if (res.gf === res.ga) { draws++; tierStats[sc.tier].d++; vSt.d++; }
         else losses++;
       }
       const N = samples.length;
+      const calcWin = st => (st.n ? U.roundTo((st.w * 100) / st.n, 1) : 0);
+      const calcXPts = st => (st.n ? U.roundTo((st.w * 3 + st.d) / st.n, 3) : 0);
       return {
         winPct: U.roundTo((wins * 100) / N, 1),
         winInterval95: winInterval(wins, N),
@@ -1239,9 +1291,16 @@
         xGA: U.roundTo(totGa / N, 2),
         csPct: U.roundTo((cs * 100) / N, 1),
         redPct: U.roundTo((uReds * 100) / N, 1),
-        vsWeakWin: tierStats[0].n ? U.roundTo((tierStats[0].w * 100) / tierStats[0].n, 1) : 0,
-        vsEqualWin: tierStats[1].n ? U.roundTo((tierStats[1].w * 100) / tierStats[1].n, 1) : 0,
-        vsStrongWin: tierStats[2].n ? U.roundTo((tierStats[2].w * 100) / tierStats[2].n, 1) : 0,
+        vsWeakWin: calcWin(tierStats[0]),
+        vsEqualWin: calcWin(tierStats[1]),
+        vsStrongWin: calcWin(tierStats[2]),
+        vsWeakXPts: calcXPts(tierStats[0]),
+        vsEqualXPts: calcXPts(tierStats[1]),
+        vsStrongXPts: calcXPts(tierStats[2]),
+        homeWinPct: calcWin(venueStats.home),
+        awayWinPct: calcWin(venueStats.away),
+        homeXPts: calcXPts(venueStats.home),
+        awayXPts: calcXPts(venueStats.away),
         styleFit: uPowH.styleFit !== undefined ? uPowH.styleFit : 1.0,
       };
     }
@@ -1285,6 +1344,8 @@
         isCustom: Boolean(xi.isCustom),
         avgScore: xi.avgScore,
         totalScore: xi.totalScore,
+        sectors: xi.sectors || { GK: 0, DEF: 0, MID: 0, ATK: 0 },
+        engineSectors: xi.engineSectors || xi.sectors || { GK: 0, DEF: 0, MID: 0, ATK: 0 },
         chemistry: xi.chemistry,
         wrongFootCount: xi.wrongFootCount,
         hasFormationBug: Boolean(xi.hasFormationBug),
@@ -1311,6 +1372,13 @@
         vsWeakWin: stats.vsWeakWin,
         vsEqualWin: stats.vsEqualWin,
         vsStrongWin: stats.vsStrongWin,
+        vsWeakXPts: stats.vsWeakXPts,
+        vsEqualXPts: stats.vsEqualXPts,
+        vsStrongXPts: stats.vsStrongXPts,
+        homeWinPct: stats.homeWinPct,
+        awayWinPct: stats.awayWinPct,
+        homeXPts: stats.homeXPts,
+        awayXPts: stats.awayXPts,
       });
     }
 
@@ -1323,7 +1391,27 @@
       ...pairedWinDifference(rows[0]._winOutcomes, rows[1]._winOutcomes),
     } : null;
     for (const row of rows) delete row._winOutcomes;
+    const comparisonVerdict = classifyComparisonVerdict(comparison, PRACTICAL_WIN_DELTA_PTS);
     const topRow = rows[0] || null;
+    const pickScenarioBest = (winKey, xPtsKey) => {
+      if (!rows.length) return null;
+      const r = rows.slice().sort((a, b) => (b[winKey] - a[winKey]) || (b[xPtsKey] - a[xPtsKey]) || (b.xPts - a.xPts))[0];
+      return {
+        formation: r.formation,
+        bestStyle: r.bestStyle,
+        winPct: r[winKey],
+        xPts: r[xPtsKey],
+        overallWinPct: r.winPct,
+        deltaVsOverallBest: topRow ? U.roundTo(r[winKey] - topRow[winKey], 1) : 0,
+      };
+    };
+    const scenarioBest = topRow ? {
+      strong: pickScenarioBest('vsStrongWin', 'vsStrongXPts'),
+      equal: pickScenarioBest('vsEqualWin', 'vsEqualXPts'),
+      weak: pickScenarioBest('vsWeakWin', 'vsWeakXPts'),
+      home: pickScenarioBest('homeWinPct', 'homeXPts'),
+      away: pickScenarioBest('awayWinPct', 'awayXPts'),
+    } : null;
     const markingCompare = [];
     const styleRankTop = [];
     if (topRow) {
@@ -1365,6 +1453,8 @@
       formationsScreened: formKeys.length,
       formationsValidated: rows.length,
       comparison,
+      comparisonVerdict,
+      scenarioBest,
       tacticalConfigsScreened,
       monteCarloCandidates: universalCandidatesTested,
       validationCandidates,
@@ -1743,9 +1833,11 @@
   }
 
   LF.quant = {
+    PRACTICAL_WIN_DELTA_PTS,
     makeRng,
     winInterval,
     pairedWinDifference,
+    classifyComparisonVerdict,
     pickFormationFinalists,
     fastGoalMultiplier,
     fastMatchXg,

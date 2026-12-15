@@ -1206,7 +1206,10 @@
         `${names}. Pertimbangkan jual dengan counter +40% sebelum nilai pasar anjlok.`);
     }
 
-    if (trainAudit.wastedNames && trainAudit.wastedNames.length) {
+    if (trainAudit.eliteCap97InSlotNames && trainAudit.eliteCap97InSlotNames.length) {
+      add('MEDIUM', 'Training (Plafon 97)', `Di slot latihan walau Force ≥ 97: ${trainAudit.eliteCap97InSlotNames.join(', ')}.`,
+        'Pada skala 100 (#22459 OTA 01a273a4), pertumbuhan ke atas berhenti di 97 meski PotCap save 98/99; pindahkan slot ke pemain muda di bawah 97 (kecuali veteran usia regresi untuk menahan penurunan).');
+    } else if (trainAudit.wastedNames && trainAudit.wastedNames.length) {
       add('MEDIUM', 'Training', `Slot latihan terbuang di pemain mentok potCap: ${trainAudit.wastedNames.join(', ')}!`,
         'Pindahkan trainMode ke Manual dan isi slot dengan pemain muda ber-gap (potCap - force) terbesar.');
     }
@@ -1641,64 +1644,10 @@
     const { holes, holePositions } = T.detectSquadHoles(userRoster, rawActiveFormation);
     const holePosSet = new Set(holePositions);
 
-    // Special Training Audit (#21430 trainSlots = 3 + floor((ctLevel - 1) / 2), #22099 Pass 1 + Pass 2 over-cap)
+    // Special Training Audit (#21430 trainSlots = 3 + floor((ctLevel - 1) / 2), #22099 Pass 1 + Pass 2 over-cap, #22459 ELITE_CAP_100 = 97)
     const rawTrainIds = Array.isArray(uTeam.trainIds) ? uTeam.trainIds : [];
-    const trainSlots = 3 + Math.floor((Math.max(1, Math.min(10, ctLevel)) - 1) / 2);
     const trainMode = String(uTeam.trainMode || 'auto');
-    const pById = {};
-    for (const p of userRoster) pById[p.id] = p;
-
-    const idealCount = Math.max(6, trainSlots + 2);
-    const pass1Train = userRoster
-      .filter(p => !p.injured && p.age < p.declineAge && (p.potCap - p.force) > 0)
-      .sort((a, b) => ((b.potCap - b.force) - (a.potCap - a.force)) || (a.age - b.age) || (b.growthFrac - a.growthFrac));
-    const pass1Ids = new Set(pass1Train.map(p => p.id));
-    // #22099 Pass 2: jika slot masih kosong, izinkan pemain usia <= 30 dengan ruang over-cap (#21349)
-    const pass2Train = userRoster
-      .filter(p => !pass1Ids.has(p.id) && !p.injured && p.age <= 30 && p.potCap > 0 && p.force < U.getOverCapLimit(p.potCap))
-      .sort((a, b) => (a.age - b.age) || ((U.getOverCapLimit(b.potCap) - b.force) - (U.getOverCapLimit(a.potCap) - a.force)) || (b.growthFrac - a.growthFrac));
-    const idealTrain = [...pass1Train, ...pass2Train].slice(0, idealCount);
-
-    const wastedTrain = [];
-    const seasonUpsideNames = [];
-    for (const tid of rawTrainIds.slice(0, trainSlots)) {
-      const tp = pById[tid];
-      if (tp && (tp.force >= U.getOverCapLimit(tp.potCap) || (tp.force >= tp.potCap && tp.age > 30) || tp.age >= tp.declineAge)) {
-        const spProj = (tp.seasonPotCap && tp.seasonPotCap.status === 'projected') ? tp.seasonPotCap.projected : null;
-        if (spProj !== null && spProj > tp.potCap && tp.age < tp.declineAge && tp.age <= 28) {
-          seasonUpsideNames.push(`${tp.name} (${tp.potCap}→${spProj})`);
-        } else {
-          wastedTrain.push(tp.name);
-        }
-      }
-    }
-    const trainAudit = {
-      slots: trainSlots,
-      mode: trainMode,
-      currentIds: rawTrainIds.slice(0, trainSlots),
-      currentNames: rawTrainIds.slice(0, trainSlots).filter(tid => tid in pById).map(tid => pById[tid].name),
-      ideal: idealTrain.map(p => {
-        const spProj = (p.seasonPotCap && p.seasonPotCap.status === 'projected') ? p.seasonPotCap.projected : p.potCap;
-        return {
-          id: p.id,
-          name: p.name,
-          pos: p.pos,
-          age: p.age,
-          force: p.force,
-          potCap: p.potCap,
-          seasonPotCap: p.seasonPotCap,
-          scenarioPotCap: spProj,
-          gap: p.potCap - p.force,
-          scenarioGap: Math.max(0, spProj - p.force),
-          overCap: p.force >= p.potCap,
-          growthFrac: p.growthFrac,
-          stackGrade: p.stackGrade,
-          nonStack: p.nonStack,
-        };
-      }),
-      wastedNames: wastedTrain,
-      seasonUpsideNames,
-    };
+    const trainAudit = buildTrainAudit(userRoster, rawTrainIds, ctLevel, trainMode, isRealScale);
 
     const autoGuard = auditAutoSettings(save, uTeam, userRoster, trainAudit);
 
@@ -3373,8 +3322,103 @@
     return { data, updatedHistory };
   }
 
+  function buildTrainAudit(userRoster, rawTrainIds = [], ctLevel = 1, trainMode = 'auto', isRealScale = false) {
+    const trainSlots = 3 + Math.floor((Math.max(1, Math.min(10, ctLevel)) - 1) / 2);
+    const pById = {};
+    for (const p of (Array.isArray(userRoster) ? userRoster : [])) pById[p.id] = p;
+
+    const ratingScale = isRealScale ? 100 : 1;
+    const eliteCap100 = (C && C.ELITE_CAP_100) || 97;
+    const idealCount = Math.max(6, trainSlots + 2);
+
+    // OTA 01a273a4 (#22459 weeklyEvolve): pada scale100, pertumbuhan ke atas dibatasi ELITE_CAP_100 (97)
+    const eliteCap97Names = [];
+    const pass1Train = (Array.isArray(userRoster) ? userRoster : [])
+      .filter(p => {
+        if (p.injured || p.age >= p.declineAge) return false;
+        const effCap = U.getEffectiveGrowthCap(p.potCap, ratingScale);
+        if (isRealScale && p.force >= eliteCap100 && p.potCap > eliteCap100) {
+          eliteCap97Names.push(p.name);
+          return false;
+        }
+        return (effCap - p.force) > 0;
+      })
+      .sort((a, b) => {
+        const aGap = U.getEffectiveGrowthCap(a.potCap, ratingScale) - a.force;
+        const bGap = U.getEffectiveGrowthCap(b.potCap, ratingScale) - b.force;
+        return (bGap - aGap) || (a.age - b.age) || (b.growthFrac - a.growthFrac);
+      });
+    const pass1Ids = new Set(pass1Train.map(p => p.id));
+    // #22099 Pass 2: jika slot masih kosong, izinkan pemain usia <= 30 dengan ruang over-cap (#21349, cap 97 pada scale100)
+    const pass2Train = (Array.isArray(userRoster) ? userRoster : [])
+      .filter(p => !pass1Ids.has(p.id) && !p.injured && p.age <= 30 && p.potCap > 0 && p.force < U.getOverCapLimit(p.potCap, isRealScale))
+      .sort((a, b) => (a.age - b.age) || ((U.getOverCapLimit(b.potCap, isRealScale) - b.force) - (U.getOverCapLimit(a.potCap, isRealScale) - a.force)) || (b.growthFrac - a.growthFrac));
+    const idealTrain = [...pass1Train, ...pass2Train].slice(0, idealCount);
+
+    const wastedTrain = [];
+    const seasonUpsideNames = [];
+    const eliteCap97InSlotNames = [];
+    const veteranSlowNames = [];
+    const rawList = Array.isArray(rawTrainIds) ? rawTrainIds : [];
+    for (const tid of rawList.slice(0, trainSlots)) {
+      const tp = pById[tid];
+      if (!tp) continue;
+      if (tp.age >= tp.declineAge) {
+        // #22459: pemain usia regresi di slot Special Training mendapat TRAIN_VETERAN_MUL (memperlambat penurunan)
+        veteranSlowNames.push(tp.name);
+        continue;
+      }
+      if (isRealScale && tp.force >= eliteCap100) {
+        eliteCap97InSlotNames.push(tp.name);
+        wastedTrain.push(tp.name);
+        continue;
+      }
+      if (tp.force >= U.getOverCapLimit(tp.potCap, isRealScale) || (tp.force >= tp.potCap && tp.age > 30)) {
+        const spProj = (tp.seasonPotCap && tp.seasonPotCap.status === 'projected') ? tp.seasonPotCap.projected : null;
+        if (spProj !== null && spProj > tp.potCap && tp.age <= 28) {
+          seasonUpsideNames.push(`${tp.name} (${tp.potCap}→${spProj})`);
+        } else {
+          wastedTrain.push(tp.name);
+        }
+      }
+    }
+    return {
+      slots: trainSlots,
+      mode: String(trainMode || 'auto'),
+      currentIds: rawList.slice(0, trainSlots),
+      currentNames: rawList.slice(0, trainSlots).filter(tid => tid in pById).map(tid => pById[tid].name),
+      ideal: idealTrain.map(p => {
+        const effCap = U.getEffectiveGrowthCap(p.potCap, ratingScale);
+        const spProj = (p.seasonPotCap && p.seasonPotCap.status === 'projected') ? p.seasonPotCap.projected : p.potCap;
+        return {
+          id: p.id,
+          name: p.name,
+          pos: p.pos,
+          age: p.age,
+          force: p.force,
+          potCap: p.potCap,
+          effectiveGrowthCap: effCap,
+          seasonPotCap: p.seasonPotCap,
+          scenarioPotCap: spProj,
+          gap: Math.max(0, effCap - p.force),
+          scenarioGap: Math.max(0, U.getEffectiveGrowthCap(spProj, ratingScale) - p.force),
+          overCap: p.force >= effCap,
+          growthFrac: p.growthFrac,
+          stackGrade: p.stackGrade,
+          nonStack: p.nonStack,
+        };
+      }),
+      wastedNames: wastedTrain,
+      seasonUpsideNames,
+      eliteCap97Names,
+      eliteCap97InSlotNames,
+      veteranSlowNames,
+    };
+  }
+
   LF.club = {
     auditAutoSettings,
+    buildTrainAudit,
     computeDeltasAndHistory,
     buildProgressionPayload,
     cleanPresGoals,

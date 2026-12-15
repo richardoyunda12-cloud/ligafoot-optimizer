@@ -141,14 +141,26 @@
     return rs ? clamp(Math.round(toScale100(v, curveVer)), 1, 100) : Math.round(v);
   }
 
-  // #21349 weeklyEvolve over-cap room (+2 poin legacy, dibatasi maks 97 pada ratingScale === 100)
+  // #21349 / #22459 weeklyEvolve over-cap room (+2 poin legacy, dibatasi maks ELITE_CAP_100=97 pada ratingScale === 100)
   function getOverCapLimit(potCap, realScale, curveVer) {
     const cap = safeInt(potCap, 0);
     if (cap <= 0) return 0;
     const rs = realScale !== undefined ? Boolean(realScale) : Boolean(C && C._activeRealScale);
     if (!rs) return cap + 2;
+    const eliteCap = (C && C.ELITE_CAP_100) || 97;
     const legCap = Math.round(legacyForce(cap, true, curveVer));
-    return Math.max(cap, Math.min(97, saveForce(legCap + 2, true, curveVer)));
+    return Math.min(eliteCap, Math.max(cap, saveForce(legCap + 2, true, curveVer)));
+  }
+
+  // OTA 01a273a4 (#22459 weeklyEvolve / ELITE_CAP_100): batas atas pertumbuhan pada ratingScale 100
+  function getEffectiveGrowthCap(potCap, ratingScale = null) {
+    const cap = safeInt(potCap, 0);
+    if (cap <= 0) return 0;
+    const rs = ratingScale !== null && ratingScale !== undefined
+      ? (ratingScale === true || Number(ratingScale) === 100)
+      : Boolean(C && C._activeRealScale);
+    const eliteCap = (C && C.ELITE_CAP_100) || 97;
+    return (rs && cap > eliteCap) ? eliteCap : cap;
   }
 
   // #19413 ageCapFraction: plafon perkembangan sementara per usia (<=17 -> 66%, 18..23 -> 72..97%, >=24 -> 100%)
@@ -1324,6 +1336,7 @@
     legacyForce,
     saveForce,
     getOverCapLimit,
+    getEffectiveGrowthCap,
     ageCapFraction,
     ageGatedCap,
     ageCapForceOf,

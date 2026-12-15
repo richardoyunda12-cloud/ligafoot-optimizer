@@ -453,6 +453,8 @@ function renderTrainingAudit() {
 
   const byId = Object.fromEntries((D.roster || []).map(p => [p.id, p]));
   const wastedSet = new Set(tr.wastedNames || []);
+  const vetSlowSet = new Set(tr.veteranSlowNames || []);
+  const elite97Set = new Set(tr.eliteCap97InSlotNames || []);
   const curIds = tr.currentIds || [];
   const totalSlots = Math.max(Number(tr.slots) || 2, curIds.length);
 
@@ -462,16 +464,22 @@ function renderTrainingAudit() {
         if (!p) return '';
         const spProj = (p.seasonPotCap && p.seasonPotCap.status === 'projected') ? p.seasonPotCap.projected : null;
         const projUp = spProj !== null && spProj > p.potCap && p.age <= 28 && p.age < p.declineAge;
-        const isW = wastedSet.has(p.name) || (p.force >= p.potCap);
+        const isVetSlow = vetSlowSet.has(p.name) || p.age >= p.declineAge;
+        const isElite97 = !isVetSlow && (elite97Set.has(p.name) || p.atEliteCap100);
+        const isW = !isVetSlow && (wastedSet.has(p.name) || (p.force >= p.potCap));
         const gap = Math.max(0, p.potCap - p.force);
-        const slotBadgeCls = isW ? (projUp ? 'b-warn' : 'b-crit') : 'b-good';
-        const slotBadgeTxt = isW ? (projUp ? 'MENTOK S.D. AKHIR' : 'MENTOK!') : 'SLOT #' + (idx + 1);
-        const slotSubTxt = isW
-          ? (projUp
-            ? `Mentok kini, proyeksi akhir musim → <b>${spProj}</b>; sementara slot dapat dipakai kandidat ber-gap.`
-            : 'Slot terbuang — ganti dengan kandidat Prioritas di kanan!')
-          : `Growth ${p.growthFrac >= 0 ? '+' : ''}${p.growthFrac} · ${fmtSkills(p.s1, p.s2)} (${p.stackGrade})${projUp ? ` · Akhir musim → <b>${spProj}</b>` : ''}`;
-        return `<div class="alert-item ${isW ? (projUp ? '' : 'CRITICAL') : ''}" style="cursor:pointer;margin-bottom:6px" onclick="openPlayerDrawer('roster','${escJs(p.id)}')">
+        const slotBadgeCls = isVetSlow ? 'b-info' : (isElite97 ? 'b-warn' : (isW ? (projUp ? 'b-warn' : 'b-crit') : 'b-good'));
+        const slotBadgeTxt = isVetSlow ? 'TAHAN REGRESI' : (isElite97 ? 'PLAFON 97' : (isW ? (projUp ? 'MENTOK S.D. AKHIR' : 'MENTOK!') : 'SLOT #' + (idx + 1)));
+        const slotSubTxt = isVetSlow
+          ? `Usia regresi (≥${p.declineAge}th): Special Training memperlambat penurunan (#22459 TRAIN_VETERAN_MUL).`
+          : (isElite97
+            ? `Plafon pertumbuhan skala 100 berhenti di <b>97</b> (PotCap save ${p.potCap}) — keluarkan dari slot pertumbuhan.`
+            : (isW
+              ? (projUp
+                ? `Mentok kini, proyeksi akhir musim → <b>${spProj}</b>; sementara slot dapat dipakai kandidat ber-gap.`
+                : 'Slot terbuang — ganti dengan kandidat Prioritas di kanan!')
+              : `Growth ${p.growthFrac >= 0 ? '+' : ''}${p.growthFrac} · ${fmtSkills(p.s1, p.s2)} (${p.stackGrade})${projUp ? ` · Akhir musim → <b>${spProj}</b>` : ''}`));
+        return `<div class="alert-item ${isW && !projUp && !isElite97 ? 'CRITICAL' : ''}" style="cursor:pointer;margin-bottom:6px" onclick="openPlayerDrawer('roster','${escJs(p.id)}')">
           <span class="badge ${slotBadgeCls}">${slotBadgeTxt}</span>
           <div style="flex:1;min-width:0">
             <b>${esc(p.name)}</b> <span class="c-muted">(${fmtPos(p.pos)} ${p.age}th)</span> · <span class="mono c-green">${p.force}→${p.potCap} (+${gap})</span>
@@ -578,6 +586,10 @@ function renderTrainingAudit() {
       })()
     : '';
 
+  const eliteExcludedNote = (tr.eliteCap97Names && tr.eliteCap97Names.length)
+    ? `<div class="c-muted" style="font-size:11.5px;margin-top:6px">ℹ️ Dikeluarkan otomatis dari saran pertumbuhan karena sudah mencapai plafon <b>Force 97</b> (skala 100, OTA 01a273a4 #22459): <b>${esc(tr.eliteCap97Names.join(', '))}</b> (PotCap save 98/99 tetap ditampilkan di profil).</div>`
+    : '';
+
   el.innerHTML = `
     <div class="mb-8">Mode: <b class="${tr.mode === 'auto' ? 'c-red' : 'c-green'}">${tr.mode.toUpperCase()}</b> | Kapasitas CT Lv ${D.meta.ctLevel}: <b class="c-sky">${totalSlots} slot</b>${gkStaffBadge}</div>
     ${autoWarn}
@@ -585,6 +597,7 @@ function renderTrainingAudit() {
       <div><h3>📌 Slot Aktif Saat Ini (${curIds.length}/${totalSlots})</h3>${curCards}</div>
       <div><h3>✨ Rekomendasi Terbaik (Top ${totalSlots} + Alternatif)</h3>${idealCards || '<div class="c-muted">Tidak ada kandidat muda dengan gap > 0.</div>'}</div>
     </div>
+    ${eliteExcludedNote}
     ${adaptHtml}`;
 }
 

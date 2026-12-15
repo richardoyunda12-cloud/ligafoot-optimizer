@@ -4,9 +4,21 @@ let tab3McRunId = 0;
 let tab3SimXi = null;
 let tab3McActiveKey = null;
 let tab3LatestMcSnapshot = null;
+let tab3McScenario = 'all';
+let tab3McRunning = false;
 
 function getLatestMcSnapshot() {
   return tab3LatestMcSnapshot;
+}
+
+function isTab3McRunning() {
+  return tab3McRunning;
+}
+
+function setTab3McScenario(sc) {
+  tab3McScenario = ['all', 'strong', 'equal', 'weak', 'home', 'away'].includes(sc) ? sc : 'all';
+  const curRes = tab3McActiveKey && tab3McCache[tab3McActiveKey];
+  if (curRes) renderTab3UniversalMcResult(curRes);
 }
 
 function setTab3SimXi(formation, mode, xi) {
@@ -18,6 +30,8 @@ function resetTab3McCache() {
   tab3SimXi = null;
   tab3McActiveKey = null;
   tab3LatestMcSnapshot = null;
+  tab3McScenario = 'all';
+  tab3McRunning = false;
   tab3McRunId++;
 }
 
@@ -41,12 +55,98 @@ function slimRosterForMc() {
   }));
 }
 
+function getMcVerdictBadgeClass(verdict) {
+  const code = verdict && verdict.code;
+  return code === 'clear' ? 'b-good' : (code === 'small' ? 'b-info' : 'b-warn');
+}
+
+function openMcWhyModal(formationKey) {
+  const bg = document.getElementById('player-drawer-bg');
+  const body = document.getElementById('player-drawer-body');
+  if (!bg || !body) return;
+  const res = (tab3McActiveKey && tab3McCache[tab3McActiveKey]) || null;
+  const rows = (res && Array.isArray(res.rows) && res.rows.length)
+    ? res.rows
+    : (tab3LatestMcSnapshot && Array.isArray(tab3LatestMcSnapshot.rows) ? tab3LatestMcSnapshot.rows : []);
+  if (!rows.length) return;
+  const target = rows.find(r => r.formation === formationKey) || rows[0];
+  const ref = rows.find(r => r.formation !== target.formation) || null;
+  const verdict = (res && res.comparisonVerdict) || (tab3LatestMcSnapshot && tab3LatestMcSnapshot.comparisonVerdict) || null;
+  const comp = (res && res.comparison) || (tab3LatestMcSnapshot && tab3LatestMcSnapshot.comparison) || null;
+  const vCls = getMcVerdictBadgeClass(verdict);
+  const sec = target.sectors || { GK: '-', DEF: '-', MID: '-', ATK: '-' };
+  const refSec = ref && ref.sectors ? ref.sectors : null;
+  const scPairs = [
+    ['Rival Kuat', target.vsStrongWin, target.vsStrongXPts, ref ? ref.vsStrongWin : null],
+    ['Lawan Sepadan', target.vsEqualWin, target.vsEqualXPts, ref ? ref.vsEqualWin : null],
+    ['Lawan Lemah', target.vsWeakWin, target.vsWeakXPts, ref ? ref.vsWeakWin : null],
+    ['Kandang', target.homeWinPct, target.homeXPts, ref ? ref.homeWinPct : null],
+    ['Tandang', target.awayWinPct, target.awayXPts, ref ? ref.awayWinPct : null],
+  ];
+
+  body.innerHTML = `
+    <div class="flex-between mb-8">
+      <span class="badge ${vCls}">${esc(verdict ? verdict.label : 'Ringkasan Simulasi MC')}</span>
+      <button type="button" class="btn btn-sm" onclick="closePlayerDrawer()">Tutup (ESC)</button>
+    </div>
+    <h2 style="font-size:18px;font-weight:800;margin-bottom:4px">${esc(fmtForm(target.formation))} · ${esc(target.bestStyle)}</h2>
+    <div class="c-muted" style="font-size:12px;margin-bottom:10px">
+      Win <b class="c-green">${target.winPct}%</b> · xPts <b>${target.xPts}</b> · Fit <b>${target.fitPct ?? 100}%</b> · StyleFit <b>${Math.round((target.bestStyleFit || 1) * 100)}%</b> · Chemistry <b>${target.chemistry ?? 100}%</b>
+    </div>
+
+    ${verdict ? `
+      <div class="drawer-sec">
+        <h3>Keputusan Pembanding (#1 vs #2)</h3>
+        <div style="font-size:12.5px;line-height:1.45">${esc(verdict.reason)}</div>
+        ${comp && comp.low != null ? `<div class="c-muted mono" style="font-size:12px;margin-top:4px">${esc(fmtForm(comp.first))} vs ${esc(fmtForm(comp.second))}: ${comp.delta} poin (95% CI ${comp.low} s.d. ${comp.high} poin)</div>` : ''}
+      </div>` : ''}
+
+    <div class="drawer-sec">
+      <h3>Performa Lintas Tipe Lawan &amp; Venue</h3>
+      ${scPairs.map(([lbl, w, xp, rw]) => {
+        const diff = (rw !== null && rw !== undefined && w !== undefined) ? (w - rw) : null;
+        const diffTxt = diff !== null ? ` (${diff >= 0 ? '+' : ''}${diff.toFixed(1)}% vs ${fmtForm(ref.formation)})` : '';
+        return `<div class="drawer-kv"><span>${esc(lbl)}</span><span class="mono"><b>${w ?? '-'}%</b> Menang · ${xp ?? '-'} xPts<span class="c-muted">${esc(diffTxt)}</span></span></div>`;
+      }).join('')}
+    </div>
+
+    <div class="drawer-sec">
+      <h3>Sektor XI &amp; Instruksi Taktik</h3>
+      <div class="drawer-kv"><span>Sektor (GK / DEF / MID / ATK)</span><b class="mono">${sec.GK} / ${sec.DEF} / ${sec.MID} / ${sec.ATK}</b></div>
+      ${refSec ? `<div class="drawer-kv"><span>Pembanding (${esc(fmtForm(ref.formation))})</span><span class="mono c-muted">${refSec.GK} / ${refSec.DEF} / ${refSec.MID} / ${refSec.ATK}</span></div>` : ''}
+      <div class="drawer-kv"><span>Garis &amp; Umpan</span><span class="mono">${esc(target.bestLineLabel || '-')} · ${esc(target.bestPassLabel || '-')} · ${esc(target.bestFocus || '-')}</span></div>
+      <div class="drawer-kv"><span>Marking &amp; False 9</span><span class="mono">${esc(target.bestMarking || 'Heavy')} · ${target.bestFalseNine ? esc(target.bestFalseNine.name) : 'OFF'}</span></div>
+    </div>
+
+    <div class="c-muted" style="font-size:12px;line-height:1.45;margin-top:8px">
+      Catatan model: memakai lawan sintetis lemah, sepadan, dan kuat secara kandang/tandang; pergantian pemain, stamina berjalan, dan variasi taktik lawan nyata belum ditiru penuh.
+    </div>
+    <div style="display:flex;gap:8px;margin-top:12px;flex-wrap:wrap">
+      <button type="button" class="btn btn-green" onclick="closePlayerDrawer();selectUniversalMcCandidate('${escJs(target.formation)}')">⚽ Pasang ke Pitch</button>
+      <button type="button" class="btn" onclick="closePlayerDrawer()">Tutup</button>
+    </div>`;
+  bg.classList.add('open');
+}
+
 function renderTab3UniversalMcResult(res) {
   const el = document.getElementById('t3-mc-body');
   if (!el || !res || !Array.isArray(res.rows) || !res.rows.length) return;
   const best = res.bestOverall || res.rows[0];
   const great = res.bestGreatFit || best;
-  const rows = res.rows;
+  const verdict = res.comparisonVerdict || null;
+  const scBest = res.scenarioBest || null;
+  const scKey = tab3McScenario || 'all';
+
+  const sortMap = {
+    strong: ['vsStrongWin', 'vsStrongXPts'],
+    equal: ['vsEqualWin', 'vsEqualXPts'],
+    weak: ['vsWeakWin', 'vsWeakXPts'],
+    home: ['homeWinPct', 'homeXPts'],
+    away: ['awayWinPct', 'awayXPts'],
+  };
+  const rows = scKey !== 'all' && sortMap[scKey]
+    ? res.rows.slice().sort((a, b) => ((b[sortMap[scKey][0]] || 0) - (a[sortMap[scKey][0]] || 0)) || ((b[sortMap[scKey][1]] || 0) - (a[sortMap[scKey][1]] || 0)) || (b.xPts - a.xPts))
+    : res.rows;
   const topRows = rows.slice(0, 12);
   const restRows = rows.slice(12);
 
@@ -55,6 +155,8 @@ function renderTab3UniversalMcResult(res) {
     const lpStr = `${r.bestLineLabel}/${r.bestPassLabel}·${r.bestFocus === 'Wings' ? 'W' : 'C'}`;
     const mkShort = r.bestMarking === 'Very Heavy' ? 'V.Heavy' : (r.bestMarking || 'Heavy');
     const f9Str = r.bestFalseNine ? ` · ⚡F9 ${esc(r.bestFalseNine.name)}` : '';
+    const venueStr = (r.homeWinPct !== undefined && r.awayWinPct !== undefined)
+      ? ` · Kdg ${r.homeWinPct}% / Tdg ${r.awayWinPct}%` : '';
     return `<tr class="${isB ? 'hl-user' : ''}" style="cursor:pointer" onclick="selectUniversalMcCandidate('${escJs(r.formation)}')">
       <td>
         <b>#${idx + 1} ${esc(fmtForm(r.formation))}</b>${fitBadgeHtml(r.fitTier, r.fitLabel, r.fitPct)}
@@ -62,7 +164,7 @@ function renderTab3UniversalMcResult(res) {
       </td>
       <td>
         <b>${esc(r.bestStyle === 'Counter-Attack' ? 'Counter' : r.bestStyle)}</b> <span class="c-muted mono" style="font-size:10px">${lpStr} · ${esc(mkShort)}${f9Str}</span>
-        <div class="c-muted mono" style="font-size:10px">StyleFit ${Math.round((r.bestStyleFit || 1) * 100)}% · 🟥${r.redPct ?? '-'}%</div>
+        <div class="c-muted mono" style="font-size:10px">StyleFit ${Math.round((r.bestStyleFit || 1) * 100)}%${venueStr}</div>
       </td>
       <td class="mono c-green"><b>${r.winPct}%</b><div class="c-muted" style="font-size:10px">${r.drawPct}D/${r.lossPct}L</div></td>
       <td class="mono"><b>${r.xPts}</b></td>
@@ -74,14 +176,30 @@ function renderTab3UniversalMcResult(res) {
   };
 
   const greatNote = (great && best && great.formation !== best.formation)
-    ? `<div style="margin-top:4px;font-size:11px">✨ <b>Best Great Fit (UI Game):</b> <span class="mono c-sky">${esc(fmtForm(great.formation))}</span> (${great.bestStyle}, Win <b>${great.winPct}%</b> · xPts ${great.xPts})</div>`
-    : `<div style="margin-top:4px;font-size:11px" class="c-green">✓ Formasi #1 Monte Carlo juga sekaligus berstatus <b>Great Fit (${best.fitPct}%)</b> di skuadmu!</div>`;
+    ? `<div style="margin-top:4px;font-size:12px">✨ <b>Best Great Fit (UI Game):</b> <span class="mono c-sky">${esc(fmtForm(great.formation))}</span> (${great.bestStyle}, Win <b>${great.winPct}%</b> · xPts ${great.xPts})</div>`
+    : `<div style="margin-top:4px;font-size:12px" class="c-green">✓ Formasi #1 Monte Carlo juga berstatus <b>Great Fit (${best.fitPct}%)</b> di skuadmu.</div>`;
 
   const row352 = rows.find(r => r.formation === '3-5-2');
   const row433 = rows.find(r => r.formation === '4-3-3');
   const sectorNote = (row352 && row433)
-    ? `<div style="margin-top:4px;font-size:11px;color:var(--txt2)">🧭 <b>Perbandingan pada skenario uji:</b> 3-5-2 ${row352.winPct}% · 4-3-3 ${row433.winPct}% Win. Keduanya memakai XI dan setelan terpilih masing-masing.</div>`
+    ? `<div style="margin-top:4px;font-size:12px;color:var(--txt2)">🧭 <b>Perbandingan 3-5-2 vs 4-3-3:</b> 3-5-2 ${row352.winPct}% · 4-3-3 ${row433.winPct}% Win (masing-masing XI &amp; setelan terbaiknya).</div>`
     : '';
+
+  const scBarHtml = (() => {
+    const chips = [
+      { id: 'all', lbl: 'Semua', sub: best ? `${fmtForm(best.formation)} ${best.winPct}%` : '-' },
+      { id: 'strong', lbl: 'Rival Kuat', sub: scBest && scBest.strong ? `${fmtForm(scBest.strong.formation)} ${scBest.strong.winPct}%` : `${best.vsStrongWin}%` },
+      { id: 'equal', lbl: 'Sepadan', sub: scBest && scBest.equal ? `${fmtForm(scBest.equal.formation)} ${scBest.equal.winPct}%` : `${best.vsEqualWin}%` },
+      { id: 'weak', lbl: 'Lemah', sub: scBest && scBest.weak ? `${fmtForm(scBest.weak.formation)} ${scBest.weak.winPct}%` : `${best.vsWeakWin}%` },
+      { id: 'home', lbl: 'Kandang', sub: scBest && scBest.home ? `${fmtForm(scBest.home.formation)} ${scBest.home.winPct}%` : `${best.homeWinPct ?? '-'}%` },
+      { id: 'away', lbl: 'Tandang', sub: scBest && scBest.away ? `${fmtForm(scBest.away.formation)} ${scBest.away.winPct}%` : `${best.awayWinPct ?? '-'}%` },
+    ];
+    return `<div class="t3-sc-bar">${chips.map(c => `
+      <button type="button" class="t3-sc-btn ${scKey === c.id ? 'is-active' : ''}" onclick="setTab3McScenario('${c.id}')">
+        <span class="t3-sc-lbl">${esc(c.lbl)}</span>
+        <span class="t3-sc-val mono">${esc(c.sub)}</span>
+      </button>`).join('')}</div>`;
+  })();
 
   const mkRows = Array.isArray(res.markingCompare) ? res.markingCompare : [];
   const stRows = Array.isArray(res.styleRankTop) ? res.styleRankTop : [];
@@ -101,12 +219,15 @@ function renderTab3UniversalMcResult(res) {
 
   el.innerHTML = `
     ${D.meta?.xiForeignRule ? '' : '<div class="alert-item mb-8"><span class="badge b-warn">KUOTA ASING PERLU DICEK</span><div>Perbandingan memakai perkiraan karena aturan edisi atau divisi belum terverifikasi.</div></div>'}
-    <div class="c-muted mb-8" style="font-size:11px">Perbandingan ini memakai lawan sintetis lemah, sepadan, dan kuat, dengan laga kandang dan tandang. Untuk pertandingan tertentu gunakan War Room. Hasil adalah perkiraan kandidat XI dan taktik, bukan jaminan menang; pergantian, stamina, kartu, dan kejadian laga belum ditiru sepenuhnya.</div>
-    <div style="background:var(--bg2);border:1px solid rgba(16,185,129,.45);border-radius:10px;padding:10px 12px;margin-bottom:8px">
-      <div class="flex-between" style="gap:8px;flex-wrap:wrap">
-        <div>
-          <span class="badge b-good">🏆 TERATAS DARI KANDIDAT YANG DIUJI (${res.totalMatches.toLocaleString('id-ID')} Laga MC · ${res.elapsedMs}ms)</span>
-          <div style="margin-top:4px;font-size:15px;font-weight:900">
+    <div class="c-muted mb-8" style="font-size:12px">Perbandingan ini memakai lawan sintetis lemah, sepadan, dan kuat secara kandang &amp; tandang. Untuk pertandingan tertentu gunakan War Room. Hasil adalah perkiraan model, bukan jaminan menang.</div>
+    <div style="background:var(--bg2);border:1px solid rgba(74,222,128,.45);border-radius:12px;padding:12px;margin-bottom:8px">
+      <div class="flex-between" style="gap:8px;flex-wrap:wrap;align-items:flex-start">
+        <div style="min-width:0;flex:1">
+          <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center">
+            <span class="badge b-good">🏆 TERATAS (${res.totalMatches.toLocaleString('id-ID')} Laga MC · ${res.elapsedMs}ms)</span>
+            ${verdict ? `<span class="badge ${getMcVerdictBadgeClass(verdict)}">${esc(verdict.label)}</span>` : ''}
+          </div>
+          <div style="margin-top:6px;font-size:15px;font-weight:900">
             <span class="mono c-green">${esc(fmtForm(best.formation))}</span>
             ${fitBadgeHtml(best.fitTier, best.fitLabel, best.fitPct)}
             <span class="badge b-info mono">${esc(best.bestStyle)} (Fit ${Math.round((best.bestStyleFit || 1) * 100)}%)</span>
@@ -114,18 +235,22 @@ function renderTab3UniversalMcResult(res) {
             <span class="badge b-sky mono">Mark: ${esc(best.bestMarking || 'Heavy')}</span>
             <span class="badge ${best.bestFalseNine ? 'b-accent' : 'b-muted'} mono">${best.bestFalseNine ? `⚡ F9: ${esc(best.bestFalseNine.name)}` : 'F9: OFF'}</span>
           </div>
-          <div class="mono" style="margin-top:4px;font-size:12px">
-            Win <b class="c-green">${best.winPct}%</b> (Seri ${best.drawPct}% · Kalah ${best.lossPct}%) · xPts <b>${best.xPts}</b> · 🟥 <b>${best.redPct ?? '-'}%</b> · Lemah <b class="c-green">${best.vsWeakWin}%</b> · Sepadan <b class="c-sky">${best.vsEqualWin}%</b> · Kuat <b class="c-amber">${best.vsStrongWin}%</b>
+          <div class="mono" style="margin-top:6px;font-size:12px">
+            Win <b class="c-green">${best.winPct}%</b> (Seri ${best.drawPct}% · Kalah ${best.lossPct}%) · xPts <b>${best.xPts}</b> · 🟥 <b>${best.redPct ?? '-'}%</b> · Kuat <b class="c-amber">${best.vsStrongWin}%</b> · Sepadan <b class="c-sky">${best.vsEqualWin}%</b> · Lemah <b class="c-green">${best.vsWeakWin}%</b> · Kdg <b>${best.homeWinPct ?? '-'}%</b> / Tdg <b>${best.awayWinPct ?? '-'}%</b>
           </div>
-          ${best.winInterval95 ? `<div class="c-muted" style="font-size:10.5px">Rentang sampling kira-kira 95%: ${best.winInterval95.low}-${best.winInterval95.high}% (${best.winInterval95.n} validasi terpisah). Belum mencakup kesalahan model atau ketidakpastian pemilihan kandidat; selisih tipis belum tentu berarti.</div>` : ''}
-          ${res.comparison ? `<div class="c-muted" style="font-size:10.5px">Selisih Win ${esc(fmtForm(res.comparison.first))} vs ${esc(fmtForm(res.comparison.second))}: ${res.comparison.delta} poin. ${res.comparison.low == null ? 'Rentang selisih belum stabil pada sampel ini.' : `Rentang perkiraan 95%: ${res.comparison.low} sampai ${res.comparison.high} poin.`} Rentang tidak menghitung bias pemilihan dan kesalahan model.</div>` : ''}
-          <div class="c-muted" style="font-size:10.5px">Cakupan: ${res.formationsScreened || 0} formasi (${res.formationsValidated || 0} divalidasi), ${res.lineupCandidatesTested || 0} kandidat XI, ${res.tacticalConfigsScreened || 0} kombinasi disaring, ${res.monteCarloCandidates || 0} kandidat Monte Carlo, ${res.validationCandidates || 0} validasi. Formasi kustom yang diuji adalah formasi aktif pada save.</div>
+          ${verdict ? `<div class="pd-verdict-box">${esc(verdict.reason)}</div>` : ''}
+          ${best.winInterval95 ? `<div class="c-muted" style="font-size:12px;margin-top:4px">Rentang sampling kira-kira 95%: ${best.winInterval95.low}-${best.winInterval95.high}% (${best.winInterval95.n} validasi terpisah). Belum mencakup kesalahan model atau bias seleksi.</div>` : ''}
+          ${res.comparison ? `<div class="c-muted" style="font-size:12px">Selisih Win ${esc(fmtForm(res.comparison.first))} vs ${esc(fmtForm(res.comparison.second))}: ${res.comparison.delta} poin. ${res.comparison.low == null ? 'Rentang selisih belum stabil pada sampel ini.' : `Rentang perkiraan 95%: ${res.comparison.low} s.d. ${res.comparison.high} poin.`}</div>` : ''}
           ${greatNote}
           ${sectorNote}
         </div>
-        <button type="button" class="btn btn-sm btn-green" onclick="selectUniversalMcCandidate('${escJs(best.formation)}')">⚽ Pasang ke Pitch</button>
+        <div style="display:flex;gap:6px;flex-wrap:wrap;flex-shrink:0">
+          <button type="button" class="btn btn-sm" onclick="openMcWhyModal('${escJs(best.formation)}')">Kenapa?</button>
+          <button type="button" class="btn btn-sm btn-green" onclick="selectUniversalMcCandidate('${escJs(best.formation)}')">⚽ Pasang ke Pitch</button>
+        </div>
       </div>
     </div>
+    ${scBarHtml}
     <div class="tbl-wrap" style="margin-top:6px"><table style="font-size:11px">${hdr}<tbody>${topRows.map(rowHtml).join('')}</tbody></table></div>
     ${extraCompareHtml}
     ${restRows.length ? `<details class="glossary-inline" style="margin-top:6px"><summary>Lihat peringkat #13–#${rows.length} (termasuk 4-2-4 &amp; formasi sisanya) ▼</summary><div class="tbl-wrap" style="margin-top:6px"><table style="font-size:11px">${hdr}<tbody>${restRows.map((r, i) => rowHtml(r, i + 12)).join('')}</tbody></table></div></details>` : ''}`;
@@ -166,39 +291,59 @@ function runTab3UniversalMC(iterOverride) {
   const myId = ++tab3McRunId;
   tab3McActiveKey = cacheKey;
   const publishMcSnap = (resObj) => {
-    if (!resObj || !resObj.best) return;
+    const bestRow = resObj && (resObj.bestOverall || resObj.best);
+    if (!bestRow) return;
     const tac = window.LFEngine && LFEngine.tactics;
     tab3LatestMcSnapshot = {
       signature: tac && tac.buildSkillContextSignature ? tac.buildSkillContextSignature(dataRef) : '',
       cacheKey,
       rotationMode: Boolean(options.rotationMode),
-      best: resObj.best,
-      rows: Array.isArray(resObj.rows) ? resObj.rows.slice(0, 6) : [],
+      best: bestRow,
+      rows: Array.isArray(resObj.rows) ? resObj.rows.slice(0, 8) : [],
+      comparison: resObj.comparison || null,
+      comparisonVerdict: resObj.comparisonVerdict || null,
+      scenarioBest: resObj.scenarioBest || null,
+      iterationsPerForm: resObj.iterationsPerForm || n,
+      totalMatches: resObj.totalMatches || 0,
+      elapsedMs: resObj.elapsedMs || 0,
     };
     const trEl = document.getElementById('t4-training');
     if (trEl && trEl.innerHTML.trim() && typeof renderTrainingAudit === 'function') {
       try { renderTrainingAudit(); } catch (_) {}
     }
+    if (typeof renderPlanHome === 'function') {
+      try { renderPlanHome(); } catch (_) {}
+    }
   };
   if (tab3McCache[cacheKey]) {
+    tab3McRunning = false;
     publishMcSnap(tab3McCache[cacheKey]);
     renderTab3UniversalMcResult(tab3McCache[cacheKey]);
     return;
   }
   const runner = window.LFQuantRunner;
   if (!runner) {
+    tab3McRunning = false;
     el.innerHTML = '<div class="c-muted">Modul Quant Monte Carlo belum dimuat.</div>';
+    if (typeof renderPlanHome === 'function') { try { renderPlanHome(); } catch (_) {} }
     return;
+  }
+  tab3McRunning = true;
+  if (typeof renderPlanHome === 'function') {
+    try { renderPlanHome(); } catch (_) {}
   }
   el.innerHTML = `<div class="c-muted mono" style="padding:8px 0">⏳ Menjalankan simulasi Monte Carlo Universal (${n}×/formasi di Web Worker)...</div>`;
   runner.run('runUniversalFormationMonteCarlo', roster, options).then(res => {
     if (myId !== tab3McRunId || D !== dataRef) return;
+    tab3McRunning = false;
     tab3McCache[cacheKey] = res;
     publishMcSnap(res);
     renderTab3UniversalMcResult(res);
   }).catch(err => {
-    if (myId === tab3McRunId && D === dataRef && el) {
-      el.innerHTML = `<div class="c-amber">Gagal menjalankan Monte Carlo Universal: ${esc((err && err.message) || err)}</div>`;
+    if (myId === tab3McRunId && D === dataRef) {
+      tab3McRunning = false;
+      if (el) el.innerHTML = `<div class="c-amber">Gagal menjalankan Monte Carlo Universal: ${esc((err && err.message) || err)}</div>`;
+      if (typeof renderPlanHome === 'function') { try { renderPlanHome(); } catch (_) {} }
     }
   });
 }

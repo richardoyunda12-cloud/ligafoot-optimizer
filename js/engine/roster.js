@@ -222,9 +222,14 @@
     const stackInfo = T.evalSkillStacking(pos, s1, s2);
     const cat = (C.EXACT_CAT && (pos in C.EXACT_CAT)) ? C.EXACT_CAT[pos] : U.posCategory(pos);
     const isRealScale = Boolean(C && C._activeRealScale);
+    const ratingScale = isRealScale ? 100 : 1;
+    const eliteCap100 = (C && C.ELITE_CAP_100) || 97;
     const declineAge = U.getDeclineAge(pos, isRealScale);
     const sellWarnAge = declineAge - 1;
     const isDeclining = (age >= declineAge) || (growthFrac <= -0.15);
+    const effectiveGrowthCap = U.getEffectiveGrowthCap(potCap, ratingScale);
+    const atEliteCap100 = Boolean(isRealScale && force >= eliteCap100 && potCap > eliteCap100);
+    const veteranDeclineEligible = Boolean(age >= declineAge);
 
     const seasonPotCap = isUserTeam
       ? projectSeasonPotCap({ potCap: capIn, force, age, gamesPlayed: dyn.gamesPlayed, ratingByComp: dyn.ratingByComp, careerPlayer: dyn.careerPlayer, retired: dyn.retired }, C._activeRealScale, C._activeFieldCurve)
@@ -342,6 +347,9 @@
         declineAge,
         sellWarnAge,
         isDeclining,
+        effectiveGrowthCap,
+        atEliteCap100,
+        veteranDeclineEligible,
         isTrap,
         isGem,
         isSuperGem,
@@ -571,6 +579,9 @@
       declineAge,
       sellWarnAge,
       isDeclining,
+      effectiveGrowthCap,
+      atEliteCap100,
+      veteranDeclineEligible,
       isTrap,
       isGem,
       isSuperGem,

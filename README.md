@@ -30,7 +30,11 @@ Klasemen membaca skor historis pada save dan memakai aturan kompetisi yang terse
 
 ## Cakupan model pertandingan
 
-Acuan bytecode aktif adalah OTA 3.1.0 `01a273a4-f129-7461-8154-e25579ccada1`. Pemeriksaan konstanta dan pengujian end-to-end dijalankan terhadap OTA ini; sebagian fixture bytecode berasal dari versi sebelumnya. Tes `scripts/test_match_alignment.cjs` membandingkan bagian aturan yang diekstrak dengan bytecode, termasuk bobot AI, score brake, kapten/instruksi, energi dan penyesuaian peluang gol. Tes ini bukan replay pertandingan penuh.
+Dokumentasi acuan OTA dipisahkan sesuai ruang lingkup yang sudah diuji:
+- **Database statis & aturan utama:** OTA 3.1.0 `01a273a4-f129-7461-8154-e25579ccada1` (`weeklyEvolve` `#22459` pada acuan disassembly aktif).
+- **Fixture tiket & kehadiran anggota (`commit 2fdf1d8`):** diambil dari OTA `01a276dd` (`scripts/fixtures/ota-01a276dd-tickets`). Pemakaian fixture tiket ini tidak otomatis berarti seluruh database dan modul engine sudah dipromosikan ke OTA tersebut.
+- **Aturan yang dibandingkan antarversi:** `scripts/check_bytecode_parity.py` (konstanta parity), `scripts/test_match_alignment.cjs` (bobot AI, score brake, kapten/instruksi, energi, penyesuaian peluang gol), `scripts/test_economy_ota.cjs`, `scripts/test_ota_season_cap.cjs`, `scripts/test_ota_skill_adapt.cjs`, `scripts/test_ticket_members.cjs`, dan `scripts/test_force97_boundary.cjs`. Ini mencakup fixture tertentu dan bukan replay pertandingan penuh atau bukti seluruh modul identik.
+- **Alur promosi OTA baru (jika diputuskan naik):** tarik & kunci bundle staging → cocokkan hash → audit diff mekanik (bukan konstanta saja) → perbarui `static_db` & engine → naikkan identitas cache IndexedDB + Service Worker → lulus `verify_e2e.js` → baru perbarui acuan di file ini.
 
 Game memiliki beberapa jalur: `simulateMatchLight` (#22239) memakai `simulateLances`, sedangkan `simulateAIMatchFast` (#22426) memakai model xG `matchXg` (#22423) dan generator kejadian tersendiri. Optimizer memakai model analitik dan Monte Carlo buatan sendiri untuk membandingkan kandidat pertandingan pengguna; keduanya bukan implementasi identik salah satu jalur tersebut. Pada proyeksi liga, laga AI melawan AI memakai rumus xG dan undian Poisson jalur cepat bila perkiraan XI tersedia. XI tersebut hasil pemilihan optimizer, bukan prediksi pasti XI otomatis game; cuaca dan kondisi yang tidak tersedia memakai nilai bawaan.
 

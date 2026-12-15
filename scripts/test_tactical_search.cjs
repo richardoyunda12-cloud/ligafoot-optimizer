@@ -72,4 +72,25 @@ const after=Q.searchLineupCandidates(changed,'4-3-3',11,'ID',null,false,3,opp,op
 assert(after.length && after.every(x=>!x.xi.xi.some(a=>a.player.id===absent)), 'Changing a save must remove unavailable players');
 const excluded=new Set([diverse[2].id]);
 assert(Q.searchLineupCandidates(diverse,'4-3-3',11,'ID',excluded,false,3,opp,opts).every(x=>!x.xi.xi.some(a=>a.player.id===diverse[2].id)));
+
+// Tahap 2: classifyComparisonVerdict & cross-scenario breakdown in runUniversalFormationMonteCarlo
+assert.strictEqual(Q.classifyComparisonVerdict(null).code, 'unclear');
+assert.strictEqual(Q.classifyComparisonVerdict({ delta: 4.2, low: null, high: null }).code, 'unclear');
+assert.strictEqual(Q.classifyComparisonVerdict({ delta: 1.8, low: -0.5, high: 4.1 }).code, 'unclear');
+assert.strictEqual(Q.classifyComparisonVerdict({ delta: 1.9, low: 0.2, high: 3.6 }).code, 'small');
+assert.strictEqual(Q.classifyComparisonVerdict({ delta: 3.1, low: 0.4, high: 5.8 }).code, 'clear');
+
+const mcRes = Q.runUniversalFormationMonteCarlo(diverse, {
+  foreignCap: 11, userCountry: 'ID', iterationsPerForm: 60, repLevel: 3, realScale: false,
+});
+assert(mcRes && mcRes.comparisonVerdict && ['unclear', 'small', 'clear'].includes(mcRes.comparisonVerdict.code),
+  'runUniversalFormationMonteCarlo must include valid comparisonVerdict');
+assert(mcRes.scenarioBest && mcRes.scenarioBest.strong && mcRes.scenarioBest.equal && mcRes.scenarioBest.weak && mcRes.scenarioBest.home && mcRes.scenarioBest.away,
+  'runUniversalFormationMonteCarlo must include scenarioBest across all 5 scenarios');
+assert(Array.isArray(mcRes.rows) && mcRes.rows.length > 0, 'runUniversalFormationMonteCarlo must return formation rows');
+for (const r of mcRes.rows) {
+  assert(typeof r.homeWinPct === 'number' && typeof r.awayWinPct === 'number', 'Row must have homeWinPct and awayWinPct');
+  assert(typeof r.vsStrongXPts === 'number' && typeof r.vsEqualXPts === 'number' && typeof r.vsWeakXPts === 'number', 'Row must have scenario xPts');
+  assert(r.sectors && typeof r.sectors.GK === 'number' && typeof r.sectors.ATK === 'number', 'Row must expose XI sectors');
+}
 console.log('PASS: game-score XI and tactical screening without early pruning');

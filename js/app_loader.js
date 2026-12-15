@@ -16,6 +16,7 @@
   let cachedStaticDb = null;
   let cachedLastDashboard = null;
   let isBusy = false;
+  let loadRunId = 0;
   let isDriveSyncing = false;
   let manualDriveTriggered = false;
   let deferredInstallPrompt = null;
@@ -276,40 +277,53 @@
   async function handleSaveFile(file, metaOpts = {}) {
     if (!file || isBusy) return;
     isBusy = true;
+    const myRun = ++loadRunId;
     showError('');
     setProgress(metaOpts.source === 'gdrive' ? 18 : 5, `Membaca ${file.name} (${(file.size / (1024 * 1024)).toFixed(2)} MB)...`);
 
     try {
       await yieldFrame();
-      const saveObj = await ST.readSaveFile(file, (msg) => setProgress(18, msg));
+      if (myRun !== loadRunId) return;
+      const saveObj = await ST.readSaveFile(file, (msg) => {
+        if (myRun === loadRunId) setProgress(18, msg);
+      });
+      if (myRun !== loadRunId) return;
 
       // Pastikan Static DB terambil dari cache IndexedDB jika sudah ada
       if (!cachedStaticDb) {
         cachedStaticDb = await ST.getStaticDb();
       }
+      if (myRun !== loadRunId) return;
 
       setProgress(28, 'Memuat Delta Tracker dari penyimpanan HP...');
       const historyStore = await ST.getHistory();
       await yieldFrame();
+      if (myRun !== loadRunId) return;
 
       const { data, updatedHistory } = Engine.club.analyzeSave(
         saveObj,
         cachedStaticDb,
         historyStore,
         (pct, msg) => {
+          if (myRun !== loadRunId) return;
           const scaled = 30 + Math.round(pct * 0.62);
           setProgress(scaled, msg);
         }
       );
+      if (myRun !== loadRunId) return;
 
       setProgress(95, 'Menyimpan dashboard & snapshot ke IndexedDB HP...');
       await yieldFrame();
+      if (myRun !== loadRunId) return;
       await ST.saveHistory(updatedHistory);
+      if (myRun !== loadRunId) return;
       const source = metaOpts.source || 'local';
       const gdriveMeta = metaOpts.gdriveMeta || null;
+      data.meta.fileName = file.name;
       data.meta.loadSource = source;
       data.meta.loadedAt = new Date().toISOString();
       await ST.saveLastDashboard(data, { fileName: file.name, source, gdriveMeta });
+      if (myRun !== loadRunId) return;
       cachedLastDashboard = {
         data,
         fileName: file.name,
@@ -347,6 +361,7 @@
         showToast(`${prefix}Save ${data.meta.teamName} (${data.meta.currentDate}) siap! (${data.meta.parseSec}s)${deltaNote}`);
       }
     } catch (err) {
+      if (myRun !== loadRunId) return;
       console.error('[LigaFoot WebApp Error]', err);
       setProgress(null);
       const msg = err && err.message ? err.message : 'Gagal memproses file save .ligafoot.';
@@ -355,7 +370,7 @@
         showToast('⚠️ ' + msg);
       }
     } finally {
-      isBusy = false;
+      if (myRun === loadRunId) isBusy = false;
       const inp = $('lf-file-input');
       if (inp) inp.value = '';
     }
@@ -542,8 +557,20 @@
       renderGDriveUi();
       showLoaderScreen(true);
     },
+    cancelSaveLoad() {
+      loadRunId++;
+      isBusy = false;
+      setProgress(null);
+      const inp = $('lf-file-input');
+      if (inp) inp.value = '';
+      showError('Pemuatan save dibatalkan. Anda masih bisa membuka dashboard tersimpan atau memilih file lain.');
+    },
     resumeLastDashboard() {
       if (cachedLastDashboard && cachedLastDashboard.data) {
+        if (cachedLastDashboard.data.meta) {
+          cachedLastDashboard.data.meta.fileName = cachedLastDashboard.data.meta.fileName || cachedLastDashboard.fileName || 'save.ligafoot';
+          cachedLastDashboard.data.meta.loadSource = cachedLastDashboard.data.meta.loadSource || cachedLastDashboard.source || 'cache';
+        }
         mountDashboard(cachedLastDashboard.data);
       }
     },
@@ -746,6 +773,8 @@
     const dbTask = initStaticDb(false);
 
     if (cachedLastDashboard && cachedLastDashboard.data && cachedLastDashboard.data.meta && !importedFromUrl) {
+      cachedLastDashboard.data.meta.fileName = cachedLastDashboard.data.meta.fileName || cachedLastDashboard.fileName || 'save.ligafoot';
+      cachedLastDashboard.data.meta.loadSource = cachedLastDashboard.data.meta.loadSource || cachedLastDashboard.source || 'cache';
       mountDashboard(cachedLastDashboard.data);
     } else {
       showLoaderScreen(true);
