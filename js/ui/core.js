@@ -847,7 +847,7 @@ function openPlayerDrawer(kind, id) {
         <b>${fmtPos(p.pos)}</b> • ${p.age} thn (mulai turun @${p.declineAge}) • Kaki <b>${fmtFoot(p.foot)}</b> • ${esc(p.nationality || '-')}
       </div>
       <div class="pill-row">
-        <span class="badge ${actB}">${esc(p.action)}</span>
+        <span class="badge ${p.decision ? p.decision.cls : actB}">${esc(p.decision ? p.decision.label : p.action)}</span>
         ${p.coachBond === 'idol' ? `<span class="badge b-ok">💚 IDOL (−15% Gaji)</span>` : (p.coachBond === 'foe' ? `<span class="badge b-crit">💔 FOE (+30% Gaji)</span>` : (p.nearIdolGamesLeft > 0 ? `<span class="badge b-sky">💚 ${15 - p.nearIdolGamesLeft}/15 laga → Idol</span>` : ''))}
         ${(p.endingSaleMul && p.endingSaleMul < 1) ? `<span class="badge b-warn">⏳ EndSale ${Math.round(p.endingSaleMul * 100)}%</span>` : ''}
         ${p.injured ? `<span class="badge b-crit">🏥 Cedera ${p.injuryDays}d</span>` : ''}
@@ -859,10 +859,19 @@ function openPlayerDrawer(kind, id) {
         ${p.openRaiseAsk ? `<span class="badge b-warn" title="Permintaan naik gaji OPEN (belum dijawab)">💼 Naik Gaji +${p.openRaiseAsk.increasePct}%</span>` : ''}
       </div>
 
+      ${p.decision ? `
+        <div class="drawer-sec">
+          <h3>🧭 Keputusan Skuad: <span class="badge ${p.decision.cls}">${esc(p.decision.label)}</span></h3>
+          <div style="font-size:12px;line-height:1.45;margin-bottom:4px">${esc(p.decision.reason)}</div>
+          ${p.decision.alternative ? `<div class="c-amber" style="font-size:11.5px;line-height:1.4;margin-bottom:4px">${esc(p.decision.alternative)}</div>` : ''}
+          ${(p.decision.factors && p.decision.factors.replacement) ? `<div class="drawer-kv"><span>Pelapis Internal</span><b class="mono">${esc(p.decision.factors.replacement.name)} (${esc(p.decision.factors.replacement.source)} · F${p.decision.factors.replacement.force}→${p.decision.factors.replacement.potCap})</b></div>` : ''}
+          <div class="drawer-kv"><span>Aksi Rinci</span><span class="badge ${actB}">${esc(p.action)}</span></div>
+        </div>` : ''}
+
       <div class="drawer-sec">
         <h3>📊 Kekuatan, PotCap &amp; Pertumbuhan</h3>
         <div class="drawer-kv"><span>Force → PotCap saat ini</span><b class="mono"><span style="font-size:15px">${p.force}</span> → <span class="c-green">${p.potCap}</span> <span class="c-muted">(+${gap} ruang)</span></b></div>
-        ${p.atEliteCap100 ? `<div class="c-amber" style="font-size:11.5px;margin-bottom:4px">⚠ Plafon pertumbuhan <b>97</b> (skala 100, OTA 01a273a4 #22459) — meski PotCap save <b>${p.potCap}</b>, pertumbuhan ke atas berhenti di 97.</div>` : ''}
+        ${p.atEliteCap100 ? `<div class="c-amber" style="font-size:11.5px;margin-bottom:4px">⚠ Plafon pertumbuhan <b>97</b> (skala 100 — terverifikasi #22459 weeklyEvolve; jalur latihan lain sedang diverifikasi) meski PotCap save <b>${p.potCap}</b>.</div>` : ''}
         ${seasonPotCapDrawerHtml(p)}
         <div class="mini-bar-bg" style="height:9px;margin:5px 0 8px"><div class="mini-bar-fill" style="width:${curFill}%;background:linear-gradient(90deg,var(--sky),var(--green))"></div></div>
         <div class="drawer-kv"><span>Tampilan Potential UI</span><span class="mono">${p.potential} ${p.isTrap ? '<b class="c-red">(lebih tinggi dr asli!)</b>' : ''}</span></div>

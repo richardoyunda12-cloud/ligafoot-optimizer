@@ -611,10 +611,34 @@ function renderPlanHome() {
   if (eliteNames.length) {
     squadRows.push(pdMakeRowHtml({
       title: `Slot latihan Force ≥ 97 (${eliteNames.length})`,
-      sub: `${eliteNames.slice(0, 2).join(', ')} — plafon pertumbuhan 97 sedang diverifikasi`,
+      sub: `${eliteNames.slice(0, 2).join(', ')} — terverifikasi #22459; jalur latihan lain sedang diverifikasi`,
       meta: 'Cek',
       metaCls: 'c-amber',
       onClick: "goToView('t3','t3-train')",
+    }));
+  }
+  const renewDecPlayers = (!loopPlayers.length && !goldPlayers.length)
+    ? roster.filter(p => p.decision && p.decision.label === 'Perpanjang')
+    : [];
+  if (renewDecPlayers.length && squadRows.length < 3) {
+    const r0 = renewDecPlayers[0];
+    squadRows.push(pdMakeRowHtml({
+      title: `Perpanjang sebelum jual (${renewDecPlayers.length})`,
+      sub: `${r0.name} — ${r0.decision.reason}`,
+      meta: `${r0.contractDays}h`,
+      metaCls: 'c-amber',
+      onClick: `openPlayerDrawer('roster','${escJs(r0.id)}')`,
+    }));
+  }
+  const seasonCapUp = roster.filter(p => p.seasonPotCap && p.seasonPotCap.status === 'projected' && p.seasonPotCap.projected > p.potCap);
+  if (seasonCapUp.length && squadRows.length < 3) {
+    const s0 = seasonCapUp[0];
+    squadRows.push(pdMakeRowHtml({
+      title: `Radar PotCap akhir musim (${seasonCapUp.length})`,
+      sub: `${s0.name}: ${s0.seasonPotCap.games} laga · rtg ${(s0.seasonPotCap.average || 0).toFixed(2)} → Cap ${s0.seasonPotCap.projected}`,
+      meta: `→${s0.seasonPotCap.projected}`,
+      metaCls: 'c-green',
+      onClick: `openPlayerDrawer('roster','${escJs(s0.id)}')`,
     }));
   }
   if (promoYouth.length && squadRows.length < 3) {

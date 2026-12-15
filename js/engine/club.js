@@ -2609,6 +2609,16 @@
 
     const raiseAsksAudit = buildRaiseAsksAudit(save, userRoster);
     const safAudit = buildSafDealAudit(save, userId, userCountry, userDiv);
+    if (typeof R.attachSquadDecisions === 'function') {
+      R.attachSquadDecisions(userRoster, {
+        bestXi,
+        bTeamRoster: bRosterExport,
+        youth: youthRanked,
+        budget,
+        monthlyNet: cashflowPayload.estCurrentNet ?? cashflowPayload.monthlyNet ?? 0,
+        moodsMap,
+      });
+    }
 
     const alerts = buildPriorityAlerts(
       userRoster, youthRanked, moodsMap, unhappyCnt, lockerHit,

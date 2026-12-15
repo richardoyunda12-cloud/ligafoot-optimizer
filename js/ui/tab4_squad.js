@@ -95,6 +95,14 @@ function compareAuditRows(a, b, sortObj) {
       || String(a.name || '').localeCompare(String(b.name || ''));
   }
 
+  if (col === 'action') {
+    const da = (a.decision && a.decision.label) ? a.decision.label : (a.action || '');
+    const db = (b.decision && b.decision.label) ? b.decision.label : (b.action || '');
+    const sc = String(da).localeCompare(String(db));
+    if (sc !== 0) return sc * dir;
+    return fTie();
+  }
+
   const va = a[col], vb = b[col];
   if (typeof va === 'string' || typeof vb === 'string') {
     const sc = String(va || '').localeCompare(String(vb || ''));
@@ -124,6 +132,10 @@ function setRosterQuickFilter(val) {
 }
 
 function matchRosterFilter(p, flt) {
+  if (flt === 'DEC_KEEP') return (p.decision && p.decision.label) === 'Pertahankan';
+  if (flt === 'DEC_RENEW') return (p.decision && p.decision.label) === 'Perpanjang';
+  if (flt === 'DEC_SELL') return (p.decision && p.decision.label) === 'Jual';
+  if (flt === 'DEC_WATCH') return (p.decision && p.decision.label) === 'Pantau';
   if (flt === 'FOREIGN') return isRosterForeign(p);
   if (flt === 'LOCAL') return !isRosterForeign(p);
   if (flt === 'GOLDEN') return p.contractDays >= 11 && p.contractDays <= 59;
@@ -210,6 +222,10 @@ function renderRosterQuickChips() {
   const curFlt = ((document.getElementById('t4-filter') || {}).value) || 'ALL';
   const defs = [
     ['ALL', 'Semua'],
+    ['DEC_RENEW', '📝 Perpanjang'],
+    ['DEC_KEEP', '✅ Pertahankan'],
+    ['DEC_SELL', '💰 Jual'],
+    ['DEC_WATCH', '👁 Pantau'],
     ['FOREIGN', '🌐 Asing'],
     ['LOCAL', '🏠 Lokal'],
     ['GOLDEN', '✅ Golden'],
@@ -255,10 +271,11 @@ function renderRosterActionRadar() {
     .map(p => {
       let tag = '';
       let prio = 0;
+      const decLbl = p.decision ? p.decision.label : '';
       if (p.isTop5Arab) { tag = '💎 ARAB 2.5–3x'; prio = 4; }
       else if (p.squadRank <= 5 && p.age === 25 && p.force >= 42) { tag = '⏳ TAHAN @26TH ARAB'; prio = 3; }
-      else if (p.isDeclining || p.age >= p.sellWarnAge) { tag = '📉 FASE REGRESI'; prio = 2; }
-      else if (p.force >= p.potCap && p.age >= 23 && p.squadRank >= 12) {
+      else if (decLbl !== 'Pertahankan' && (p.isDeclining || p.age >= p.sellWarnAge)) { tag = '📉 FASE REGRESI'; prio = 2; }
+      else if (decLbl !== 'Pertahankan' && p.force >= p.potCap && p.age >= 23 && p.squadRank >= 12) {
         const spProj = (p.seasonPotCap && p.seasonPotCap.status === 'projected') ? p.seasonPotCap.projected : null;
         if (spProj !== null && spProj > p.potCap) { tag = `⏳ PROYEKSI POTCAP → ${spProj}`; prio = 1; }
         else { tag = '🔒 MENTOK POTCAP'; prio = 1; }
@@ -397,7 +414,10 @@ function renderRosterTable() {
     ${thSort('action', 'Rekomendasi Aksi', 'col-desk-only')}
   </tr></thead><tbody>` + (rows.length ? rows.map(p => {
     const cB = p.contractDays <= 10 ? 'b-crit' : (p.contractDays < 60 ? 'b-good' : (p.contractDays <= 90 ? 'b-warn' : 'b-muted'));
-    const actB = { crit: 'b-crit', warn: 'b-warn', good: 'b-good', accent: 'b-accent', info: 'b-info', muted: 'b-muted' }[p.actionCls] || 'b-muted';
+    const dec = p.decision || null;
+    const decLbl = dec ? dec.label : p.action;
+    const decB = dec ? dec.cls : ({ crit: 'b-crit', warn: 'b-warn', good: 'b-good', accent: 'b-accent', info: 'b-info', muted: 'b-muted' }[p.actionCls] || 'b-muted');
+    const decTip = dec ? `${dec.reason}${dec.alternative ? ' | ' + dec.alternative : ''}` : p.action;
     const bondBadge = p.coachBond === 'idol'
       ? ' <span class="badge b-good" title="Coach Bond IDOL (#21358): gaji kontrak -15%">💚 IDOL</span>'
       : (p.coachBond === 'foe'
@@ -422,7 +442,7 @@ function renderRosterTable() {
           ${p.isTrap ? `<span class="badge b-crit origin-note" title="${esc(tipFor('TRAP'))}">TRAP</span>` : (p.isSuperGem ? `<span class="badge b-accent origin-note" title="${esc(tipFor('SGEM'))}">⭐ SUPER GEM</span>` : (p.isGem ? `<span class="badge b-good origin-note" title="${esc(tipFor('GEM'))}">GEM</span>` : ''))}
         </div>
         <div class="inline-sticky-meta">
-          <span class="badge ${actB}">${esc(p.action)}</span>
+          <span class="badge ${decB}" title="${esc(decTip)}">${esc(decLbl)}</span>
           ${demCompact}
         </div>
       </td>
@@ -440,7 +460,7 @@ function renderRosterTable() {
       <td class="col-hide-mob">${growthBarHtml(p.growthFrac, p.nearDrop, p.nextStepGf, p.aheadOfAge)}</td>
       <td class="mono col-hide-mob">${fmtM(p.marketValue)} <div class="c-muted" style="font-size:10px">Real ~${fmtM(p.estRealSale)}</div>${endSaleTag}</td>
       <td class="col-hide-mob">${demFull}</td>
-      <td class="col-desk-only"><span class="badge ${actB}">${esc(p.action)}</span></td>
+      <td class="col-desk-only"><span class="badge ${decB}" title="${esc(decTip)}">${esc(decLbl)}</span>${dec && dec.alternative ? '<div class="c-muted" style="font-size:10px;margin-top:2px">Ada alternatif di detail</div>' : ''}</td>
     </tr>`;
   }).join('') : '<tr><td colspan="13" class="c-muted">Tidak ada pemain yang cocok dengan filter ini.</td></tr>') + `</tbody>`;
   syncTableAllColsClass('t4-tbl');
@@ -473,7 +493,7 @@ function renderTrainingAudit() {
         const slotSubTxt = isVetSlow
           ? `Usia regresi (≥${p.declineAge}th): Special Training memperlambat penurunan (#22459 TRAIN_VETERAN_MUL).`
           : (isElite97
-            ? `Plafon pertumbuhan skala 100 berhenti di <b>97</b> (PotCap save ${p.potCap}) — keluarkan dari slot pertumbuhan.`
+            ? `Plafon pertumbuhan skala 100 di <b>97</b> (PotCap save ${p.potCap}) — <i>status bukti: terverifikasi pada #22459 weeklyEvolve (skala 100); jalur Special Training lain sedang diverifikasi</i>.`
             : (isW
               ? (projUp
                 ? `Mentok kini, proyeksi akhir musim → <b>${spProj}</b>; sementara slot dapat dipakai kandidat ber-gap.`
@@ -587,8 +607,9 @@ function renderTrainingAudit() {
     : '';
 
   const eliteExcludedNote = (tr.eliteCap97Names && tr.eliteCap97Names.length)
-    ? `<div class="c-muted" style="font-size:11.5px;margin-top:6px">ℹ️ Dikeluarkan otomatis dari saran pertumbuhan karena sudah mencapai plafon <b>Force 97</b> (skala 100, OTA 01a273a4 #22459): <b>${esc(tr.eliteCap97Names.join(', '))}</b> (PotCap save 98/99 tetap ditampilkan di profil).</div>`
+    ? `<div class="c-muted" style="font-size:11.5px;margin-top:6px">ℹ️ Plafon pertumbuhan <b>Force 97</b> (status bukti: terverifikasi pada #22459 weeklyEvolve skala 100, OTA 01a273a4; jalur Special Training lain sedang diverifikasi): <b>${esc(tr.eliteCap97Names.join(', '))}</b> (PotCap save tetap ditampilkan di profil).</div>`
     : '';
+  const seasonCapRadarHtml = renderSeasonCapRadarHtml();
 
   el.innerHTML = `
     <div class="mb-8">Mode: <b class="${tr.mode === 'auto' ? 'c-red' : 'c-green'}">${tr.mode.toUpperCase()}</b> | Kapasitas CT Lv ${D.meta.ctLevel}: <b class="c-sky">${totalSlots} slot</b>${gkStaffBadge}</div>
@@ -598,7 +619,34 @@ function renderTrainingAudit() {
       <div><h3>✨ Rekomendasi Terbaik (Top ${totalSlots} + Alternatif)</h3>${idealCards || '<div class="c-muted">Tidak ada kandidat muda dengan gap > 0.</div>'}</div>
     </div>
     ${eliteExcludedNote}
+    ${seasonCapRadarHtml}
     ${adaptHtml}`;
+}
+
+function renderSeasonCapRadarHtml() {
+  const roster = D.roster || [];
+  const upCands = [];
+  const nearCands = [];
+  const downCands = [];
+  for (const p of roster) {
+    const sp = p && p.seasonPotCap;
+    if (!sp) continue;
+    if (sp.status === 'projected' && sp.projected > p.potCap) upCands.push(p);
+    else if (sp.status === 'projected' && (sp.deltaInternal || 0) < 0) downCands.push(p);
+    else if (sp.status === 'insufficient_data' && Number(sp.games || 0) >= 10 && Number(sp.average || 0) >= 6.5) nearCands.push(p);
+  }
+  const totalHit = upCands.length + nearCands.length + downCands.length;
+  if (!totalHit) return '';
+  const pill = (p, txt, cls) => `<span class="tl-pill" onclick="openPlayerDrawer('roster','${escJs(p.id)}')"><b>${esc(p.name)}</b> <span class="mono ${cls}">${esc(txt)}</span></span>`;
+  return `<details class="glossary-inline" style="margin-top:8px;padding:8px 10px">
+    <summary>🎯 Radar Akhir Musim (<code>applyFormCap</code> · OTA 01a273a4 Terverifikasi): ⬆ ${upCands.length} Peluang Naik · ⏳ ${nearCands.length} Dekati Syarat 15 Laga · ⚠ ${downCands.length} Risiko Turun ▼</summary>
+    <div style="margin-top:8px;display:flex;flex-direction:column;gap:8px;font-size:11.5px">
+      ${upCands.length ? `<div><b class="c-green">⬆ Proyeksi PotCap Naik Saat Evaluasi Musim:</b><div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:4px">${upCands.map(p => pill(p, `F${p.force}/Cap${p.potCap}→${p.seasonPotCap.projected} (${p.seasonPotCap.games}lg · ${(p.seasonPotCap.average || 0).toFixed(2)})`, 'c-green')).join('')}</div></div>` : ''}
+      ${nearCands.length ? `<div><b class="c-sky">⏳ Mendekati Syarat Minimal 15 Laga &amp; 15 Rating:</b><div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:4px">${nearCands.map(p => pill(p, `${p.seasonPotCap.games}/15 lg · ${(p.seasonPotCap.average || 0).toFixed(2)} rtg`, 'c-sky')).join('')}</div></div>` : ''}
+      ${downCands.length ? `<div><b class="c-amber">⚠ Risiko Penurunan Internal (−1):</b><div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:4px">${downCands.map(p => pill(p, `${p.seasonPotCap.games}lg · rtg ${(p.seasonPotCap.average || 0).toFixed(2)}`, 'c-amber')).join('')}</div></div>` : ''}
+      <div class="c-muted" style="font-size:11px">Berdasarkan cabang <code>projectSeasonPotCap</code> yang terverifikasi (usia ≤28, ≥15 laga &amp; ≥15 rating, atau usia 23–28 dengan &lt;5 laga). Nilai dapat berubah hingga pergantian musim.</div>
+    </div>
+  </details>`;
 }
 
 function setSkillPlanGoal(goal) {
@@ -762,6 +810,10 @@ function renderSkillPlanSectionHtml(sk) {
     ? ` · Laga: <b>vs ${esc(ctx.matchMeta.oppName)}</b> (${esc(ctx.matchMeta.dateStr || '-')}${ctx.matchMeta.daysUntil != null ? `, ${ctx.matchMeta.daysUntil}h lagi` : ''})`
     : '';
 
+  const sourceExtraHtml = ctx.sourceType === 'mc'
+    ? ' <span class="badge b-good">Simulasi Lintas Tipe Lawan (Tahap 2)</span>'
+    : (!ctx.formationManual ? ` <button type="button" class="btn btn-sm" style="margin-left:4px" onclick="if(typeof runPlanHomeCrossScenarioMc==='function')runPlanHomeCrossScenarioMc();else goToView('t3','t3-xi')">⚡ Uji Lintas Lawan</button>` : '');
+
   return `<div id="t4-skill-plan-wrap" style="margin-top:10px;padding-top:10px;border-top:1px solid var(--border)">
     <div class="flex-between mb-8" style="gap:6px;flex-wrap:wrap">
       <b>🧬 Rekomendasi Latihan Skill <span class="c-muted mono">(${sk.usedSlots}/${sk.slots} Slot · M${sk.season})</span></b>
@@ -777,7 +829,7 @@ function renderSkillPlanSectionHtml(sk) {
     </div>
     <div style="margin-bottom:8px;padding:7px 10px;background:var(--bg3);border:1px solid var(--border);border-radius:8px;font-size:11px;line-height:1.45">
       <div><b>Konteks:</b> <span class="mono c-green">${esc(fmtForm(ctx.formation))}</span>${ctx.isCustom ? ' <span class="badge b-accent">CUSTOM</span>' : ''} · <b>${esc(styleTag)}</b> (<span class="mono">${stBeforeTxt}</span>)${ctxMatchLine}</div>
-      <div class="c-muted">Sumber: <b>${esc(secTag)}</b> · Save: <span class="mono">${esc(ctx.currentDate || '-')}</span></div>
+      <div class="c-muted">Sumber: <b>${esc(secTag)}</b> · Save: <span class="mono">${esc(ctx.currentDate || '-')}</span>${sourceExtraHtml}</div>
     </div>
     ${warns.join('')}
     <div style="margin-bottom:10px">

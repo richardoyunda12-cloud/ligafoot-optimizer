@@ -687,6 +687,204 @@
     return { action: 'CADANGAN (SET RESERVE)', cls: 'b-muted' };
   }
 
+  function findInternalReplacement(p, roster = [], bTeamRoster = [], youth = []) {
+    if (!p || !p.pos) return null;
+    const targetForce = U.safeInt(p.force, 0);
+    const pool = [];
+    for (const x of (Array.isArray(roster) ? roster : [])) {
+      if (!x || x.id === p.id || x.pos !== p.pos || x.injured) continue;
+      const xf = U.safeInt(x.force, 0);
+      const xc = U.safeInt(x.potCap, xf);
+      if (xf >= targetForce - 6 || xc >= targetForce - 2) {
+        pool.push({ name: x.name, source: 'Senior', force: xf, potCap: xc, score: xf * 1.2 + xc * 0.3 });
+      }
+    }
+    for (const x of (Array.isArray(bTeamRoster) ? bTeamRoster : [])) {
+      if (!x || x.id === p.id || x.pos !== p.pos || x.injured) continue;
+      const xf = U.safeInt(x.force, 0);
+      const xc = U.safeInt(x.potCap, xf);
+      if (xf >= targetForce - 8 || xc >= targetForce - 2) {
+        pool.push({ name: x.name, source: 'Tim B', force: xf, potCap: xc, score: xf * 1.1 + xc * 0.3 });
+      }
+    }
+    for (const x of (Array.isArray(youth) ? youth : [])) {
+      if (!x || x.pos !== p.pos) continue;
+      const yf = U.safeInt(x.promoForceMin ?? x.force, 0);
+      const yc = U.safeInt(x.estPotCap ?? x.potCap, yf);
+      if (yf >= targetForce - 8 || yc >= targetForce - 2) {
+        pool.push({ name: x.name, source: 'Akademi', force: yf, potCap: yc, score: yf + yc * 0.35 });
+      }
+    }
+    if (!pool.length) return null;
+    pool.sort((a, b) => (b.score - a.score) || (b.force - a.force) || (b.potCap - a.potCap));
+    const best = pool[0];
+    return { name: best.name, source: best.source, force: best.force, potCap: best.potCap };
+  }
+
+  function buildSquadDecision(p, ctx = {}) {
+    if (!p) return null;
+    const starterIds = ctx.starterIds instanceof Set ? ctx.starterIds : new Set();
+    const gkCount = U.safeInt(ctx.gkCount, 1);
+    const budget = U.safeNum(ctx.budget, 0);
+    const monthlyNet = U.safeNum(ctx.monthlyNet, 0);
+    const force = U.safeInt(p.force, 0);
+    const potCap = U.safeInt(p.potCap, force);
+    const age = U.safeInt(p.age, 25);
+    const contractDays = U.safeInt(p.contractDays, 365);
+    const squadRank = U.safeInt(p.squadRank, 99);
+    const isStarter = starterIds.has(p.id);
+    const replacement = findInternalReplacement(p, ctx.roster, ctx.bTeamRoster, ctx.youth);
+    const hasReplacement = Boolean(replacement);
+    const age30to32Eval = age >= 30 && age <= 32;
+    const sellLocked = Boolean(p.loanedFrom || p.freeSigned || p.lastInPositionLock || p.injured || (p.pos === 'G' && gkCount <= 1));
+    const spProj = (p.seasonPotCap && p.seasonPotCap.status === 'projected') ? U.safeInt(p.seasonPotCap.projected, potCap) : null;
+    const projSeasonUp = spProj !== null && spProj > potCap;
+    const cashTight = budget < 0 || monthlyNet < 0;
+    const factors = {
+      isStarter,
+      hasReplacement,
+      replacement,
+      age30to32Eval,
+      contractUrgent: contractDays <= 59,
+      sellLocked,
+    };
+    const mk = (label, cls, reason, alternative = null) => ({ label, cls, reason, alternative, factors });
+
+    // Priority 1: Injured + listed for sale safety override
+    if (p.injured && p.forSale) {
+      return mk('Pertahankan', 'b-good', 'Tarik dari daftar jual: cedera memotong nilai jual secara signifikan.', null);
+    }
+
+    // Priority 2: Perpanjang (EndingSale on listed players or <=59d contract window)
+    if (p.forSale && (p.endingSaleMul || 1) < 1 && !p.loanedFrom) {
+      return mk(
+        'Perpanjang',
+        'b-warn',
+        'Sedang dijual saat kontrak ≤365h (terpotong Ending Sale); perpanjang >365h dulu sebelum menjual.',
+        'Alternatif: jual langsung hanya jika butuh kas segera dan rela terpotong.'
+      );
+    }
+    if (!p.loanedFrom && contractDays <= 59 && (isStarter || squadRank <= 16 || p.isGem || force >= 40)) {
+      const reason = contractDays <= 10
+        ? (p.noAutoRenew
+          ? `Kontrak ≤10h (${contractDays}h): matikan noAutoRenew agar aktif Auto-Renew 0% (+180d).`
+          : `Kontrak ≤10h (${contractDays}h): Loophole Auto-Renew 0% siap amankan kontrak.`)
+        : `Golden Window (${contractDays}h): perpanjang sekarang untuk diskon gaji (2Th −5% / 3Th −2%).`;
+      const alt = (age >= 30 || p.isTop5Arab || hasReplacement)
+        ? `Alternatif: biarkan habis atau jual setelah perpanjang jika ${hasReplacement ? `${replacement.name} (${replacement.source})` : 'pengganti'} siap mengisi posisinya.`
+        : null;
+      return mk('Perpanjang', 'b-warn', reason, alt);
+    }
+
+    // Priority 3: Pertahankan (Best XI starters including age 30-32, prospects, depth locks)
+    if (isStarter) {
+      if (age >= 30 || p.isDeclining) {
+        const reason = `Starter penting di Best XI (F${force}, ${age}th); ${hasReplacement ? `pelapis internal ${replacement.name} (${replacement.source}, F${replacement.force}) mulai siap` : 'belum ada pengganti internal sepadan'}.`;
+        const alt = hasReplacement
+          ? `Alternatif: pertimbangkan jual jika tawaran memenuhi target dan ${replacement.name} siap menggantikan.`
+          : 'Alternatif: cari pengganti di Pasar Global / Akademi dulu sebelum mempertimbangkan penjualan.';
+        return mk('Pertahankan', 'b-good', reason, alt);
+      }
+      if (contractDays >= 60 && contractDays <= 90 && !p.loanedFrom) {
+        return mk(
+          'Pertahankan',
+          'b-good',
+          `Starter Best XI; kontrak ${contractDays}h — tunggu turun ke 11–59h (Golden Window) agar hemat gaji.`,
+          p.isTop5Arab ? 'Alternatif: pertimbangkan jual hanya jika ada tawaran jackpot Arab (0% fee) dan pengganti siap.' : null
+        );
+      }
+      const alt = p.isTop5Arab
+        ? 'Alternatif: pertimbangkan jual jika ada tawaran jackpot Arab dan pengganti tersedia.'
+        : (p.atEliteCap100 ? 'Catatan: plafon pertumbuhan skala 100 di Force 97 (status bukti #22459; jalur lain sedang diverifikasi).' : null);
+      return mk('Pertahankan', 'b-good', `Starter inti Best XI (F${force}→${potCap}, kontrak ${contractDays}h).`, alt);
+    }
+
+    if (p.isGem || (age <= 22 && (potCap - force) >= 6)) {
+      return mk(
+        'Pertahankan',
+        'b-good',
+        `Prospek/aset pengembangan (F${force}→${potCap}, +${Math.max(0, potCap - force)}F ruang).`,
+        contractDays <= 90 ? 'Alternatif: pantau jendela Golden Window (11–59h) untuk perpanjangan murah.' : null
+      );
+    }
+
+    if (p.lastInPositionLock || (p.pos === 'G' && gkCount <= 1)) {
+      return mk(
+        'Pertahankan',
+        'b-good',
+        `Terkunci kedalaman lini (${p.pos === 'G' ? 'minimal 1 kiper' : 'stok posisi 1/1'}) — tidak aman dijual sebelum ada pelapis.`,
+        'Alternatif: promosikan/beli pelapis dulu jika ingin menjual.'
+      );
+    }
+
+    // Priority 4: Jual (only non-starter & not sellLocked)
+    const isCappedNonStarter = force >= potCap && age >= 24 && !age30to32Eval && squadRank >= 12 && !p.isGem && !projSeasonUp;
+    const isAge3032Sellable = age30to32Eval && (hasReplacement || cashTight);
+    if (!sellLocked && (p.isDeclining || (p.isTrap && squadRank >= 14) || isCappedNonStarter || isAge3032Sellable)) {
+      let reason = `Non-starter (F${force}→${potCap}, ${age}th)`;
+      if (p.isTrap && squadRank >= 14) reason = `Trap PotCap (F${force}→${potCap}) di luar inti — cocok dijual untuk flip kas.`;
+      else if (p.isDeclining) reason = `Non-starter memasuki fase regresi (${age}th, F${force})${hasReplacement ? `; pelapis ${replacement.name} (${replacement.source}) tersedia` : ''}.`;
+      else if (isAge3032Sellable) reason = `Cadangan usia ${age}th (F${force})${hasReplacement ? ` dengan pengganti ${replacement.name} (${replacement.source}, F${replacement.force})` : ' saat tekanan kas klub'}; layak diuangkan.`;
+      else if (isCappedNonStarter) reason = `Sudah mentok PotCap (${force}/${potCap}) di luar XI utama${hasReplacement ? `; ${replacement.name} siap melapis` : ''}.`;
+      const alt = (p.endingSaleMul || 1) < 1
+        ? 'Alternatif: perpanjang >365h dulu sebelum menjual agar tidak terpotong Ending Sale.'
+        : 'Alternatif: pertahankan sementara sebagai pelapis jika gaji terjangkau dan jadwal padat.';
+      return mk('Jual', 'b-crit', reason, alt);
+    }
+
+    // Priority 5: Pantau (rotation / age 30-32 without replacement / locked freeSigned / waiting window)
+    if (age30to32Eval) {
+      return mk(
+        'Pantau',
+        'b-info',
+        `Cadangan usia ${age}th tanpa pengganti internal langsung — pantau kebutuhan skuad sebelum melepas.`,
+        'Alternatif: jual jika ada pengganti dari Akademi/Pasar atau tawaran tinggi.'
+      );
+    }
+    if (p.freeSigned) {
+      return mk(
+        'Pantau',
+        'b-info',
+        `Terkunci freeNoSale (${U.safeInt(p.freeSignedDays, 365)}h tersisa); tidak bisa dijual sekarang meski kontrak diperpanjang.`,
+        'Alternatif: manfaatkan menit bermain sampai masa kunci freeNoSale berakhir.'
+      );
+    }
+    if (squadRank <= 5 && age === 25 && force >= 42) {
+      return mk(
+        'Pantau',
+        'b-info',
+        'Aset top-5 usia 25th — pantau hingga 26th untuk membuka peluang tawaran Arab (0% fee).',
+        'Alternatif: pertahankan jangka panjang jika menjadi poros utama XI.'
+      );
+    }
+    return mk(
+      'Pantau',
+      'b-info',
+      `Rotasi/pelapis (F${force}→${potCap}, kontrak ${contractDays}h) — pantau menit bermain dan kebutuhan posisi.`,
+      !sellLocked ? 'Alternatif: jual jika ada tawaran di atas nilai pasar dan stok posisi aman.' : null
+    );
+  }
+
+  function attachSquadDecisions(roster, ctx = {}) {
+    const list = Array.isArray(roster) ? roster : [];
+    const starterIds = new Set(
+      (ctx.bestXi && Array.isArray(ctx.bestXi.xi) ? ctx.bestXi.xi : [])
+        .map(x => (x && (x.id || (x.player && x.player.id))))
+        .filter(Boolean)
+    );
+    const gkCount = list.filter(x => x && x.pos === 'G').length;
+    const fullCtx = {
+      ...ctx,
+      starterIds,
+      gkCount,
+      roster: list,
+    };
+    for (const p of list) {
+      p.decision = buildSquadDecision(p, fullCtx);
+    }
+    return list;
+  }
+
   function extractTeamRoster(teamObj, staticPlayers, isUserTeam = false, teamId = '', teamName = '', teamCountry = '', userDiv = 1) {
     const tobj = (teamObj && typeof teamObj === 'object') ? teamObj : {};
     const seenIds = new Set();
@@ -967,6 +1165,9 @@
     buildPlayerRecord,
     projectSeasonPotCap,
     classifyUserAction,
+    findInternalReplacement,
+    buildSquadDecision,
+    attachSquadDecisions,
     extractTeamRoster,
     estimatePeakEta,
     estimatePromotionForce,
