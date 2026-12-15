@@ -475,7 +475,7 @@ function renderTicketSim() {
   const big = simMode === 'big';
   const sim = simulateStadiumJS(simPrices, big, simCompKind);
   const saveP = getSaveTicketPrices(simCompKind);
-  const saveSim = simulateStadiumJS(saveP, big, simCompKind);
+  const saveSim = simulateStadiumJS(saveP, big, simCompKind, D.stadium?.curMul || null);
   const deltaRev = Math.round(sim.totRev - saveSim.totRev);
   const labels = { geral: 'General', arquibancada: 'Stands', cadeiras: 'Seats', camarotes: 'Boxes (VIP)' };
   const compLbl = SIM_COMP_LABELS[simCompKind] || 'Liga Utama';
@@ -507,11 +507,12 @@ function renderTicketSim() {
     <div style="background:var(--bg2);border:1px solid var(--border);border-radius:10px;padding:9px 11px">
       <div>
         <span class="badge b-info" style="margin-right:6px">${esc(compLbl)}</span>
-        Total Penonton: <b class="mono">${sim.totAtt.toLocaleString('id-ID')} / ${D.stadium.totalSeats.toLocaleString('id-ID')}</b>
+        Est. Penonton: <b class="mono">${sim.totAtt.toLocaleString('id-ID')} / ${Number(sim.totalCap ?? D.stadium.totalSeats).toLocaleString('id-ID')}</b>
         (<b class="${sim.crowdFull ? 'c-green' : 'c-red'} mono">${sim.fillPct}%</b> ${sim.crowdFull ? '✓ Bonus +2% Tengah AKTIF' : '⚠ <70% Bonus Tengah HILANG!'})
       </div>
       <div style="margin-top:4px;display:flex;flex-wrap:wrap;align-items:center;gap:8px">
         <span>Est. Gate: <b class="mono c-green" style="font-size:14px">${fmtM(sim.totRev)}</b></span>
+        <span class="c-muted" style="font-size:11px">Termasuk ${Number(sim.totMembers || 0).toLocaleString('id-ID')} anggota; anggota tidak membayar tiket.</span>
         ${vsSaveHtml}
         <span class="c-muted" style="font-size:11px">Tarif kompetisi mengikuti bytecode #19815 (Kontinental/Copa punya harga dasar tersendiri!).</span>
       </div>
@@ -525,17 +526,17 @@ function renderTicketSim() {
       <div class="mb-8"><b>📋 Preset Siap Salin — 6 Fase Resmi <code>ticketMulBy</code> (${esc(compLbl)} • Base ${bpShow.geral}·${bpShow.arquibancada}·${bpShow.cadeiras}·${bpShow.camarotes}):</b></div>
       <div class="tbl-wrap tbl-sticky"><table>
         <thead><tr>
-          <th>Fase &amp; Harga + Multiplier Optimal</th><th class="col-hide-mob">Status</th><th class="col-hide-mob">Harga Kini</th><th class="col-hide-mob">Fill</th><th>Est. Gate</th><th>Potensi +</th><th class="col-desk-only">Aksi</th>
+          <th>Fase &amp; Harga + Perkiraan Multiplier</th><th class="col-hide-mob">Status</th><th class="col-hide-mob">Harga Kini</th><th class="col-hide-mob">Fill</th><th>Est. Gate</th><th>Potensi +</th><th class="col-desk-only">Aksi</th>
         </tr></thead>
         <tbody>${phases.map(r => {
           const cp = r.curPrices, op = r.optPrices, om = r.optMuls || {};
           const curStr = `${cp.geral}·${cp.arquibancada}·${cp.cadeiras}·${cp.camarotes}`;
           const optStr = `${op.geral} · ${op.arquibancada} · ${op.cadeiras} · ${op.camarotes}`;
           const optCompact = `${op.geral}·${op.arquibancada}·${op.cadeiras}·${op.camarotes}`;
-          const mulStr = `${Number(om.geral || 1).toFixed(2)}x · ${Number(om.arquibancada || 1).toFixed(2)}x · ${Number(om.cadeiras || 1).toFixed(2)}x · ${Number(om.camarotes || 1).toFixed(2)}x`;
+          const mulStr = `≈${Number(om.geral || 1).toFixed(3)}x · ${Number(om.arquibancada || 1).toFixed(3)}x · ${Number(om.cadeiras || 1).toFixed(3)}x · ${Number(om.camarotes || 1).toFixed(3)}x`;
           return `<tr>
             <td>
-              <div><b>${esc(r.label)}</b> <span class="badge ${r.fillPct >= 70 ? 'b-good' : 'b-crit'} mono">${r.fillPct}%</span></div>
+              <div><b>${esc(r.label)}</b> <span class="badge ${r.meetsFillTarget ? 'b-good' : 'b-crit'} mono">${r.fillPct}%${r.meetsFillTarget ? '' : ' · target 70,5% tidak tercapai'}</span></div>
               <div class="mono c-green" style="font-size:11px;margin-top:2px"><b>${optCompact}</b> <span class="c-muted">(${mulStr})</span></div>
               <div class="sticky-inline-acts">
                 <button type="button" class="btn btn-sm" onclick="copyText('${optStr}','Preset ${escJs(r.label)}')">📋 Salin</button>
@@ -546,7 +547,7 @@ function renderTicketSim() {
             <td class="mono c-muted col-hide-mob">${curStr}</td>
             <td class="mono col-hide-mob ${r.fillPct >= 70 ? 'c-green' : 'c-red'}">${r.fillPct}%</td>
             <td class="mono">${fmtM(r.estRev)}</td>
-            <td class="mono ${r.revGain > 5000 ? 'c-amber' : 'c-green'}">${r.revGain > 0 ? '+' + fmtM(r.revGain) : '✓ Pas'}</td>
+            <td class="mono ${r.revGain > 5000 ? 'c-amber' : 'c-muted'}">${r.revGain > 0 ? '+' + fmtM(r.revGain) : '—'}</td>
             <td class="col-desk-only">
               <button type="button" class="btn btn-sm" onclick="copyText('${optStr}','Preset ${escJs(r.label)}')">📋</button>
               <button type="button" class="btn btn-sm" onclick="applyPhaseToSim('${r.phase}')">Muat</button>
@@ -579,12 +580,13 @@ function calcStadiumRoiSim() {
   if (window.LFEngine && LFEngine.economy && typeof LFEngine.economy.calcStadiumRoi === 'function') {
     const opts = {
       homeRepLvl: (D.meta && D.meta.repLevel) !== undefined ? D.meta.repLevel : 3,
+      members: D.stadium?.membersAttending ?? 0,
       country: (D.meta && D.meta.country) || 'OTHER',
       kind: 'league',
     };
     const roi = LFEngine.economy.calcStadiumRoi(
-      secs, { [sec]: addSeats }, (D.meta && D.meta.fanConf) || 80,
-      (D.meta && D.meta.division) || 1, gamesYr, opts
+      secs, { [sec]: addSeats }, D.meta?.fanConf ?? 80,
+      D.meta?.division ?? 1, gamesYr, opts
     );
     tierCost = roi.buildCost;
     deltaRevMatch = roi.deltaRevPerMatch;

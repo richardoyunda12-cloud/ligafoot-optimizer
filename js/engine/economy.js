@@ -26,6 +26,21 @@
     return U.clamp(raw, pMin, pMax);
   }
 
+  // membersAttending: the game sends 15% of paying members to the match.
+  function ticketMembersAttending(payingMembers) {
+    return Math.round(Math.max(0, U.safeNum(payingMembers, 0)) * 0.15);
+  }
+
+  // During construction the game closes 12% of each affected sector.
+  function ticketSectionsDuringWork(team, sections) {
+    if (!sections || !team?.stadiumConstruction?.sections) return sections;
+    const available = { ...sections };
+    for (const key of Object.keys(team.stadiumConstruction.sections)) {
+      if (available[key] > 0) available[key] = Math.round(available[key] * 0.88);
+    }
+    return available;
+  }
+
   // Bytecode #21322–#21339 & #3525: Member Plan v9
   function evalMemberPlan(memberPlanObj, membersCount, fanConf = 70, country = 'OTHER', division = 1, repLvl = 3) {
     const mp = (memberPlanObj && typeof memberPlanObj === 'object') ? memberPlanObj : {};
@@ -396,6 +411,12 @@
     const bySector = {};
 
     const rawMuls = (o.rawMuls && typeof o.rawMuls === 'object') ? o.rawMuls : null;
+    // Game reserves up to 8% of stadium seats for members, then allocates
+    // them proportionally across sectors. Members count toward occupancy but
+    // do not pay gate receipts; they may displace paying spectators.
+    const capacity = SECTORS.reduce((sum, s) => sum + Math.max(0, U.safeInt(sections && sections[s], 0)), 0);
+    const members = Math.max(0, U.safeNum(o.members, 0));
+    const memberTotal = capacity > 0 ? Math.min(Math.round(members), Math.floor(capacity * 0.08)) : 0;
 
     for (let i = 0; i < SECTORS.length; i++) {
       const s = SECTORS[i];
@@ -428,7 +449,10 @@
         att = U.clamp(demandRaw, 0, cap);
       }
 
-      const rev = att * price;
+      const memberSeats = capacity > 0 ? Math.round(memberTotal * cap / capacity) : 0;
+      const paidAtt = Math.min(att, Math.max(0, cap - memberSeats));
+      att = Math.min(cap, att + memberSeats);
+      const rev = paidAtt * price;
       const fillS = cap > 0 ? (att / cap) * 100.0 : 0.0;
 
       totalCap += cap;
@@ -438,8 +462,10 @@
       bySector[s] = {
         cap,
         att,
+        paidAtt,
+        memberSeats: Math.min(cap, memberSeats),
         demandRaw,
-        unmetDemand: Math.max(0, demandRaw - cap),
+        unmetDemand: Math.max(0, demandRaw - Math.max(0, cap - memberSeats)),
         price,
         basePrice: bp,
         mul: U.roundTo(effMul, 2),
@@ -543,43 +569,66 @@
 
     let bestSim = simulateStadiumByPricesV9(sections, bestPrices, fanConf, division, isKnockout, isBigMatch, repDiff, opts);
 
-    // Jika total fillPct < minTotalFill, turunkan sektor secara bertahap dengan kehilangan revenue terkecil per tambahan penonton
-    while (bestSim.totalCap > 0 && bestSim.fillPct < minTotalFill) {
-      let bestStepSector = null;
-      let bestRatio = Infinity;
-      let nextPriceForSec = null;
-
-      for (const s of SECTORS) {
-        const curP = bestPrices[s];
-        const curC = sectorCandidates[s].find(x => x.price === curP);
-        const lowerC = sectorCandidates[s].filter(x => x.price < curP && x.att > (curC ? curC.att : 0));
-        if (!lowerC.length) continue;
-        // Ambil langkah turun 1 harga yang menambah penonton
-        const cand = lowerC[lowerC.length - 1];
-        const dAtt = cand.att - curC.att;
-        const dRev = Math.max(0, curC.rev - cand.rev);
-        const ratio = dRev / Math.max(1, dAtt);
-        if (ratio < bestRatio) {
-          bestRatio = ratio;
-          bestStepSector = s;
-          nextPriceForSec = cand.price;
+    // If the unconstrained maximum misses the target, compare every price
+    // combination using two sector pairs and a suffix maximum. This avoids the
+    // greedy search's local optima without looping over all four nested grids.
+    const maxPossibleAtt = SECTORS.reduce((sum, s) =>
+      sum + sectorCandidates[s].reduce((best, c) => Math.max(best, c.att), 0), 0);
+    const targetPossible = bestSim.totalCap > 0 &&
+      U.roundTo(maxPossibleAtt / bestSim.totalCap * 100, 1) >= minTotalFill;
+    if (bestSim.totalCap > 0 && bestSim.fillPct < minTotalFill && targetPossible) {
+      const pair = (a, b) => {
+        const out = [];
+        for (const x of sectorCandidates[a]) for (const y of sectorCandidates[b]) {
+          out.push({ att: x.att + y.att, rev: x.rev + y.rev, a: x.price, b: y.price });
+        }
+        return out;
+      };
+      const left = pair(SECTORS[0], SECTORS[1]).sort((a, b) => a.att - b.att);
+      const suffix = new Array(left.length);
+      for (let i = left.length - 1; i >= 0; i--) {
+        const next = suffix[i + 1];
+        suffix[i] = !next || left[i].rev > next.rev ||
+          (left[i].rev === next.rev && left[i].att > next.att) ? left[i] : next;
+      }
+      let winner = null;
+      for (const right of pair(SECTORS[2], SECTORS[3])) {
+        let lo = 0, hi = left.length;
+        while (lo < hi) {
+          const mid = Math.floor((lo + hi) / 2);
+          const fill = U.roundTo((left[mid].att + right.att) / bestSim.totalCap * 100, 1);
+          if (fill >= minTotalFill) hi = mid;
+          else lo = mid + 1;
+        }
+        if (lo === left.length) continue;
+        const l = suffix[lo];
+        const rev = l.rev + right.rev;
+        const att = l.att + right.att;
+        if (!winner || rev > winner.rev || (rev === winner.rev && att > winner.att)) {
+          winner = { left: l, right, rev, att };
         }
       }
-
-      if (!bestStepSector || nextPriceForSec === null) break;
-      bestPrices[bestStepSector] = nextPriceForSec;
-      bestSim = simulateStadiumByPricesV9(sections, bestPrices, fanConf, division, isKnockout, isBigMatch, repDiff, opts);
+      if (winner) {
+        bestPrices[SECTORS[0]] = winner.left.a;
+        bestPrices[SECTORS[1]] = winner.left.b;
+        bestPrices[SECTORS[2]] = winner.right.a;
+        bestPrices[SECTORS[3]] = winner.right.b;
+        bestSim = simulateStadiumByPricesV9(sections, bestPrices, fanConf, division, isKnockout, isBigMatch, repDiff, opts);
+      }
+      // If no combination meets the target, retain the unconstrained revenue
+      // maximum and expose the failed target to the caller.
     }
 
     const bestMuls = {};
     for (const s of SECTORS) {
-      bestMuls[s] = U.roundTo(bestPrices[s] / basePrices[s], 2);
+      bestMuls[s] = bestPrices[s] / basePrices[s];
     }
 
     return {
       prices: bestPrices,
       muls: bestMuls,
       sim: bestSim,
+      meetsFillTarget: bestSim.totalCap > 0 && bestSim.fillPct >= minTotalFill,
     };
   }
 
@@ -600,7 +649,7 @@
 
     const phaseSpecs = [
       { key: 'normal', label: 'Normal / Grup',          isKo: false, isBig: false, repDiff: 0, koStage: null },
-      { key: 'runin',  label: 'Run-in (<=5 Laga)',      isKo: false, isBig: true,  repDiff: 1, koStage: null },
+      { key: 'runin',  label: 'Run-in (<5 ronde tersisa)', isKo: false, isBig: true, repDiff: 1, koStage: null },
       { key: 'r16',    label: '16 Besar (R16)',         isKo: true,  isBig: true,  repDiff: 0, koStage: 'r16' },
       { key: 'qf',     label: 'Perempat Final (QF)',    isKo: true,  isBig: true,  repDiff: 1, koStage: 'qf' },
       { key: 'sf',     label: 'Semifinal (SF)',         isKo: true,  isBig: true,  repDiff: 1, koStage: 'sf' },
@@ -618,7 +667,7 @@
         koStage: sp.koStage,
         isClassic: sp.key === 'final',
       };
-      const hasSaved = Boolean(tmb[sp.key] && typeof tmb[sp.key] === 'object');
+      const hasSaved = sp.key !== 'normal' && Boolean(tmb[sp.key] && typeof tmb[sp.key] === 'object');
       const curMuls = hasSaved ? U.normalizeTicketMul(tmb[sp.key]) : defMul;
       const curPrices = {};
       for (const s of SECTORS) {
@@ -648,6 +697,7 @@
         optRev: opt.sim.totalRev,
         estRev: opt.sim.totalRev,
         optFillPct: opt.sim.fillPct,
+        meetsFillTarget: opt.meetsFillTarget,
         fillPct: opt.sim.fillPct,
         optAtt: opt.sim.totalAtt,
         revGain,
@@ -1374,10 +1424,10 @@
    */
   function auditTicketPresets(
     rawPresets, activePresetId, sections, fanConf, division, repLevel, country,
-    optLiga, optBig, ticketMul, ticketMulBy, upcomingHomeFx = null
+    optLiga, optBig, ticketMul, ticketMulBy, upcomingHomeFx = null, members = 0
   ) {
     const list = Array.isArray(rawPresets) ? rawPresets.filter(p => p && typeof p === 'object') : [];
-    const stadOpts = { homeRepLvl: repLevel, country: country || 'OTHER', kind: 'league' };
+    const stadOpts = { homeRepLvl: repLevel, country: country || 'OTHER', kind: 'league', members };
     const bigOpts = { ...stadOpts, koStage: 'final', isClassic: true };
     const optLigaRev = optLiga && optLiga.sim ? optLiga.sim.totalRev : 0;
     const optBigRev = optBig && optBig.sim ? optBig.sim.totalRev : 0;
@@ -1630,6 +1680,8 @@
   }
 
   LF.economy = {
+    ticketMembersAttending,
+    ticketSectionsDuringWork,
     priceFactorV9,
     evalMemberPlan,
     evalClubShop,

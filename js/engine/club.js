@@ -1747,6 +1747,7 @@
       camarotes: U.safeInt(rawSec.camarotes, 0),
     };
     const totalSeats = sections.geral + sections.arquibancada + sections.cadeiras + sections.camarotes;
+    const ticketSections = E.ticketSectionsDuringWork(uTeam, sections);
     const stadiumOps = Math.max(0, totalSeats - C.STADIUM_FREE_SEATS) * C.STADIUM_OPS_PER_SEAT;
     const ticketMul = U.normalizeTicketMul(uTeam.ticketMul);
     const rawTmb = (uTeam.ticketMulBy && typeof uTeam.ticketMulBy === 'object') ? uTeam.ticketMulBy : {};
@@ -1755,19 +1756,20 @@
       if (occ in rawTmb) ticketMulBy[occ] = U.normalizeTicketMul(rawTmb[occ]);
     }
 
-    const stadOpts = { homeRepLvl: repLevel, country: userCountry, kind: 'league' };
-    const curSim = E.simulateStadiumV9(sections, ticketMul, fanConf, userDiv, false, false, 0, stadOpts);
-    const optLiga = E.optimizeTicketPricesV9(sections, fanConf, userDiv, false, false, 0, 70.5, stadOpts);
-    const optBig = E.optimizeTicketPricesV9(sections, fanConf, userDiv, true, true, 1, 70.5, { ...stadOpts, koStage: 'final', isClassic: true });
-    const ticketPhases = E.computeAllTicketPhases(sections, fanConf, userDiv, rawTmb, ticketMul, stadOpts);
+    const memberAudit = E.evalMemberPlan(uTeam.memberPlan, uTeam.members, fanConf, userCountry, userDiv, repLevel);
+    const ticketMembers = E.ticketMembersAttending(memberAudit.cur_paying);
+    const stadOpts = { homeRepLvl: repLevel, country: userCountry, kind: 'league', members: ticketMembers };
+    const curSim = E.simulateStadiumV9(ticketSections, ticketMul, fanConf, userDiv, false, false, 0, stadOpts);
+    const optLiga = E.optimizeTicketPricesV9(ticketSections, fanConf, userDiv, false, false, 0, 70.5, stadOpts);
+    const optBig = E.optimizeTicketPricesV9(ticketSections, fanConf, userDiv, true, true, 1, 70.5, { ...stadOpts, koStage: 'final', isClassic: true });
+    const ticketPhases = E.computeAllTicketPhases(ticketSections, fanConf, userDiv, rawTmb, ticketMul, stadOpts);
     const ticketPhasesByKind = {
       league: ticketPhases,
-      cup: E.computeAllTicketPhases(sections, fanConf, userDiv, rawTmb, ticketMul, { homeRepLvl: repLevel, country: userCountry, kind: 'cup' }),
-      continental2: E.computeAllTicketPhases(sections, fanConf, userDiv, rawTmb, ticketMul, { homeRepLvl: repLevel, country: userCountry, region: (C.COUNTRY_GROUPS[0].includes(userCountry) ? 0 : 1), kind: 'continental2' }),
-      continental1: E.computeAllTicketPhases(sections, fanConf, userDiv, rawTmb, ticketMul, { homeRepLvl: repLevel, country: userCountry, region: (C.COUNTRY_GROUPS[0].includes(userCountry) ? 0 : 1), kind: 'continental1' }),
+      cup: E.computeAllTicketPhases(ticketSections, fanConf, userDiv, rawTmb, ticketMul, { ...stadOpts, kind: 'cup' }),
+      continental2: E.computeAllTicketPhases(ticketSections, fanConf, userDiv, rawTmb, ticketMul, { ...stadOpts, region: (C.COUNTRY_GROUPS[0].includes(userCountry) ? 0 : 1), kind: 'continental2' }),
+      continental1: E.computeAllTicketPhases(ticketSections, fanConf, userDiv, rawTmb, ticketMul, { ...stadOpts, region: (C.COUNTRY_GROUPS[0].includes(userCountry) ? 0 : 1), kind: 'continental1' }),
     };
 
-    const memberAudit = E.evalMemberPlan(uTeam.memberPlan, uTeam.members, fanConf, userCountry, userDiv, repLevel);
     const shopAudit = E.evalClubShop(uTeam.shopPrice, uTeam.shopLog, userRoster, currentDate, fanConf, shopBasePayrollRef);
     const cashflowMeta = E.computeCashflow3m(uTeam, uTeam.ledger, uTeam.lastLedger, totalPayroll, stadiumOps);
 
@@ -1979,9 +1981,9 @@
       : [];
     const upcomingMatches = S.extractUpcomingMatches(
       save, userId, clubsMeta, compactTeams, staticPlayers,
-      bestXi, sections, fanConf, userDiv, reputation, userRoster,
+      bestXi, ticketSections, fanConf, userDiv, reputation, userRoster,
       activeFormation, xiForeignRule || foreignCap, userCountry, ticketMul, rawTmb, sdb,
-      rawActiveFormation
+      rawActiveFormation, ticketMembers
     );
 
     prog(75, 'Memindai Global Auto-Scout Moneyball (1.185+ klub AI)...');
@@ -2628,8 +2630,8 @@
     const firstHomeFx = upcomingMatches.find(u => u.isHome) || null;
     const presetAudit = (typeof E.auditTicketPresets === 'function')
       ? E.auditTicketPresets(
-          rawPresets, activePresetId, sections, fanConf, userDiv, repLevel, userCountry,
-          optLiga, optBig, ticketMul, rawTmb, firstHomeFx
+          rawPresets, activePresetId, ticketSections, fanConf, userDiv, repLevel, userCountry,
+          optLiga, optBig, ticketMul, rawTmb, firstHomeFx, ticketMembers
         )
       : null;
     const cashflowCalendar = (typeof E.buildCashflowCalendar12m === 'function')
@@ -3324,7 +3326,9 @@
       liveCoach: C.LIVE_COACH_GUIDE,
       stadium: {
         sections,
+        ticketSections,
         totalSeats,
+        membersAttending: ticketMembers,
         opsMonthly: stadiumOps,
         basePrices: C.TICKETS_BASE[userDiv] || C.TICKETS_BASE[1],
         curMul: ticketMul,

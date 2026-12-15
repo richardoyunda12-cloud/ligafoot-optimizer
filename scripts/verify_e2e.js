@@ -66,7 +66,7 @@ function runStage1Syntax() {
     execFileSync(process.execPath, ['--check', f], { stdio: 'pipe' });
   }
   console.log(`  PASS: ${files.length} file JavaScript lolos node --check.`);
-  for (const test of ['test_player_scoring.cjs','test_xi_assignment.cjs','test_tactical_search.cjs','test_match_alignment.cjs','test_economy_ota.cjs','test_ota_season_cap.cjs','test_ota_cache.cjs','test_fast_league.cjs','test_worker_responsiveness.cjs','test_drive_responsiveness.cjs','test_player_worker.cjs','test_cache_context.cjs','test_ota_precontract.cjs','test_ota_skill_adapt.cjs','test_skill_recommendations.cjs']) {
+  for (const test of ['test_player_scoring.cjs','test_xi_assignment.cjs','test_tactical_search.cjs','test_match_alignment.cjs','test_economy_ota.cjs','test_ticket_members.cjs','test_ota_season_cap.cjs','test_ota_cache.cjs','test_fast_league.cjs','test_worker_responsiveness.cjs','test_drive_responsiveness.cjs','test_player_worker.cjs','test_cache_context.cjs','test_ota_precontract.cjs','test_ota_skill_adapt.cjs','test_skill_recommendations.cjs']) {
     execFileSync(process.execPath, [path.join(REPO_ROOT, 'scripts', test)], { stdio: 'inherit' });
   }
 
@@ -144,6 +144,18 @@ function runStage2Engine(savePath) {
   const res1 = global.LFEngine.club.analyzeSave(save, db, {});
   const D = res1.data;
   const uid = D.meta.userId;
+  assert.deepStrictEqual(D.stadium.ticketSections,
+    global.LFEngine.economy.ticketSectionsDuringWork(uTeam, D.stadium.sections),
+    'kapasitas saat pembangunan harus diteruskan ke simulasi tiket');
+  assert.strictEqual(D.stadium.membersAttending, global.LFEngine.economy.ticketMembersAttending(D.member.cur_paying),
+    'jumlah anggota yang hadir harus diteruskan ke simulasi tiket');
+  if (D.stadium.membersAttending > 0) {
+    const withoutMembers = global.LFEngine.economy.simulateStadiumV9(
+      D.stadium.ticketSections, D.stadium.curMul, D.meta.fanConf, D.meta.division,
+      false, false, 0, { homeRepLvl: D.meta.repLevel, country: D.meta.country, kind: 'league', members: 0 });
+    assert(D.stadium.curSim.totalAtt >= withoutMembers.totalAtt,
+      'anggota tidak boleh menurunkan total keterisian stadion');
+  }
 
   // OTA computeTable receives the current stage's meta.tb, not the cup's
   // knockout tiebreak setting. Exercise the complete save-to-worker input.

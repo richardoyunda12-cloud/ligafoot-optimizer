@@ -545,10 +545,10 @@ function buildSimulatedFixture(opp, isHome, isKo, compKind = warSimCompKind) {
   if (isHome && Eng && Eng.economy && D.stadium && D.stadium.sections) {
     const euSet = (CFG && CFG.COUNTRY_GROUPS && CFG.COUNTRY_GROUPS[0]) || [];
     const region = euSet.includes(String(uCountry).toUpperCase()) ? 0 : 1;
-    const bp = Eng.economy.getBaseTicketPrices(D.meta.division || 1, k, repLv, uCountry, region);
+    const bp = Eng.economy.getBaseTicketPrices(D.meta.division ?? 1, k, repLv, uCountry, region);
     const occ = isKo ? 'sf' : 'normal';
     const tmb = D.stadium.ticketMulBy || {};
-    const usingPhase = Boolean(tmb[occ]);
+    const usingPhase = occ !== 'normal' && Boolean(tmb[occ]);
     const curM = usingPhase ? tmb[occ] : (D.stadium.curMul || { geral: 1, arquibancada: 1, cadeiras: 1, camarotes: 1 });
     const curP = {
       geral: Math.max(1, Math.round(bp.geral * curM.geral)),
@@ -559,14 +559,16 @@ function buildSimulatedFixture(opp, isHome, isKo, compKind = warSimCompKind) {
     const repDiff = Number(opp.rep || 50) - Number(D.meta.reputation || 50);
     const simOpts = {
       homeRepLvl: repLv,
+      members: D.stadium.membersAttending ?? 0,
       country: uCountry,
       region,
       kind: k,
       koStage: isKo ? 'sf' : null,
       isClassic,
     };
-    const opt = Eng.economy.optimizeTicketPricesV9(D.stadium.sections, D.meta.fanConf || 80, D.meta.division || 1, Boolean(isKo), isBig, repDiff, 70.5, simOpts);
-    const curSim = Eng.economy.simulateStadiumByPricesV9(D.stadium.sections, curP, D.meta.fanConf || 80, D.meta.division || 1, Boolean(isKo), isBig, repDiff, simOpts);
+    const ticketSections = D.stadium.ticketSections || D.stadium.sections;
+    const opt = Eng.economy.optimizeTicketPricesV9(ticketSections, D.meta.fanConf ?? 80, D.meta.division ?? 1, Boolean(isKo), isBig, repDiff, 70.5, simOpts);
+    const curSim = Eng.economy.simulateStadiumByPricesV9(ticketSections, curP, D.meta.fanConf ?? 80, D.meta.division ?? 1, Boolean(isKo), isBig, repDiff, { ...simOpts, rawMuls: curM });
     const diffs = [];
     const secNames = { geral: 'General', arquibancada: 'Stands', cadeiras: 'Seats', camarotes: 'Boxes' };
     ['geral', 'arquibancada', 'cadeiras', 'camarotes'].forEach(s => {
@@ -1370,7 +1372,7 @@ function renderWarRoomMatchCard(fx, isFirstOfficial) {
   const tktCopyStr = tkt ? `${tkt.prices.geral} · ${tkt.prices.arquibancada} · ${tkt.prices.cadeiras} · ${tkt.prices.camarotes}` : '';
   const tktBox = (lbl, optV, curV, mulV) => {
     const chg = Math.abs(optV - curV) >= 1;
-    const mulTxt = mulV !== undefined ? ` (${Number(mulV).toFixed(2)}x)` : '';
+    const mulTxt = mulV !== undefined ? ` (≈${Number(mulV).toFixed(3)}x)` : '';
     return `<div class="tkt-box ${chg ? 'changed' : ''}">
       <div class="c-muted" style="font-size:10px">${lbl}${mulTxt}</div>
       <div class="mono ${chg ? 'c-amber' : 'c-green'}" style="font-size:18px;font-weight:900">${optV}</div>

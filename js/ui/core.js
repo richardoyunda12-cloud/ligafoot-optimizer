@@ -130,7 +130,7 @@ function getSimBasePrices(kind = simCompKind) {
   if (window.LFEngine && LFEngine.economy && typeof LFEngine.economy.getBaseTicketPrices === 'function') {
     const country = (D.meta && D.meta.country) || 'OTHER';
     const repLv = (D.meta && D.meta.repLevel) !== undefined ? D.meta.repLevel : 3;
-    const div = (D.meta && D.meta.division) || 1;
+    const div = D.meta?.division ?? 1;
     const euSet = (D.cfg && D.cfg.COUNTRY_GROUPS && D.cfg.COUNTRY_GROUPS[0]) || [];
     const region = euSet.includes(String(country).toUpperCase()) ? 0 : 1;
     return LFEngine.economy.getBaseTicketPrices(div, kind || 'league', repLv, country, region);
@@ -138,24 +138,26 @@ function getSimBasePrices(kind = simCompKind) {
   return (D.stadium && D.stadium.basePrices) || { geral: 10, arquibancada: 15, cadeiras: 25, camarotes: 80 };
 }
 
-function simulateStadiumJS(prices, big, kind = simCompKind) {
+function simulateStadiumJS(prices, big, kind = simCompKind, rawMuls = null) {
   const k = kind || simCompKind || 'league';
   const bp = getSimBasePrices(k);
-  const secs = (D.stadium && D.stadium.sections) || { geral: 6000, arquibancada: 13000, cadeiras: 900, camarotes: 100 };
+  const secs = (D.stadium && (D.stadium.ticketSections || D.stadium.sections)) || { geral: 6000, arquibancada: 13000, cadeiras: 900, camarotes: 100 };
   if (window.LFEngine && LFEngine.economy && typeof LFEngine.economy.simulateStadiumByPricesV9 === 'function') {
     const country = (D.meta && D.meta.country) || 'OTHER';
     const euSet = (D.cfg && D.cfg.COUNTRY_GROUPS && D.cfg.COUNTRY_GROUPS[0]) || [];
     const region = euSet.includes(String(country).toUpperCase()) ? 0 : 1;
     const opts = {
       homeRepLvl: (D.meta && D.meta.repLevel) !== undefined ? D.meta.repLevel : 3,
+      members: D.stadium?.membersAttending ?? 0,
       country,
       region,
       kind: k,
+      rawMuls,
       koStage: big ? 'final' : null,
       isClassic: Boolean(big && k === 'league'),
     };
     const res = LFEngine.economy.simulateStadiumByPricesV9(
-      secs, prices, (D.meta && D.meta.fanConf) || 80, (D.meta && D.meta.division) || 1,
+      secs, prices, D.meta?.fanConf ?? 80, D.meta?.division ?? 1,
       Boolean(big && k !== 'league'), Boolean(big), big ? 1 : 0, opts
     );
     const out = {};
@@ -174,7 +176,9 @@ function simulateStadiumJS(prices, big, kind = simCompKind) {
     });
     return {
       totAtt: res.totalAtt,
+      totalCap: res.totalCap,
       totRev: res.totalRev,
+      totMembers: Object.values(res.bySector).reduce((sum, sector) => sum + (sector.memberSeats || 0), 0),
       fillPct: res.fillPct,
       crowdFull: res.homeMidBonus,
       sectors: out,
@@ -186,12 +190,13 @@ function simulateStadiumJS(prices, big, kind = simCompKind) {
 function optimalPricesJS(big, kind = simCompKind) {
   const k = kind || simCompKind || 'league';
   if (window.LFEngine && LFEngine.economy && typeof LFEngine.economy.optimizeTicketPricesV9 === 'function') {
-    const secs = (D.stadium && D.stadium.sections) || { geral: 6000, arquibancada: 13000, cadeiras: 900, camarotes: 100 };
+    const secs = (D.stadium && (D.stadium.ticketSections || D.stadium.sections)) || { geral: 6000, arquibancada: 13000, cadeiras: 900, camarotes: 100 };
     const country = (D.meta && D.meta.country) || 'OTHER';
     const euSet = (D.cfg && D.cfg.COUNTRY_GROUPS && D.cfg.COUNTRY_GROUPS[0]) || [];
     const region = euSet.includes(String(country).toUpperCase()) ? 0 : 1;
     const opts = {
       homeRepLvl: (D.meta && D.meta.repLevel) !== undefined ? D.meta.repLevel : 3,
+      members: D.stadium?.membersAttending ?? 0,
       country,
       region,
       kind: k,
@@ -199,7 +204,7 @@ function optimalPricesJS(big, kind = simCompKind) {
       isClassic: Boolean(big && k === 'league'),
     };
     const opt = LFEngine.economy.optimizeTicketPricesV9(
-      secs, (D.meta && D.meta.fanConf) || 80, (D.meta && D.meta.division) || 1,
+      secs, D.meta?.fanConf ?? 80, D.meta?.division ?? 1,
       Boolean(big && k !== 'league'), Boolean(big), big ? 1 : 0, 70.5, opts
     );
     return { ...opt.prices };

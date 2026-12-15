@@ -17,6 +17,10 @@
   const T = LF.tactics;
   const R = LF.roster;
 
+  function isTicketRunIn(roundsLeft) {
+    return roundsLeft !== null && roundsLeft !== undefined && roundsLeft < 5;
+  }
+
   // OTA 2026-12-11 isKeyPlayerOf: top-eight young players and young players
   // within six force of the best are protected from pre-contract approaches.
   function precontractKeyIds(roster, youngCfg = C.PRECONTRACT_YOUNG_KEY) {
@@ -83,7 +87,7 @@
     userXi, userSections, fanConf, userDiv, userRep, userRoster,
     activeFormation = '4-3-3', foreignCap = 7, userCountry = '',
     curTicketMul = null, ticketMulBy = null, staticDb = null,
-    activeFormationRaw = null
+    activeFormationRaw = null, ticketMembersAttending = 0
   ) {
     const matches = [];
     const seenKeys = new Set();
@@ -270,7 +274,7 @@
         else if (rnLow.includes('quartas') || rnLow.includes('quarter') || rnLow.includes('perempat')) { occasion = 'qf'; koStage = 'qf'; }
         else if (rnLow.includes('oitavas') || rnLow.includes('16')) { occasion = 'r16'; koStage = 'r16'; }
         else if (rnLow.includes('final') && !rnLow.includes('3º') && !rnLow.includes('terceiro') && !rnLow.includes('juara 3')) { occasion = 'final'; koStage = 'final'; }
-      } else if (fx.roundsLeft !== null && fx.roundsLeft <= 5 && ticketMeta.kind === 'league') {
+      } else if (isTicketRunIn(fx.roundsLeft) && ticketMeta.kind === 'league') {
         occasion = 'runin';
       }
 
@@ -310,7 +314,7 @@
       let ticketRec = null;
       if (fx.isHome && !fx.neutral) {
         const fxBasePrices = E.getBaseTicketPrices(userDiv, ticketMeta.kind, userRepLv, userCountry, ticketMeta.region);
-        const hasPhasePreset = Object.prototype.hasOwnProperty.call(tmbMap, occasion);
+        const hasPhasePreset = occasion !== 'normal' && Boolean(tmbMap[occasion] && typeof tmbMap[occasion] === 'object');
         const fxMuls = hasPhasePreset ? U.normalizeTicketMul(tmbMap[occasion]) : curMuls;
         const fxCurPrices = {};
         for (const s of sectorKeys) {
@@ -318,6 +322,7 @@
         }
         const simOpts = {
           homeRepLvl: userRepLv,
+          members: ticketMembersAttending,
           country: userCountry,
           region: ticketMeta.region,
           kind: ticketMeta.kind,
@@ -325,7 +330,7 @@
           isClassic: fx.classic,
         };
         const opt = E.optimizeTicketPricesV9(userSections, fanConf, userDiv, isKo, isBig, repLvlDiff, 70.5, simOpts);
-        const curSimFx = E.simulateStadiumByPricesV9(userSections, fxCurPrices, fanConf, userDiv, isKo, isBig, repLvlDiff, simOpts);
+        const curSimFx = E.simulateStadiumByPricesV9(userSections, fxCurPrices, fanConf, userDiv, isKo, isBig, repLvlDiff, { ...simOpts, rawMuls: fxMuls });
         const diffs = [];
         for (const s of sectorKeys) {
           if (Math.abs(opt.prices[s] - fxCurPrices[s]) >= 1) {
@@ -1067,6 +1072,7 @@
   }
 
   LF.scout = {
+    isTicketRunIn,
     precontractKeyIds,
     resolveRoundsLeftFromWorld,
     extractUpcomingMatches,

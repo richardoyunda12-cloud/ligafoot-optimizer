@@ -18,7 +18,7 @@
     DB_ID: '01a273a4-db27',
     STATIC_DB: 'static_db_v27',
     STATIC_DB_META: 'static_db_meta_v27',
-    LAST_DASHBOARD: 'last_dashboard_v33',
+    LAST_DASHBOARD: 'last_dashboard_v34',
     HISTORY: 'history_snapshots_v1',
   };
 
