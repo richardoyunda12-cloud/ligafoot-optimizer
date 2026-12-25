@@ -187,8 +187,10 @@ function simulateStadiumJS(prices, big, kind = simCompKind, rawMuls = null) {
   return { totAtt: 0, totRev: 0, fillPct: 0, crowdFull: false, sectors: { geral: { cap: 0, bp: bp.geral, p: bp.geral, mul: 1, att: 0, fillPct: 0, rev: 0 }, arquibancada: { cap: 0, bp: bp.arquibancada, p: bp.arquibancada, mul: 1, att: 0, fillPct: 0, rev: 0 }, cadeiras: { cap: 0, bp: bp.cadeiras, p: bp.cadeiras, mul: 1, att: 0, fillPct: 0, rev: 0 }, camarotes: { cap: 0, bp: bp.camarotes, p: bp.camarotes, mul: 1, att: 0, fillPct: 0, rev: 0 } } };
 }
 
-function optimalPricesJS(big, kind = simCompKind) {
+function optimalPricesJS(big, kind = simCompKind, goal = null) {
   const k = kind || simCompKind || 'league';
+  const g = goal || (typeof simTicketGoal !== 'undefined' ? simTicketGoal : 'fill_70');
+  const minFill = g === 'max_rev' ? 0 : (g === 'fill_80' ? 80 : 70.5);
   if (window.LFEngine && LFEngine.economy && typeof LFEngine.economy.optimizeTicketPricesV9 === 'function') {
     const secs = (D.stadium && (D.stadium.ticketSections || D.stadium.sections)) || { geral: 6000, arquibancada: 13000, cadeiras: 900, camarotes: 100 };
     const country = (D.meta && D.meta.country) || 'OTHER';
@@ -205,7 +207,7 @@ function optimalPricesJS(big, kind = simCompKind) {
     };
     const opt = LFEngine.economy.optimizeTicketPricesV9(
       secs, D.meta?.fanConf ?? 80, D.meta?.division ?? 1,
-      Boolean(big && k !== 'league'), Boolean(big), big ? 1 : 0, 70.5, opts
+      Boolean(big && k !== 'league'), Boolean(big), big ? 1 : 0, minFill, opts
     );
     return { ...opt.prices };
   }
@@ -1117,6 +1119,7 @@ function openPlayerDrawer(kind, id) {
           return `<div class="drawer-kv"><span>Est. Capai PotCap</span><span class="mono c-green">🏋️ ${trTxt} <span class="c-muted">· Tanpa Slot ${nrTxt}</span></span></div>`;
         })()}
         <div class="drawer-kv"><span>Skill &amp; Stacking</span><span class="badge ${r[11] ? 'b-crit' : 'b-good'}" title="Bonus sektor dasar posisi ini. Skill +0% di sektor utama bisa tetap berguna situasional (mis. CRU crossing/korner, VEL sprint, PAS assist).">${fmtSkills(r[8], r[9])} (+${r[10]}%)</span></div>
+        ${(it && it.styleFit && it.styleFit.hasSkillReq) ? `<div class="drawer-kv"><span>Kecocokan Playstyle (${esc(it.styleFit.styleLabel)})</span><span><b class="mono">${Number(it.styleFit.beforeFit || 1).toFixed(2)}× → ${Number(it.styleFit.afterFit || 1).toFixed(2)}×</b> <span class="badge ${it.styleFit.tone === 'good' ? 'b-good' : (it.styleFit.tone === 'warn' ? 'b-warn' : (it.styleFit.candidateMatches ? 'b-info' : 'b-muted'))}">${it.styleFit.deltaFitPct > 0 ? `+${it.styleFit.deltaFitPct}%` : (it.styleFit.deltaFitPct < 0 ? `${it.styleFit.deltaFitPct}%` : (it.styleFit.candidateMatches ? (it.styleFit.saturatedAfter ? 'Cocok (Maks 1.20×)' : 'Cocok skill') : 'Netral'))}</span></span></div>` : ''}
         <div class="drawer-kv"><span>Sisa Kontrak</span><b class="mono ${flags.includes('BOSMAN') ? 'c-green' : ''}">${r[15]} hari ${flags.includes('BOSMAN') ? '(BOSMAN 0€ · Tanpa freeNoSale!)' : (flags.includes('KEY_LOCK') && r[15] <= 180 ? '(≤180h · Terkunci KEY_LOCK)' : (r[15] <= 180 ? '(≤180h · EXP6: Pra-kontrak belum buka/menolak pindah)' : ''))}</b></div>
       </div>
       <div class="drawer-sec">
@@ -1155,6 +1158,26 @@ function openPlayerDrawer(kind, id) {
         <div class="drawer-kv"><span>Net Kas (Beli - Jual)</span><b class="mono">${sw.netCost <= 0 ? '+' + fmtM(-sw.netCost) : '-' + fmtM(sw.netCost)}</b></div>
         <div class="c-muted" style="font-size:11px;margin-top:4px">${esc(sw.reason)}</div>
       </div>` : ''}
+      ${(() => {
+        const scMod = window.LFEngine && LFEngine.scout;
+        if (!scMod || typeof scMod.compareRecruitmentPaths !== 'function') return '';
+        const paths = scMod.compareRecruitmentPaths({
+          name: r[0], pos: r[1], age: r[2], force: r[5], potCap: r[7],
+          estBuy: it ? it.estBuy : r[14], netCostIfSwap: it ? it.netCostIfSwap : r[14],
+          contractDays: r[15], flags, isBosman: Boolean(it && it.isBosman), swap: sw,
+        }, {
+          bTeamRoster: (D && D.bTeamInfo && D.bTeamInfo.roster) || [],
+          youth: (D && D.youth) || [],
+          preContractStatus: D && D.meta && D.meta.preContractStatus,
+        });
+        return `<div class="drawer-sec">
+          <h3>🛤️ Perbandingan 3 Jalur</h3>
+          <div class="drawer-kv"><span>1. Beli Sekarang</span><b class="mono">${fmtM(paths.buyNow.cost)} <span class="c-muted">(${esc(paths.buyNow.summary)})</span></b></div>
+          <div class="drawer-kv"><span>2. Tim B / Akademi (0€)</span><span class="mono">${paths.internalZero.available ? `<b class="c-green">${esc(paths.internalZero.name)}</b> (${esc(paths.internalZero.source)} · F${paths.internalZero.force}→${paths.internalZero.potCap})` : `<span class="c-muted">${esc(paths.internalZero.note)}</span>`}</span></div>
+          <div class="drawer-kv"><span>3. Tunggu Bosman (0€)</span><span class="mono ${paths.waitBosman.availableNow ? 'c-green' : (paths.waitBosman.blocked ? 'c-amber' : 'c-sky')}">${esc(paths.waitBosman.statusText)}</span></div>
+          <div class="c-muted" style="font-size:11px;margin-top:4px">${esc(paths.caveat)}</div>
+        </div>`;
+      })()}
       <div class="pill-row mt-12">
         <button class="star-btn ${isShortlisted(r[19]) ? 'pinned' : ''}" style="padding:7px 11px;font-size:13px" onclick="toggleShortlist('${pidJs}')">${isShortlisted(r[19]) ? '★ Shortlisted' : '☆ Shortlist'}</button>
         <button class="btn ${inC ? 'btn-amber' : 'btn-green'}" style="flex:1" onclick="toggleCartIn('${pidJs}', ${r[15] <= 180 ? 'true' : 'false'});openPlayerDrawer('scout','${pidJs}')">${inC ? (cartInBosman[r[19]] ? '✓ Bosman 0€' : '✓ Di Cart Beli') : (r[15] <= 180 ? '🆓 + Bosman 0€' : '+ Beli Saja')}</button>

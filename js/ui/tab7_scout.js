@@ -2,6 +2,127 @@
 let scoutPageLimit = 30;
 let cartBenchOppId = 'AUTO_NEXT';
 let bpShowAll = false;
+let spendBudgetProfile = 'normal';
+
+function getActivePlannedPlayStyle() {
+  const snap = typeof getLatestMcSnapshot === 'function' ? getLatestMcSnapshot() : null;
+  if (snap && snap.best && (snap.best.bestStyle || snap.best.playStyle)) {
+    return snap.best.bestStyle || snap.best.playStyle;
+  }
+  return (D && D.meta && D.meta.playStyle) || 'Balanced';
+}
+
+function computeCurrentSpendableBudget(profile = spendBudgetProfile) {
+  const eco = window.LFEngine && LFEngine.economy;
+  if (!eco || typeof eco.estimateSpendableBudget !== 'function' || !D) return null;
+  const m = D.meta || {};
+  const cf = D.cashflow || {};
+  const monthlyExpense = Math.max(0, Number(cf.estCurrentExpense !== undefined ? cf.estCurrentExpense : (cf.monthlyExpense || 0)));
+  const monthlyNet = Number(cf.estCurrentNet !== undefined ? cf.estCurrentNet : (cf.monthlyNet || 0));
+  const cal = Array.isArray(D.cashflowCalendar) ? D.cashflowCalendar.slice(0, 6) : [];
+  let installments6m = 0;
+  let bankLoanDue6m = 0;
+  if (cal.length) {
+    cal.forEach(c => {
+      installments6m += Math.max(0, Number(c.transferOut || c.installmentOut || 0));
+      bankLoanDue6m += Math.max(0, Number(c.loanDue || 0));
+    });
+  } else {
+    installments6m = Math.max(0, Number(cf.transferDebtParcel || 0)) * 6;
+    bankLoanDue6m = Math.max(0, Math.round(Number(m.bankLoan || 0) * 0.25));
+  }
+  const urgentRenew = (D.roster || []).filter(p => p && p.contractDays <= 59 && !p.loanedFrom);
+  const urgentRenewWageSum = urgentRenew.reduce((s, p) => s + Math.max(0, Number(p.salary || 0)), 0);
+  return eco.estimateSpendableBudget({
+    budget: m.budget || 0,
+    monthlyExpense,
+    monthlyNet,
+    installments6m,
+    bankLoanDue6m,
+    urgentRenewWageSum,
+    urgentRenewCount: urgentRenew.length,
+  }, profile);
+}
+
+function renderSpendableBudgetCardHtml() {
+  const est = computeCurrentSpendableBudget(spendBudgetProfile);
+  if (!est) return '';
+  const profs = [
+    ['conservative', 'Konservatif'],
+    ['normal', 'Normal'],
+    ['aggressive', 'Agresif'],
+  ];
+  return `
+    <div style="background:var(--bg2);border:1px solid var(--border);border-radius:10px;padding:10px 12px">
+      <div class="flex-between" style="gap:8px;flex-wrap:wrap;align-items:center">
+        <div style="min-width:0">
+          <div style="font-size:11.5px;color:var(--muted);font-weight:700">Perkiraan Anggaran Belanja (${esc(est.profileLabel)})</div>
+          <div class="mono c-green" style="font-size:20px;font-weight:900;line-height:1.2;margin-top:2px">${fmtM(est.estimatedSpendable)}</div>
+        </div>
+        <div style="display:flex;gap:5px;flex-wrap:wrap">
+          ${profs.map(([k, lbl]) => `<button type="button" class="btn btn-sm ${est.profile === k ? 'btn-green' : ''}" onclick="setSpendBudgetProfile('${k}')">${lbl}</button>`).join('')}
+        </div>
+      </div>
+      <div class="c-muted mono" style="font-size:11px;margin-top:6px;line-height:1.4">
+        Kas saat ini <b>${fmtM(est.currentBudget)}</b> − Cadangan kas <b>${fmtM(est.reserveCash)}</b> − Kewajiban diketahui <b>${fmtM(est.knownObligations)}</b>${est.urgentRenewCount ? ` (${est.urgentRenewCount} kontrak ≤59h)` : ''}
+      </div>
+      <div class="c-muted" style="font-size:11px;margin-top:4px;line-height:1.4">${esc(est.disclaimer)}</div>
+    </div>`;
+}
+
+function setSpendBudgetProfile(prof) {
+  spendBudgetProfile = ['conservative', 'normal', 'aggressive'].includes(prof) ? prof : 'normal';
+  const html = renderSpendableBudgetCardHtml();
+  const el7 = document.getElementById('t7-budget-card');
+  if (el7) el7.innerHTML = html;
+  const el6 = document.getElementById('t6-budget-card');
+  if (el6) el6.innerHTML = html;
+}
+
+function renderPositionThreePathsBannerHtml(focusPos, items) {
+  const pos = String(focusPos || '').toUpperCase();
+  const scMod = window.LFEngine && LFEngine.scout;
+  if (!pos || !scMod || typeof scMod.compareRecruitmentPaths !== 'function') return '';
+  const posItems = (Array.isArray(items) ? items : []).filter(it => it && it.r && String(it.r[1] || '').toUpperCase() === pos);
+  const topBuy = posItems[0] || null;
+  const topBos = posItems.find(it => it.isBosman || String(it.flags || '').includes('FREE')) || null;
+  const refCand = topBuy
+    ? {
+        name: topBuy.r[0], pos, age: topBuy.r[2], force: topBuy.r[5], potCap: topBuy.r[7],
+        estBuy: topBuy.estBuy, netCostIfSwap: topBuy.netCostIfSwap,
+        contractDays: topBuy.r[15], flags: topBuy.flags, isBosman: topBuy.isBosman, swap: topBuy.swap,
+      }
+    : { name: fmtPos(pos), pos, age: 22, force: 70, potCap: 90, estBuy: 0, contractDays: 365, flags: '' };
+  const cmp = scMod.compareRecruitmentPaths(refCand, {
+    bTeamRoster: (D && D.bTeamInfo && D.bTeamInfo.roster) || [],
+    youth: (D && D.youth) || [],
+    preContractStatus: D && D.meta && D.meta.preContractStatus,
+  });
+  const bosBest = topBos
+    ? `<b>${esc(topBos.r[0])}</b> (F${topBos.r[5]}→${topBos.r[7]}, 0€*)`
+    : (cmp.waitBosman.statusText || 'Belum ada kandidat Bosman terbuka');
+  return `
+    <details class="glossary-inline" style="margin-top:6px;padding:7px 10px">
+      <summary style="font-size:11.5px;font-weight:700">🛤️ Perbandingan 3 Jalur Posisi ${esc(fmtPos(pos))}: Beli Sekarang vs Tim B / Akademi (0€) vs Bosman ▼</summary>
+      <div class="grid g3" style="gap:8px;margin-top:6px;font-size:11.5px">
+        <div style="background:var(--bg2);border:1px solid var(--border);border-radius:8px;padding:7px 9px">
+          <div class="c-amber" style="font-weight:700">1. Beli Sekarang</div>
+          <div>${topBuy ? `<b>${esc(topBuy.r[0])}</b> (F${topBuy.r[5]}→${topBuy.r[7]}) · <b class="mono">${fmtM(topBuy.estBuy)}</b>` : 'Belum ada target filter'}</div>
+          <div class="c-muted" style="font-size:11px">${topBuy ? esc(cmp.buyNow.summary) : 'Sesuaikan filter untuk melihat target beli.'}</div>
+        </div>
+        <div style="background:var(--bg2);border:1px solid var(--border);border-radius:8px;padding:7px 9px">
+          <div class="c-green" style="font-weight:700">2. Internal Tim B / Akademi (0€)</div>
+          <div>${cmp.internalZero.available ? `<b>${esc(cmp.internalZero.name)}</b> (${esc(cmp.internalZero.source)}, F${cmp.internalZero.force}→${cmp.internalZero.potCap})` : 'Belum tersedia'}</div>
+          <div class="c-muted" style="font-size:11px">${cmp.internalZero.available ? 'Gratis tanpa biaya transfer &amp; bebas kuota transfer.' : esc(cmp.internalZero.note)}</div>
+        </div>
+        <div style="background:var(--bg2);border:1px solid var(--border);border-radius:8px;padding:7px 9px">
+          <div class="c-sky" style="font-weight:700">3. Tunggu Bosman (0€)</div>
+          <div>${bosBest}</div>
+          <div class="c-muted" style="font-size:11px">${esc(cmp.caveat)}</div>
+        </div>
+      </div>
+    </details>`;
+}
 
 function toggleBpShowAll() {
   bpShowAll = !bpShowAll;
@@ -399,6 +520,15 @@ function enrichScoutRow(r, cm) {
   const scFnE = window.LFEngine && window.LFEngine.utils && window.LFEngine.utils.sameCountry;
   const isForeign = Boolean(hc && r[4] && (scFnE ? !scFnE(r[4], hc) : r[4] !== hc));
   const swap = findBestReplacement(r, cm);
+  const scMod = window.LFEngine && window.LFEngine.scout;
+  const styleFit = (scMod && typeof scMod.evaluateScoutPlayStyleFit === 'function')
+    ? scMod.evaluateScoutPlayStyleFit(
+        { id: r[19], pos: r[1], s1: r[8], s2: r[9] },
+        getActivePlannedPlayStyle(),
+        (D.bestXi && D.bestXi.xi) || [],
+        swap ? swap.p.id : null
+      )
+    : null;
 
   const remCash = cm.projBudget;
   const netCostIfSwap = swap ? swap.netCost : estBuy;
@@ -430,7 +560,7 @@ function enrichScoutRow(r, cm) {
 
   return {
     r, flags, isBosman, estBuy, sal3y, estResale, projGain, estProfit, roiPct, netFlip, netProfit, netRoiPct,
-    fillsHole, isForeign, swap, affordCode, netCostIfSwap, dp25, inst12, inst24, instCap,
+    fillsHole, isForeign, swap, styleFit, affordCode, netCostIfSwap, dp25, inst12, inst24, instCap,
     upgradeScore: +upgradeScore.toFixed(1),
     smartScore,
   };
@@ -1535,12 +1665,25 @@ function renderScout() {
 
   const items = getFilteredScout();
   document.getElementById('t7-cnt').textContent = items.length + ' target';
+  const budEl = document.getElementById('t7-budget-card');
+  if (budEl) budEl.innerHTML = renderSpendableBudgetCardHtml();
+
   const bannerEl = document.getElementById('t7-scout-banner');
   if (bannerEl) {
     const ps = D.meta && D.meta.preContractStatus;
-    bannerEl.innerHTML = scoutPreset === 'BOSMAN'
-      ? renderBosmanWindowNotice(ps)
-      : '';
+    const activeStyle = getActivePlannedPlayStyle();
+    const stLabels = (window.LFEngine && LFEngine.config && LFEngine.config.PLAY_STYLE_LABELS) || {};
+    const stLbl = stLabels[activeStyle] || activeStyle;
+    const focusPos = scoutPosSet.size === 1
+      ? Array.from(scoutPosSet)[0]
+      : (((document.getElementById('s-pos') || {}).value) || (D.holePositions && D.holePositions[0]) || '');
+    const bosHtml = scoutPreset === 'BOSMAN' ? renderBosmanWindowNotice(ps) : '';
+    const styleLine = `<div style="font-size:11.5px;margin-bottom:4px;display:flex;flex-wrap:wrap;gap:6px;align-items:center">
+      <span class="badge b-info">Playstyle acuan: ${esc(stLbl)}</span>
+      <span class="c-muted">Badge <code>StyleFit</code> menghitung dampak skill kandidat terhadap playstyle tim saat ini.</span>
+    </div>`;
+    const pathsHtml = focusPos ? renderPositionThreePathsBannerHtml(focusPos, items) : '';
+    bannerEl.innerHTML = `${bosHtml}${styleLine}${pathsHtml}`;
   }
   const show = items.slice(0, scoutPageLimit);
 
@@ -1620,7 +1763,7 @@ function renderScout() {
             ? `<div class="c-muted" style="font-size:10px" title="Slot Latihan + Main Rutin: ${eta.train.peakAge}th (${eta.train.years} msm) · Tanpa Slot: ${eta.normal.reached ? eta.normal.peakAge + 'th' : 'F' + eta.normal.endForce}">⏱ Cap ~${eta.train.peakAge}th (${eta.train.years} msm)</div>`
             : `<div class="c-muted" style="font-size:10px" title="Maks sebelum usia turun @${decAge}th">⏱ Max F${eta.train.endForce} @${decAge}th</div>`;
         })()}
-        <div><span class="badge ${r[11] ? 'b-crit' : 'b-muted'}" title="${r[10] === 0 ? 'Bonus sektor dasar +0% untuk posisi ini (CRU/PAS tidak masuk rumus sektor DEF; hanya DES/MAR/CAB/VEL yang memberi +%). Tetap berguna untuk crossing/korner/assist.' : 'Bonus stacking sektor pada posisi alami'}">${fmtSkills(r[8], r[9])} (+${r[10]}%)</span></div>
+        <div><span class="badge ${r[11] ? 'b-crit' : 'b-muted'}" title="${r[10] === 0 ? 'Bonus sektor dasar +0% untuk posisi ini (CRU/PAS tidak masuk rumus sektor DEF; hanya DES/MAR/CAB/VEL yang memberi +%). Tetap berguna untuk crossing/korner/assist.' : 'Bonus stacking sektor pada posisi alami'}">${fmtSkills(r[8], r[9])} (+${r[10]}%)</span>${(it.styleFit && it.styleFit.badgeText) ? ` <span class="badge ${it.styleFit.tone === 'good' ? 'b-good' : (it.styleFit.tone === 'warn' ? 'b-warn' : 'b-info')}" title="Playstyle ${esc(it.styleFit.styleLabel)}: Fit ${Number(it.styleFit.beforeFit || 1).toFixed(2)}× → ${Number(it.styleFit.afterFit || 1).toFixed(2)}×">${esc(it.styleFit.badgeText)}</span>` : ''}</div>
       </td>
       <td class="mono">
         <b title="${(it.flags || '').includes('EXP6') ? 'EXP6: sisa kontrak ≤180d tapi pra-kontrak belum buka/menolak pindah, sehingga Est. Beli tetap harga tebus normal.' : ''}">${it.isBosman ? '<span class="c-green">0€*</span>' : fmtM(it.estBuy)}</b> ${fitBadge}

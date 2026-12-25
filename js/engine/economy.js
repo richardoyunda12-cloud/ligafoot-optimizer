@@ -1679,6 +1679,43 @@
     };
   }
 
+  function estimateSpendableBudget(ctx = {}, profile = 'normal') {
+    const PROFILES = {
+      conservative: { label: 'Konservatif', reserveMonths: 3.0, obligationFactor: 1.0, renewBonusMonths: 2.0 },
+      normal: { label: 'Normal', reserveMonths: 1.5, obligationFactor: 0.6, renewBonusMonths: 1.0 },
+      aggressive: { label: 'Agresif', reserveMonths: 0.5, obligationFactor: 0.25, renewBonusMonths: 0.5 },
+    };
+    const key = PROFILES[profile] ? profile : 'normal';
+    const cfg = PROFILES[key];
+    const budget = U.safeNum(ctx.budget, 0);
+    const monthlyExpense = Math.max(0, U.safeNum(ctx.monthlyExpense, 0));
+    const monthlyNet = U.safeNum(ctx.monthlyNet, 0);
+    const installments6m = Math.max(0, U.safeNum(ctx.installments6m, 0));
+    const bankLoanDue6m = Math.max(0, U.safeNum(ctx.bankLoanDue6m, 0));
+    const urgentRenewWageSum = Math.max(0, U.safeNum(ctx.urgentRenewWageSum, 0));
+    const urgentRenewCount = U.safeInt(ctx.urgentRenewCount, 0);
+
+    const reserveCash = Math.round(monthlyExpense * cfg.reserveMonths);
+    const deficitBuffer = monthlyNet < 0 ? Math.round(Math.abs(monthlyNet) * cfg.reserveMonths) : 0;
+    const knownObligations = Math.round(
+      (installments6m + bankLoanDue6m) * cfg.obligationFactor
+      + urgentRenewWageSum * cfg.renewBonusMonths
+      + deficitBuffer
+    );
+    const estimatedSpendable = Math.max(0, Math.round(budget - reserveCash - knownObligations));
+    return {
+      profile: key,
+      profileLabel: cfg.label,
+      currentBudget: Math.round(budget),
+      reserveCash,
+      knownObligations,
+      deficitBuffer,
+      urgentRenewCount,
+      estimatedSpendable,
+      disclaimer: 'Belum termasuk: biaya yang datanya belum tersedia atau keputusan yang belum dibuat (bonus kontrak khusus, klausul rilis mendadak, atau rencana belanja tambahan).',
+    };
+  }
+
   LF.economy = {
     ticketMembersAttending,
     ticketSectionsDuringWork,
@@ -1711,5 +1748,6 @@
     buildCashflowPayload,
     auditTicketPresets,
     buildCashflowCalendar12m,
+    estimateSpendableBudget,
   };
 })(typeof window !== 'undefined' ? window : globalThis);

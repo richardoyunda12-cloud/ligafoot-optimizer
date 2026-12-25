@@ -1071,6 +1071,197 @@
     return out.sort((a, b) => b.avgScore - a.avgScore);
   }
 
+  function evaluateScoutPlayStyleFit(candidate, playStyleKey, xiEntries = [], replacedPlayerId = null) {
+    const cand = candidate || {};
+    const pos = String(cand.pos || '').toUpperCase();
+    const s1 = String(cand.s1 || cand.skill1 || '').toUpperCase();
+    const s2 = String(cand.s2 || cand.skill2 || '').toUpperCase();
+    const candObj = { id: cand.id || '__cand', pos, s1, s2 };
+    const key = T.normalizeStyleKey(playStyleKey || 'balanced');
+    const label = T.styleDisplayLabel(key);
+    const entries = Array.isArray(xiEntries) ? xiEntries : [];
+    const baseList = entries
+      .map(it => {
+        const p = (it && (it.player || it.p)) || it;
+        if (!p) return null;
+        return {
+          id: p.id || (it && it.id) || '',
+          pos: String(p.pos || (it && it.pos) || '').toUpperCase(),
+          s1: p.s1 || p.skill1 || '',
+          s2: p.s2 || p.skill2 || '',
+          score: U.safeNum(it && (it.effForce ?? it.score ?? it.force), U.safeNum(p.effForce ?? p.force, 50)),
+        };
+      })
+      .filter(Boolean);
+
+    let afterList = baseList.slice();
+    if (baseList.length) {
+      let repIdx = replacedPlayerId ? baseList.findIndex(x => x.id === replacedPlayerId) : -1;
+      if (repIdx < 0) {
+        let bestScore = Infinity;
+        baseList.forEach((x, idx) => {
+          if (x.pos === pos && x.score < bestScore) { bestScore = x.score; repIdx = idx; }
+        });
+      }
+      if (repIdx < 0 && pos !== 'G') {
+        let bestScore = Infinity;
+        baseList.forEach((x, idx) => {
+          if (x.pos !== 'G' && x.score < bestScore) { bestScore = x.score; repIdx = idx; }
+        });
+      }
+      if (repIdx >= 0) afterList[repIdx] = candObj;
+    }
+
+    const cfg = C.STYLE_EFFECTS && C.STYLE_EFFECTS[key];
+    if (cfg) {
+      const beforeFx = baseList.length ? T.styleFx(key, baseList) : { fit: 1.0, matchRatio: 0, label };
+      const afterFx = afterList.length ? T.styleFx(key, afterList) : beforeFx;
+      const candMatches = pos !== 'G' && cfg.skills.some(sk => s1 === sk || s2 === sk);
+      const deltaFitPct = U.roundTo((afterFx.fit - beforeFx.fit) * 100, 1);
+      const styleLbl = beforeFx.label || label;
+      let badgeText = '';
+      if (deltaFitPct > 0) badgeText = `${styleLbl} +${deltaFitPct}%`;
+      else if (deltaFitPct < 0) badgeText = `${styleLbl} ${deltaFitPct}%`;
+      else if (candMatches) badgeText = `${styleLbl} ✓`;
+      return {
+        styleKey: key,
+        styleLabel: styleLbl,
+        hasSkillReq: true,
+        candidateMatches: candMatches,
+        requiredSkills: cfg.skills.slice(),
+        beforeFit: beforeFx.fit,
+        afterFit: afterFx.fit,
+        maxFit: cfg.fit[1],
+        deltaFitPct,
+        saturatedBefore: beforeFx.matchRatio >= cfg.fit[2],
+        saturatedAfter: afterFx.matchRatio >= cfg.fit[2],
+        tone: deltaFitPct > 0 ? 'good' : (deltaFitPct < 0 ? 'warn' : (candMatches ? 'info' : 'muted')),
+        badgeText,
+      };
+    }
+
+    if (key === 'counter') {
+      const candMatches = (s1 === 'VEL' || s2 === 'VEL') && !['G', 'ZD', 'ZE', 'LD', 'LE'].includes(pos);
+      return {
+        styleKey: 'counter',
+        styleLabel: 'Counter-Attack',
+        hasSkillReq: true,
+        candidateMatches: candMatches,
+        requiredSkills: ['VEL'],
+        beforeFit: 1.0,
+        afterFit: 1.0,
+        maxFit: 1.0,
+        deltaFitPct: 0,
+        saturatedBefore: false,
+        saturatedAfter: false,
+        tone: candMatches ? 'info' : 'muted',
+        badgeText: candMatches ? 'Counter (VEL ✓)' : '',
+      };
+    }
+
+    return {
+      styleKey: key,
+      styleLabel: label,
+      hasSkillReq: false,
+      candidateMatches: false,
+      requiredSkills: [],
+      beforeFit: 1.0,
+      afterFit: 1.0,
+      maxFit: 1.0,
+      deltaFitPct: 0,
+      saturatedBefore: false,
+      saturatedAfter: false,
+      tone: 'muted',
+      badgeText: '',
+    };
+  }
+
+  function compareRecruitmentPaths(candidate, ctx = {}) {
+    const c = candidate || {};
+    const pos = String(c.pos || '').toUpperCase();
+    const cForce = U.safeInt(c.force, 0);
+    const cPotCap = U.safeInt(c.potCap, cForce);
+    const estBuy = U.safeNum(c.estBuy, 0);
+    const netCost = U.safeNum(c.netCostIfSwap !== undefined ? c.netCostIfSwap : estBuy, estBuy);
+
+    const buyNow = {
+      label: 'Beli Sekarang',
+      cost: estBuy,
+      netCost,
+      deltaEff: c.swap ? U.roundTo(c.swap.deltaEff, 1) : null,
+      summary: c.swap
+        ? `Swap ${c.swap.p.name} (ΔEff ${c.swap.deltaEff >= 0 ? '+' : ''}${c.swap.deltaEff})`
+        : `Tebus langsung (F${cForce}→${cPotCap})`,
+    };
+
+    const internalCands = [];
+    for (const bp of (Array.isArray(ctx.bTeamRoster) ? ctx.bTeamRoster : [])) {
+      if (!bp || String(bp.pos || '').toUpperCase() !== pos || bp.injured) continue;
+      const bf = U.safeInt(bp.force, 0);
+      const bc = U.safeInt(bp.potCap, bf);
+      internalCands.push({ name: bp.name, source: 'Tim B', force: bf, potCap: bc, score: bf * 1.15 + bc * 0.3 });
+    }
+    for (const y of (Array.isArray(ctx.youth) ? ctx.youth : [])) {
+      if (!y || String(y.pos || '').toUpperCase() !== pos) continue;
+      const yf = U.safeInt(y.promoForceMin ?? y.force, 0);
+      const yc = U.safeInt(y.estPotCap ?? y.potCap, yf);
+      internalCands.push({ name: y.name, source: 'Akademi', force: yf, potCap: yc, score: yf + yc * 0.35 });
+    }
+    internalCands.sort((a, b) => (b.score - a.score) || (b.force - a.force) || (b.potCap - a.potCap));
+    const bestInt = internalCands[0] || null;
+    const internalZero = bestInt
+      ? {
+          label: 'Tim B / Akademi (0€)',
+          available: true,
+          cost: 0,
+          name: bestInt.name,
+          source: bestInt.source,
+          force: bestInt.force,
+          potCap: bestInt.potCap,
+          deltaVsCandidate: bestInt.force - cForce,
+        }
+      : {
+          label: 'Tim B / Akademi (0€)',
+          available: false,
+          cost: 0,
+          note: 'Belum ada pelapis posisi ini di Tim B / Akademi.',
+        };
+
+    const flags = String(c.flags || '');
+    const contractDays = U.safeInt(c.contractDays, 365);
+    const isFree = flags.includes('FREE');
+    const isBosman = Boolean(c.isBosman || flags.includes('BOSMAN'));
+    const isKeyLock = flags.includes('KEY_LOCK');
+    const isRefuse = /REFUSE_/.test(flags);
+    const daysToWindow = Math.max(0, contractDays - 180);
+    const statusText = isFree
+      ? 'Tersedia Gratis (Free Agent)'
+      : (isBosman
+        ? 'Tersedia Pra-Kontrak 0€ sekarang'
+        : (isKeyLock
+          ? 'Terkunci KEY_LOCK (tidak bisa pra-kontrak normal)'
+          : (isRefuse
+            ? 'Penolakan klub/reputasi terdeteksi'
+            : (contractDays <= 180
+              ? 'Kontrak ≤180h tapi window/aturan belum terbuka (EXP6)'
+              : `Masuk jendela ≤180h dalam ~${daysToWindow} hari`))));
+    const waitBosman = {
+      label: 'Tunggu Bosman (0€)',
+      cost: 0,
+      availableNow: isFree || isBosman,
+      blocked: Boolean(isKeyLock || isRefuse),
+      daysToWindow,
+      statusText,
+    };
+
+    return {
+      buyNow,
+      internalZero,
+      waitBosman,
+      caveat: 'Catatan Bosman: kelayakan pra-kontrak bergantung pada window liga, reputasi klub, dan aturan kunci pemain (Top-3 / usia ≤23 / KEY_LOCK) sehingga tidak selalu tersedia 100% saat diklik di game.',
+    };
+  }
+
   LF.scout = {
     isTicketRunIn,
     precontractKeyIds,
@@ -1078,5 +1269,7 @@
     extractUpcomingMatches,
     buildGlobalScoutPool,
     extractSimOpponents,
+    evaluateScoutPlayStyleFit,
+    compareRecruitmentPaths,
   };
 })(typeof window !== 'undefined' ? window : globalThis);

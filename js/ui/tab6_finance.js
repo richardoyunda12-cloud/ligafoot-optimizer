@@ -25,6 +25,10 @@ function getSaveTicketPrices(kind = simCompKind) {
 function renderTab6() {
   const sh = D.shop || {};
   const mb = D.member || {};
+  const t6BudEl = document.getElementById('t6-budget-card');
+  if (t6BudEl && typeof renderSpendableBudgetCardHtml === 'function') {
+    t6BudEl.innerHTML = renderSpendableBudgetCardHtml();
+  }
 
   // 1. Sub-Tab 5A: Rincian Arus Kas + Bar Visual + Rasio Gaji/Income + Hutang & Runway
   const cfEl = document.getElementById('t6-cashflow-detail');
@@ -421,12 +425,28 @@ const SIM_COMP_LABELS = {
   cup: 'Piala Domestik (Copa)',
 };
 
+let simTicketGoal = 'fill_70';
+
+function getTicketGoalLabel(goal = simTicketGoal) {
+  if (goal === 'max_rev') return 'Maksimalkan Pendapatan';
+  if (goal === 'fill_80') return 'Target ≥80%';
+  return 'Target ≥70% (Bonus +2%)';
+}
+
+function setSimTicketGoal(goal) {
+  simTicketGoal = ['max_rev', 'fill_70', 'fill_80'].includes(goal) ? goal : 'fill_70';
+  const sel = document.getElementById('sim-ticket-goal');
+  if (sel && sel.value !== simTicketGoal) sel.value = simTicketGoal;
+  simPrices = optimalPricesJS(simMode === 'big', simCompKind, simTicketGoal);
+  renderTicketSim();
+}
+
 function setSimCompKind(kind, keepPrices = false) {
   simCompKind = kind || 'league';
   const sel = document.getElementById('sim-comp-kind');
   if (sel && sel.value !== simCompKind) sel.value = simCompKind;
   if (!keepPrices) {
-    simPrices = optimalPricesJS(simMode === 'big', simCompKind);
+    simPrices = optimalPricesJS(simMode === 'big', simCompKind, simTicketGoal);
   }
   renderTicketSim();
 }
@@ -448,9 +468,9 @@ function stepSimPrice(sec, delta) {
 }
 
 function applyOptimalTicketJS() {
-  simPrices = optimalPricesJS(simMode === 'big', simCompKind);
+  simPrices = optimalPricesJS(simMode === 'big', simCompKind, simTicketGoal);
   renderTicketSim();
-  showToast(`Harga tiket optimal (${SIM_COMP_LABELS[simCompKind] || 'Liga'}) diterapkan!`);
+  showToast(`Harga tiket optimal (${SIM_COMP_LABELS[simCompKind] || 'Liga'} · ${getTicketGoalLabel()}) diterapkan!`);
 }
 
 function resetSimToSavePrices() {
@@ -472,6 +492,8 @@ function applyPhaseToSim(phaseKey) {
 function renderTicketSim() {
   const sel = document.getElementById('sim-comp-kind');
   if (sel && sel.value !== simCompKind) sel.value = simCompKind;
+  const gSel = document.getElementById('sim-ticket-goal');
+  if (gSel && gSel.value !== simTicketGoal) gSel.value = simTicketGoal;
   const big = simMode === 'big';
   const sim = simulateStadiumJS(simPrices, big, simCompKind);
   const saveP = getSaveTicketPrices(simCompKind);
@@ -507,14 +529,15 @@ function renderTicketSim() {
     <div style="background:var(--bg2);border:1px solid var(--border);border-radius:10px;padding:9px 11px">
       <div>
         <span class="badge b-info" style="margin-right:6px">${esc(compLbl)}</span>
+        <span class="badge b-accent" style="margin-right:6px">Tujuan: ${esc(getTicketGoalLabel())}</span>
         Est. Penonton: <b class="mono">${sim.totAtt.toLocaleString('id-ID')} / ${Number(sim.totalCap ?? D.stadium.totalSeats).toLocaleString('id-ID')}</b>
-        (<b class="${sim.crowdFull ? 'c-green' : 'c-red'} mono">${sim.fillPct}%</b> ${sim.crowdFull ? '✓ Bonus +2% Tengah AKTIF' : '⚠ <70% Bonus Tengah HILANG!'})
+        (<b class="${sim.crowdFull ? 'c-green' : 'c-red'} mono">${sim.fillPct}%</b> ${sim.crowdFull ? '✓ Bonus +2% Tengah AKTIF' : '⚠ <70% Bonus Tengah tidak aktif'})
       </div>
       <div style="margin-top:4px;display:flex;flex-wrap:wrap;align-items:center;gap:8px">
         <span>Est. Gate: <b class="mono c-green" style="font-size:14px">${fmtM(sim.totRev)}</b></span>
         <span class="c-muted" style="font-size:11px">Termasuk ${Number(sim.totMembers || 0).toLocaleString('id-ID')} anggota; anggota tidak membayar tiket.</span>
         ${vsSaveHtml}
-        <span class="c-muted" style="font-size:11px">Tarif kompetisi mengikuti bytecode #19815 (Kontinental/Copa punya harga dasar tersendiri!).</span>
+        <span class="c-muted" style="font-size:11px">${simTicketGoal === 'max_rev' && !sim.crowdFull ? 'Mode Maksimalkan Pendapatan menukar bonus +2% tengah dengan gate tertinggi; ubah ke Target ≥70% jika ingin menjaga bonus kandang.' : 'Tarif kompetisi mengikuti bytecode #19815 (Kontinental/Copa punya harga dasar tersendiri!).'}</span>
       </div>
     </div>`;
 

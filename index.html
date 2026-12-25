@@ -521,6 +521,7 @@
           <h2 style="margin:0">🔎 Eksplorasi Pasar <span id="t7-cnt" class="badge b-info">0</span></h2>
           <button type="button" class="btn btn-sm btn-green" onclick="exportScoutCsv()">⬇ CSV</button>
         </div>
+        <div id="t7-budget-card" class="mb-8"></div>
 
         <!-- Preset Chips 1-Baris (Swipe Halus + Highlight Aktif) -->
         <div id="t4-preset-chips" class="t4-preset-strip"></div>
@@ -673,6 +674,7 @@
 
     <!-- Sub-tab 5A: Arus Kas & Grafik di ATAS, lalu Shop, Member & Komersial -->
     <div id="sub-t5-ov" class="subpanel active">
+      <div id="t6-budget-card" class="mb-8"></div>
       <div class="grid g2 mb-8">
         <div class="card">
           <h2>🧾 Arus Kas Rutin &amp; Kesehatan Keuangan</h2>
@@ -717,8 +719,13 @@
     <div id="sub-t5-tkt" class="subpanel">
       <div class="card">
         <div class="flex-between mb-8">
-          <h2 style="margin:0">🎟️ Simulator Tiket Bulat (Pareto Fill ≥ 70.5%)</h2>
+          <h2 style="margin:0">🎟️ Simulator Tiket Bulat (Pilihan Tujuan)</h2>
           <div class="pill-row" style="margin:0">
+            <select id="sim-ticket-goal" class="input" style="width:auto;min-width:170px;padding:4px 8px;font-size:12px" onchange="setSimTicketGoal(this.value)">
+              <option value="fill_70" selected>🎯 Target ≥70% (Bonus +2%)</option>
+              <option value="max_rev">💰 Maksimalkan Pendapatan</option>
+              <option value="fill_80">🔥 Target ≥80% (Penuh)</option>
+            </select>
             <select id="sim-comp-kind" class="input" style="width:auto;min-width:170px;padding:4px 8px;font-size:12px" onchange="setSimCompKind(this.value)">
               <option value="league">🏟️ Liga Utama</option>
               <option value="continental2">🌏 Kontinental 2 (AFC2 / UEL)</option>
