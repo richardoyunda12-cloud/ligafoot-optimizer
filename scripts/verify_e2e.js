@@ -66,7 +66,7 @@ function runStage1Syntax() {
     execFileSync(process.execPath, ['--check', f], { stdio: 'pipe' });
   }
   console.log(`  PASS: ${files.length} file JavaScript lolos node --check.`);
-  for (const test of ['test_player_scoring.cjs','test_xi_assignment.cjs','test_tactical_search.cjs','test_match_alignment.cjs','test_economy_ota.cjs','test_ticket_members.cjs','test_ota_season_cap.cjs','test_force97_boundary.cjs','test_ota_cache.cjs','test_fast_league.cjs','test_worker_responsiveness.cjs','test_drive_responsiveness.cjs','test_player_worker.cjs','test_cache_context.cjs','test_ota_precontract.cjs','test_ota_skill_adapt.cjs','test_skill_recommendations.cjs','test_tahap3_squad_decisions.cjs','test_tahap4_market_budget_tickets.cjs']) {
+  for (const test of ['test_player_scoring.cjs','test_xi_assignment.cjs','test_tactical_search.cjs','test_match_alignment.cjs','test_economy_ota.cjs','test_ticket_members.cjs','test_ota_season_cap.cjs','test_force97_boundary.cjs','test_ota_cache.cjs','test_fast_league.cjs','test_worker_responsiveness.cjs','test_drive_responsiveness.cjs','test_player_worker.cjs','test_cache_context.cjs','test_ota_precontract.cjs','test_ota_skill_adapt.cjs','test_skill_recommendations.cjs','test_tahap3_squad_decisions.cjs','test_tahap4_market_budget_tickets.cjs','test_ota_400.cjs']) {
     execFileSync(process.execPath, [path.join(REPO_ROOT, 'scripts', test)], { stdio: 'inherit' });
   }
 
@@ -243,7 +243,13 @@ function runStage2Engine(savePath) {
   const C = global.LFEngine.config;
   const T = global.LFEngine.tactics;
 
-  assert.strictEqual(Object.keys(C.FORMATIONS).length, 28, 'OTA 3.1.0 memiliki 28 formasi resmi');
+  assert.strictEqual(Object.keys(C.FORMATIONS).length, 31, 'OTA 4.0.0 memiliki 31 formasi resmi');
+  assert.ok(C.FORMATIONS['4-3-1-2'], 'Formasi 4-3-1-2 harus terdaftar');
+  assert.ok(C.FORMATIONS['3-6-1'], 'Formasi 3-6-1 harus terdaftar');
+  assert.ok(C.FORMATIONS['5-2-3'], 'Formasi 5-2-3 harus terdaftar');
+  assert.deepStrictEqual(C.FORMATION_MODS['4-3-1-2'], { atkMod: 2, defMod: -1 }, '4-3-1-2 mods harus +2/-1');
+  assert.deepStrictEqual(C.FORMATION_MODS['3-6-1'], { atkMod: 0, defMod: 0 }, '3-6-1 mods harus 0/0');
+  assert.deepStrictEqual(C.FORMATION_MODS['5-2-3'], { atkMod: 1, defMod: 1 }, '5-2-3 mods harus +1/+1');
   assert.ok(C.FORMATIONS['3-4-1-2'], 'Formasi 3-4-1-2 harus terdaftar');
   assert.ok(C.FORMATIONS['4-2-4'], 'Formasi 4-2-4 harus terdaftar');
   assert.ok(C.FORMATIONS['4-3-3 Tiki'], 'Formasi 4-3-3 Tiki harus terdaftar');

@@ -425,11 +425,39 @@
       return { baseMin: null, minimum: null, bonus: null, cut, termDays, requiresLongBase: true };
     }
     const salaryBase = termDays >= 1460 ? Math.max(baseSal, Number(longBase)) : baseSal;
-    const baseMin = Math.round(salaryBase * (1 + renewalSalaryDelta(contractDays, tIdx)));
+    const roleMap = C.RENEWAL_ROLE || { starter: -0.06, rotation: 0, reserve: 0.04 };
+    const roleKey = options && typeof options === 'object' ? options.role : undefined;
+    const roleAdj = (roleKey && Object.prototype.hasOwnProperty.call(roleMap, roleKey)) ? roleMap[roleKey] : 0;
+    const aiPreCover = (options && typeof options === 'object' && options.aiPreCover) ? safeNum(options.aiPreCover, 0) : 0;
+    const baseMin = Math.round(salaryBase * (1 + renewalSalaryDelta(contractDays, tIdx)) * (1 + aiPreCover) * (1 + roleAdj));
     const minimum = Math.round(baseMin * (1 - cut));
     const months = termDays / (rb.daysPerMonth || 30.4);
     const bonus = Math.round((baseMin - minimum) * months * (rb.premium || 1.2));
-    return { baseMin, minimum, bonus, cut, termDays };
+    return { baseMin, minimum, bonus, cut, termDays, roleAdj };
+  }
+
+  // OTA 4.0.0 / e3de7030 #33997 renewalTierSalary: 5 tier tawaran gaji perpanjangan dibulatkan ke atas ke kelipatan 1/2/5×10^k
+  function _roundNiceSalaryStep(val, curSalary = 0) {
+    const raw = Math.max(0, safeNum(val, 0));
+    if (raw <= 0) return 0;
+    const ref = Math.max(raw, safeNum(curSalary, 0));
+    const scaled = Math.max(1, ref * 0.01);
+    const pow = Math.pow(10, Math.floor(Math.log10(scaled)));
+    const norm = scaled / pow;
+    const mult = norm < 1.5 ? 1 : (norm < 3.5 ? 2 : (norm < 7.5 ? 5 : 10));
+    const step = Math.max(1, mult * pow);
+    return Math.ceil(raw / step) * step;
+  }
+
+  function renewalTierSalaries(minSalary, curSalary = 0) {
+    const tiers = Array.isArray(C.RENEWAL_TIERS) ? C.RENEWAL_TIERS : [1, 1.05, 1.12, 1.22, 1.35];
+    const minSal = Math.max(0, Math.round(safeNum(minSalary, 0)));
+    const maxCap = safeNum(curSalary, 0) > 0 ? Math.round(safeNum(curSalary, 0) * 5) : Infinity;
+    return tiers.map((mul, idx) => {
+      if (idx === 0) return minSal;
+      const stepped = _roundNiceSalaryStep(minSal * mul, curSalary);
+      return Math.min(maxCap, Math.max(minSal, Math.round(stepped)));
+    });
   }
 
   // Bytecode #22261 endingSaleFactor: potongan valuasi jual saat sisa kontrak 1..365 hari
@@ -1360,6 +1388,7 @@
   preContractBonus,
   contractLengthAllowed,
   renewalWithBonus,
+  renewalTierSalaries,
   endingSaleFactor,
   calcNetFlipMetrics,
   bondWageMul,

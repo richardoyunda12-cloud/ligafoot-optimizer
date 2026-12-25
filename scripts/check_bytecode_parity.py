@@ -562,6 +562,42 @@ def run_checks(hasm_path):
     if "EARLY_GOAL_COMP" in m_match:
         chk("EARLY_GOAL_COMP", m_match.get("EARLY_GOAL_COMP"), js_cfg.get("EARLY_GOAL_COMP"))
 
+    # 10. OTA 4.0.0 / e3de7030 ECONOMY_CONSTS (25 new + 4 expanded sponsor/loan tables)
+    ota400_scalar_keys = [
+        "BUY_SELL_ON_PCTS", "COACH_IDOL_FILL", "FAN_TICKET_EXP",
+        "PRECONTRACT_BOARD_MONTHS", "PRECONTRACT_FRESH_LOCK_DAYS",
+        "PRECONTRACT_SEASON_MAX", "PRECONTRACT_SOLD_LOCK_DAYS",
+        "PROMOTED_VALUE_RAMP_DAYS", "RENEWAL_TIERS",
+        "SCOUT_USE_CAP", "SCOUT_USE_STEP",
+        "SPONSOR_GOAL_BOLD_CUT", "SPONSOR_GOAL_BOLD_PRIZE",
+    ]
+    ota400_dict_keys = [
+        "LOANED_BUY", "LOAN_BONUS", "LOAN_FINE", "LOAN_GOAL", "LOAN_REQUEST",
+        "MANDO_SALE", "NAMING_POP", "OFFERS_PER_SLOT", "SLOT_LUVAS", "SLOT_SHARE",
+        "PRECONTRACT_EARLY", "RECENT_SIGNING", "RENEWAL_ROLE",
+        "RESERVE_BUY", "SAF_NEGO", "SAF_TIER",
+    ]
+    for k in ota400_scalar_keys:
+        if k not in m_econ:
+            mismatches.append(f"missing.ota400.{k}: konstanta wajib 4.0.0 tidak ditemukan")
+        else:
+            chk(f"ota400.{k}", m_econ.get(k), js_cfg.get(k))
+    for k in ota400_dict_keys:
+        bc_v = m_econ.get(k)
+        js_v = js_cfg.get(k)
+        if not isinstance(bc_v, dict):
+            mismatches.append(f"missing.ota400.{k}: objek wajib 4.0.0 tidak ditemukan")
+        elif not isinstance(js_v, dict):
+            mismatches.append(f"ota400.{k}: JS config bukan dict ({js_v!r})")
+        else:
+            for sub_k, sub_val in bc_v.items():
+                if sub_val is None:
+                    continue
+                if isinstance(sub_val, dict) and isinstance(js_v.get(sub_k), dict):
+                    chk(f"ota400.{k}.{sub_k}", {str(dk): dv for dk, dv in sub_val.items()}, {str(dk): dv for dk, dv in js_v.get(sub_k).items()})
+                else:
+                    chk(f"ota400.{k}.{sub_k}", sub_val, js_v.get(sub_k))
+
     return mismatches, len(m_econ)
 
 

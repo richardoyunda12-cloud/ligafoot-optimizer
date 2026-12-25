@@ -59,6 +59,9 @@
     '3-5-2 Conte': '3-5-2 Conte',
     '4-2-4 Joga': '4-2-4 Joga',
     '4-3-3 Tridente': '4-3-3 Tridente',
+    '4-3-1-2': '4-3-1-2',
+    '3-6-1': '3-6-1',
+    '5-2-3': '5-2-3',
   };
 
   // Matriks Kompatibilitas Posisi (1.00 = natural, 0.99 = satu kategori, 0.70 = outOfPosition #21882)
@@ -161,6 +164,9 @@
     "3-5-2 Conte": [0, 2, 4, 3, 10, 22, 8, 17, 8, 19, 20],
     "4-2-4 Joga": [0, 5, 3, 2, 1, 8, 8, 19, 20, 16, 16],
     "4-3-3 Tridente": [0, 5, 3, 2, 1, 8, 21, 22, 19, 20, 16],
+    "4-3-1-2": [0, 5, 3, 2, 1, 8, 21, 22, 16, 20, 19],
+    "3-6-1": [0, 2, 4, 3, 10, 22, 21, 17, 8, 22, 19],
+    "5-2-3": [0, 1, 2, 4, 3, 10, 22, 21, 19, 20, 16],
   };
 
   // Bug engine asli di #34992 slotSector: slot ke-11 pada 3-4-3 memakai rule 18 -> sec 'X' (ATK -33%)
@@ -180,7 +186,7 @@
     '4-2-4 Joga': 'Engine effectiveSectors memotong sektor ATK dengan slice(0,3) (maks 3 penyerang dihitung, penyerang ke-4 di slot #11 tidak masuk skor ATK; minMid=2).',
   };
 
-  // 28 formasi resmi dan urutan slot dari OTA 3.1.0 module #1597
+  // 31 formasi resmi dan urutan slot dari OTA 4.0.0 / e3de7030 module #1740 & #2152
   const FORMATIONS = {
     "4-4-2": ["G", "LD", "ZD", "ZE", "LE", "VOL", "VOL", "MA", "MA", "ATA", "ATA"],
     "4-4-2 def.": ["G", "LD", "ZD", "ZE", "LE", "VOL", "VOL", "VOL", "MA", "ATA", "ATA"],
@@ -210,6 +216,9 @@
     "3-5-2 Conte": ["G", "ZD", "ZD", "ZE", "PE", "VOL", "MC", "PD", "MA", "ATA", "ATA"],
     "4-2-4 Joga": ["G", "LD", "ZD", "ZE", "LE", "VOL", "MA", "PD", "PE", "SA", "ATA"],
     "4-3-3 Tridente": ["G", "LD", "ZD", "ZE", "LE", "VOL", "MC", "MC", "PD", "PE", "ATA"],
+    "4-3-1-2": ["G", "LD", "ZD", "ZE", "LE", "VOL", "MC", "MC", "SA", "ATA", "ATA"],
+    "3-6-1": ["G", "ZD", "ZD", "ZE", "PD", "VOL", "VOL", "PE", "MA", "MA", "ATA"],
+    "5-2-3": ["G", "LD", "ZD", "ZD", "ZE", "LE", "VOL", "VOL", "PD", "PE", "ATA"],
   };
 
   // Modifier resmi atkMod & defMod dari bytecode #614 & OTA 3.0.0
@@ -242,6 +251,9 @@
     "3-5-2 Conte": { atkMod: 2, defMod: -1 },
     "4-2-4 Joga": { atkMod: 5, defMod: -4 },
     "4-3-3 Tridente": { atkMod: 4, defMod: -3 },
+    "4-3-1-2": { atkMod: 2, defMod: -1 },
+    "3-6-1": { atkMod: 0, defMod: 0 },
+    "5-2-3": { atkMod: 1, defMod: 1 },
   };
 
   // Struktur jumlah pemain tiap sektor (G=1, D, M, A) sesuai #3699 & OTA 3.0.0
@@ -274,6 +286,9 @@
     '3-5-2 Conte':     { D: 3, M: 5, A: 2, width: 'WIDE'   },
     '4-2-4 Joga':      { D: 4, M: 2, A: 4, width: 'WIDE'   },
     '4-3-3 Tridente':  { D: 4, M: 3, A: 3, width: 'WIDE'   },
+    '4-3-1-2':         { D: 4, M: 3, A: 3, width: 'NARROW' },
+    '3-6-1':           { D: 3, M: 6, A: 1, width: 'WIDE'   },
+    '5-2-3':           { D: 5, M: 2, A: 3, width: 'WIDE'   },
   };
 
   // OTA 3.0.0: 6 Play Styles Baru + Legacy Styles (#24078 styleFx & effectiveSectors)
@@ -839,6 +854,113 @@
   const SPONSOR_GOAL_RENEW_MIN = 3;
   const FRIENDLY_BIG_VISIT_MUL = 2;
   const FREE_LOCK_DAYS = 365; // #2046 env[167]: free agent terkunci freeNoSale 365 hari; renew tidak membuka kunci; Bosman tidak mengeset freeSigned
+  // OTA 4.0.0 / e3de7030 ECONOMY_CONSTS additions (25 new + 4 expanded sponsor/loan tables)
+  const BUY_SELL_ON_PCTS = [0, 5, 10, 15, 20, 30];
+  const COACH_IDOL_FILL = [0, 0.04, 0.07];
+  const FAN_TICKET_EXP = 0.3;
+  const LOANED_BUY = { chance: 0.06, holderShare: 0.6, minDaysLeft: 20 };
+  const LOAN_BONUS = {
+    options: [[3, 5], [5, 10], [8, 15]],
+    accept: { 5: 0.9, 10: 0.7, 15: 0.5 },
+    shareCut: 2,
+  };
+  const LOAN_FINE = {
+    options: [10, 20, 30],
+    accept: { 10: 1, 20: 0.8, 30: 0.6 },
+  };
+  const LOAN_GOAL = {
+    games: [10, 20, 30],
+    goals: [5, 10, 15],
+    acceptBonus: 0.2,
+    daysPerGame: 9,
+  };
+  const LOAN_REQUEST = {
+    listedChance: 0.2,
+    minGapDays: 4,
+    reserveChance: 0.03,
+    reserveTop: 18,
+    obligationAccept: 0.6,
+    obligationAcceptShort: 0.4,
+    abroadChance: 0.5,
+  };
+  const MANDO_SALE = {
+    share: 0.6,
+    gap: 2,
+    maxRep: 2,
+    perSeason: 3,
+    maxPct: 0.08,
+    spacing: 20,
+    minDays: 2,
+    maxDays: 21,
+    fanHit: 2,
+  };
+  const NAMING_POP = {
+    fansExp: 0.25,
+    fansMin: 0.9,
+    fansMax: 1.15,
+    confRef: 60,
+    confDiv: 400,
+    confMin: 0.92,
+    confMax: 1.08,
+  };
+  const OFFERS_PER_SLOT = {
+    master: 3,
+    secundario: 2,
+    material: 2,
+    manga: 2,
+    costas: 2,
+    calcao: 2,
+  };
+  const SLOT_LUVAS = {
+    master: 0.1,
+    secundario: 0.06,
+    material: 0.08,
+    manga: 0.05,
+    costas: 0.05,
+    calcao: 0.05,
+  };
+  const SLOT_SHARE = {
+    master: 0.3,
+    secundario: 0.1,
+    material: 0.17,
+    manga: 0.025,
+    costas: 0.02,
+    calcao: 0.015,
+  };
+  const PRECONTRACT_BOARD_MONTHS = 12;
+  const PRECONTRACT_EARLY = { eliteMul: 1.25 };
+  const PRECONTRACT_FRESH_LOCK_DAYS = 180;
+  const PRECONTRACT_SEASON_MAX = 6;
+  const PRECONTRACT_SOLD_LOCK_DAYS = 365;
+  const PROMOTED_VALUE_RAMP_DAYS = 300;
+  const RECENT_SIGNING = { days: 15, maxMap: 3000 };
+  const RENEWAL_ROLE = { starter: -0.06, rotation: 0, reserve: 0.04 };
+  const RENEWAL_TIERS = [1, 1.05, 1.12, 1.22, 1.35];
+  const RESERVE_BUY = { reserveShare: 0.25, reserveTop: 10 };
+  const SAF_NEGO = { offers: 3, min: 0.02, spread: 0.08, max: 0.2 };
+  const SAF_TIER = { smallRep: 1, swing: 0.25 };
+  const SCOUT_USE_CAP = 3;
+  const SCOUT_USE_STEP = 0.15;
+  const SPONSOR_GOAL_BOLD_CUT = 1.25;
+  const SPONSOR_GOAL_BOLD_PRIZE = 2;
+
+  // OTA 4.0.0 / e3de7030 Weak Foot Retraining (#2231 / #25618..#25622) & Mentoring (#2104 / #23650)
+  const FOOT_TRAIN_CFG = {
+    target: 100,
+    maxAge: 34,
+    baseWeeksYoung: 10,
+    baseWeeksMid: 14,
+    baseWeeksOld: 20,
+    ctStep: 0.04,
+    doubleSlotCtLevel: 5,
+  };
+  const MENTOR_CFG = {
+    veteranMinAge: 30,
+    youngMaxAge: 21,
+    maxMentees: 2,
+    bonusConst: 0.012,
+  };
+
   const PRECONTRACT_DAYS = 180;
   // Bytecode #1649 env[247..249] & #22773 isKeyPlayerOf: kuota pra-kontrak + kunci top-5 pemain usia <=23
   const PRECONTRACT_MAX = 3;
@@ -1421,6 +1543,37 @@
       RELEASE_CLAUSE,
       FORMATION_FIT_THRESHOLDS,
       SLOT_COMPATIBILITY,
+      BUY_SELL_ON_PCTS,
+      COACH_IDOL_FILL,
+      FAN_TICKET_EXP,
+      LOANED_BUY,
+      LOAN_BONUS,
+      LOAN_FINE,
+      LOAN_GOAL,
+      LOAN_REQUEST,
+      MANDO_SALE,
+      NAMING_POP,
+      OFFERS_PER_SLOT,
+      SLOT_LUVAS,
+      SLOT_SHARE,
+      PRECONTRACT_BOARD_MONTHS,
+      PRECONTRACT_EARLY,
+      PRECONTRACT_FRESH_LOCK_DAYS,
+      PRECONTRACT_SEASON_MAX,
+      PRECONTRACT_SOLD_LOCK_DAYS,
+      PROMOTED_VALUE_RAMP_DAYS,
+      RECENT_SIGNING,
+      RENEWAL_ROLE,
+      RENEWAL_TIERS,
+      RESERVE_BUY,
+      SAF_NEGO,
+      SAF_TIER,
+      SCOUT_USE_CAP,
+      SCOUT_USE_STEP,
+      SPONSOR_GOAL_BOLD_CUT,
+      SPONSOR_GOAL_BOLD_PRIZE,
+      FOOT_TRAIN_CFG,
+      MENTOR_CFG,
     };
   }
 

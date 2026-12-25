@@ -121,6 +121,9 @@ function renderPositionThreePathsBannerHtml(focusPos, items) {
           <div class="c-muted" style="font-size:11px">${esc(cmp.caveat)}</div>
         </div>
       </div>
+      <div class="c-muted" style="font-size:11px;margin-top:6px;line-height:1.4">
+        <b>Aturan OTA 4.0.0:</b> kuota pra-kontrak <b>6/musim</b> · wajib cadangan kas <b>12×</b> defisit gaji bulanan · kunci <b>365 hari</b> untuk eks-pemain yang kamu jual sendiri · tebus dini elite <b>1.25×</b> · biaya tombol <i>Scout</i> naik <b>+15%/pakai</b> (batas <b>3×</b>).
+      </div>
     </details>`;
 }
 

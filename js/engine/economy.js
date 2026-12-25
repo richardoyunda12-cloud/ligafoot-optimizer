@@ -1716,6 +1716,81 @@
     };
   }
 
+  // OTA 4.0.0 / e3de7030 #26524 namingPopularity: pengali popularitas naming rights stadion
+  function namingPopularity(club, shopFansVal = null, repRefFans = null) {
+    const cfg = C.NAMING_POP || { fansExp: 0.25, fansMin: 0.9, fansMax: 1.15, confRef: 60, confDiv: 400, confMin: 0.92, confMax: 1.08 };
+    const fans = U.safeNum(shopFansVal, U.safeNum(club && club.shopFans, 0));
+    const refFans = U.safeNum(repRefFans, 0);
+    const fansMul = (fans > 0 && refFans > 0)
+      ? U.clamp(Math.pow(fans / refFans, cfg.fansExp), cfg.fansMin, cfg.fansMax)
+      : 1;
+    const confRaw = club && club.fanConfidence;
+    const confMul = (confRaw !== undefined && confRaw !== null && Number.isFinite(Number(confRaw)))
+      ? U.clamp(1 + (Number(confRaw) - cfg.confRef) / cfg.confDiv, cfg.confMin, cfg.confMax)
+      : 1;
+    return Math.round(fansMul * confMul * 1000) / 1000;
+  }
+
+  // OTA 4.0.0 / e3de7030 #29581 ticketFanGrowth: eksponen pertumbuhan fans pada tiket offline (gameRulesV >= 1)
+  function ticketFanGrowth(fanGrowth = 1, opts = {}) {
+    if (opts && (opts.online || opts.onlineHumans || opts.onlineLeagueId)) return 1;
+    const rv = Number(opts && opts.gameRulesV !== undefined ? opts.gameRulesV : 1);
+    if (!Number.isFinite(rv) || rv < 1) return 1;
+    const fg = U.safeNum(fanGrowth, 1);
+    if (fg === 1) return 1;
+    const exp = C.FAN_TICKET_EXP !== undefined ? C.FAN_TICKET_EXP : 0.3;
+    return Math.pow(fg, exp);
+  }
+
+  // OTA 4.0.0 / e3de7030 #33547 scoutPriceNext: harga scout naik +15%/pakai hingga 3× dasar divisi (dibulatkan ke 10K)
+  function scoutPriceNext(basePrice, uses = 0) {
+    const base = Math.max(0, U.safeNum(basePrice, 0));
+    const step = C.SCOUT_USE_STEP !== undefined ? C.SCOUT_USE_STEP : 0.15;
+    const cap = C.SCOUT_USE_CAP !== undefined ? C.SCOUT_USE_CAP : 3;
+    const n = Math.max(0, Math.floor(U.safeNum(uses, 0)));
+    const mul = Math.min(cap, Math.pow(1 + step, n));
+    return Math.max(base, Math.round((base * mul) / 10000) * 10000);
+  }
+
+  // OTA 4.0.0 / e3de7030 #27441 mandoFee: penjualan hak kandang (60% estimasi tiket, dibulatkan ke 1000)
+  function mandoSaleFee(estTicketRev) {
+    const cfg = C.MANDO_SALE || { share: 0.6, fanHit: 2 };
+    const fee = Math.round((Math.max(0, U.safeNum(estTicketRev, 0)) * cfg.share) / 1000) * 1000;
+    return { fee, fanHit: cfg.fanHit };
+  }
+
+  // OTA 4.0.0 / e3de7030 #20983 loanBuyChance
+  function loanBuyChance(offer, value) {
+    const ratio = Math.max(0, U.safeNum(offer, 0)) / Math.max(1, U.safeNum(value, 1));
+    if (ratio <= 0.9) return 0.75;
+    if (ratio <= 1.1) return 0.55;
+    if (ratio <= 1.3) return 0.35;
+    return 0.2;
+  }
+
+  // OTA 4.0.0 / e3de7030 #26665 preContractBoardBlock (cadangan 12× defisit gaji bulanan)
+  function preContractBoardCheck(budget, monthlyPayrollShortfall) {
+    const months = C.PRECONTRACT_BOARD_MONTHS !== undefined ? C.PRECONTRACT_BOARD_MONTHS : 12;
+    const shortVal = Math.max(0, U.safeNum(monthlyPayrollShortfall, 0));
+    if (shortVal <= 0) return { allowed: true, requiredReserve: 0, shortfall: 0, months };
+    const requiredReserve = Math.round(shortVal * months);
+    const curBudget = U.safeNum(budget, 0);
+    return {
+      allowed: curBudget >= requiredReserve,
+      requiredReserve,
+      shortfall: shortVal,
+      months,
+    };
+  }
+
+  // OTA 4.0.0 / e3de7030 #26681 preContractEarlyFee (tebus dini pra-kontrak)
+  function preContractEarlyFee(fairPrice, daysLeft, endingSaleMul = 1, isElite = false) {
+    const preDays = Math.max(1, U.safeNum(C.PRECONTRACT_DAYS, 180));
+    const timeRatio = Math.min(1, Math.max(0, U.safeNum(daysLeft, 0)) / preDays);
+    const eliteMul = isElite ? ((C.PRECONTRACT_EARLY && C.PRECONTRACT_EARLY.eliteMul) || 1.25) : 1;
+    return Math.max(0, Math.round(Math.max(0, U.safeNum(fairPrice, 0)) * U.safeNum(endingSaleMul, 1) * timeRatio * eliteMul));
+  }
+
   LF.economy = {
     ticketMembersAttending,
     ticketSectionsDuringWork,
@@ -1749,5 +1824,12 @@
     auditTicketPresets,
     buildCashflowCalendar12m,
     estimateSpendableBudget,
+    namingPopularity,
+    ticketFanGrowth,
+    scoutPriceNext,
+    mandoSaleFee,
+    loanBuyChance,
+    preContractBoardCheck,
+    preContractEarlyFee,
   };
 })(typeof window !== 'undefined' ? window : globalThis);

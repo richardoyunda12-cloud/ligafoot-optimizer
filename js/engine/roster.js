@@ -1160,6 +1160,75 @@
     return { lo, hi, targetForce, exact: lo === hi, cap };
   }
 
+  // OTA 4.0.0 / e3de7030 #25618..#25622 Weak Foot Retraining (module #2231)
+  function evaluateFootRetrain(player, ctLevel = 1, activeCount = 0) {
+    const cfg = C.FOOT_TRAIN_CFG || {
+      target: 100, maxAge: 34, baseWeeksYoung: 10, baseWeeksMid: 14, baseWeeksOld: 20, ctStep: 0.04, doubleSlotCtLevel: 5,
+    };
+    const p = player || {};
+    const pos = String(p.pos || p.position || '').toUpperCase();
+    const foot = String(p.foot || 'D').toUpperCase();
+    const age = U.safeInt(p.age, 25);
+    const ct = Math.max(1, U.safeInt(ctLevel, 1));
+    const maxSlots = ct >= (cfg.doubleSlotCtLevel || 5) ? 2 : 1;
+    const baseWeeks = age <= 23 ? cfg.baseWeeksYoung : (age <= 29 ? cfg.baseWeeksMid : cfg.baseWeeksOld);
+    const ctMul = Math.max(0.5, 1 - cfg.ctStep * Math.max(0, ct - 1));
+    const weeklyStep = Math.round((cfg.target / (baseWeeks * ctMul)) * 10) / 10;
+    const curProgress = (typeof p.fp === 'number' && Number.isFinite(p.fp) && foot !== 'A') ? Math.max(0, p.fp) : 0;
+    const weeksLeft = (foot === 'A' || p.fx)
+      ? 0
+      : Math.max(1, Math.ceil((cfg.target - curProgress) / (cfg.target / (baseWeeks * ctMul))));
+
+    let blockReason = null;
+    if (p.careerPlayer) blockReason = 'career';
+    else if (pos === 'G') blockReason = 'keeper';
+    else if (foot === 'A' || p.fx || (foot !== 'D' && foot !== 'E')) blockReason = 'both';
+    else if (typeof p.fp === 'number' && foot !== 'A') blockReason = 'busy';
+    else if (age > cfg.maxAge) blockReason = 'age';
+    else if (U.safeInt(activeCount, 0) >= maxSlots) blockReason = 'full';
+
+    return {
+      canStart: blockReason === null,
+      blockReason,
+      pausedByInjury: Boolean(p.injured && typeof p.fp === 'number'),
+      progress: curProgress,
+      target: cfg.target,
+      weeklyStep,
+      weeksLeft,
+      maxSlots,
+      baseWeeks,
+      ctMul: Math.round(ctMul * 1000) / 1000,
+    };
+  }
+
+  // OTA 4.0.0 / e3de7030 #23650 Mentoring (module #2104)
+  function mentorSectorOfPos(pos) {
+    const p = String(pos || '').toUpperCase();
+    if (p === 'G') return 'G';
+    if (p === 'LD' || p === 'LE' || p === 'ZD' || p === 'ZE') return 'D';
+    if (p === 'PD' || p === 'PE' || p === 'SA' || p === 'ATA') return 'A';
+    return 'M';
+  }
+
+  function findMentorPairs(roster = []) {
+    const cfg = C.MENTOR_CFG || { veteranMinAge: 30, youngMaxAge: 21, maxMentees: 2, bonusConst: 0.012 };
+    const list = Array.isArray(roster) ? roster : [];
+    const veterans = list.filter(p => p && !p.careerPlayer && U.safeInt(p.age, 0) >= cfg.veteranMinAge);
+    const youngsters = list.filter(p => p && !p.careerPlayer && U.safeInt(p.age, 99) <= cfg.youngMaxAge);
+    const pairs = [];
+    for (const v of veterans) {
+      const vSec = mentorSectorOfPos(v.pos || v.position);
+      const matches = youngsters
+        .filter(y => y.id !== v.id && mentorSectorOfPos(y.pos || y.position) === vSec)
+        .sort((a, b) => (U.safeNum(b.potGap, 0) - U.safeNum(a.potGap, 0)) || (U.safeNum(b.potCap, 0) - U.safeNum(a.potCap, 0)))
+        .slice(0, cfg.maxMentees);
+      if (matches.length) {
+        pairs.push({ mentor: v, sector: vSec, mentees: matches, maxMentees: cfg.maxMentees, bonusConst: cfg.bonusConst });
+      }
+    }
+    return pairs;
+  }
+
   LF.roster = {
     calcNetSaleProceeds,
     buildPlayerRecord,
@@ -1171,5 +1240,8 @@
     extractTeamRoster,
     estimatePeakEta,
     estimatePromotionForce,
+    evaluateFootRetrain,
+    mentorSectorOfPos,
+    findMentorPairs,
   };
 })(typeof window !== 'undefined' ? window : globalThis);

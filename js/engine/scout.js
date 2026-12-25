@@ -585,6 +585,7 @@
       endDate: userPreWin.endDate,
       used: signedPreIds.size,
       max: preContractMax,
+      seasonMax: C.PRECONTRACT_SEASON_MAX || 6,
       splitCalendar: userPreWin.isSplit,
       openAnyNonSplit: nonSplitPreWin.open,
       nonSplitEndDate: nonSplitPreWin.endDate,
@@ -1234,22 +1235,27 @@
     const isKeyLock = flags.includes('KEY_LOCK');
     const isRefuse = /REFUSE_/.test(flags);
     const daysToWindow = Math.max(0, contractDays - 180);
+    const soldLockUntil = c.soldLockUntil || (ctx && ctx.userTeamId && ctx.currentDate ? soldByUserLockUntil(c, ctx.userTeamId, ctx.currentDate) : null);
+    const isSoldLocked = Boolean(soldLockUntil);
     const statusText = isFree
       ? 'Tersedia Gratis (Free Agent)'
-      : (isBosman
-        ? 'Tersedia Pra-Kontrak 0€ sekarang'
-        : (isKeyLock
-          ? 'Terkunci KEY_LOCK (tidak bisa pra-kontrak normal)'
-          : (isRefuse
-            ? 'Penolakan klub/reputasi terdeteksi'
-            : (contractDays <= 180
-              ? 'Kontrak ≤180h tapi window/aturan belum terbuka (EXP6)'
-              : `Masuk jendela ≤180h dalam ~${daysToWindow} hari`))));
+      : (isSoldLocked
+        ? `Terkunci eks-pemain user s/d ${soldLockUntil} (365 hari)`
+        : (isBosman
+          ? 'Tersedia Pra-Kontrak 0€ sekarang'
+          : (isKeyLock
+            ? 'Terkunci KEY_LOCK (tidak bisa pra-kontrak normal)'
+            : (isRefuse
+              ? 'Penolakan klub/reputasi terdeteksi'
+              : (contractDays <= 180
+                ? 'Kontrak ≤180h tapi window/aturan belum terbuka (EXP6)'
+                : `Masuk jendela ≤180h dalam ~${daysToWindow} hari`)))));
     const waitBosman = {
       label: 'Tunggu Bosman (0€)',
       cost: 0,
-      availableNow: isFree || isBosman,
-      blocked: Boolean(isKeyLock || isRefuse),
+      availableNow: (isFree || isBosman) && !isSoldLocked,
+      blocked: Boolean(isKeyLock || isRefuse || isSoldLocked),
+      soldLockUntil,
       daysToWindow,
       statusText,
     };
@@ -1262,6 +1268,37 @@
     };
   }
 
+  // OTA 4.0.0 / e3de7030 #26671 soldByUserLockUntil: kunci pra-kontrak 365 hari bagi pemain yang pernah dijual user (non-pinjaman)
+  function soldByUserLockUntil(player, userTeamId, currentDate) {
+    if (!userTeamId || !player || !Array.isArray(player.clubHistory)) return null;
+    const nowMs = Date.parse(String(currentDate || '').slice(0, 10) + 'T12:00:00Z');
+    if (!Number.isFinite(nowMs)) return null;
+    let lastSoldMs = -Infinity;
+    const loanRe = /\(emp\.\)/;
+    for (const entry of player.clubHistory) {
+      if (!entry || entry.clubId !== userTeamId) continue;
+      if (loanRe.test(String(entry.club || ''))) continue;
+      const ms = Date.parse(String(entry.date || '').slice(0, 10) + 'T12:00:00Z');
+      if (Number.isFinite(ms) && ms > lastSoldMs) lastSoldMs = ms;
+    }
+    if (lastSoldMs === -Infinity) return null;
+    const lockDays = C.PRECONTRACT_SOLD_LOCK_DAYS !== undefined ? C.PRECONTRACT_SOLD_LOCK_DAYS : 365;
+    const lockMs = lastSoldMs + lockDays * 86400000;
+    return lockMs > nowMs ? new Date(lockMs).toISOString().slice(0, 10) : null;
+  }
+
+  // OTA 4.0.0 / e3de7030 #21963 adaptingAbroad: pemain masih dalam proses adaptasi luar negeri (ent[0] < 100)
+  function isAdaptingAbroad(player, clubCountry) {
+    const ent = player && Array.isArray(player.ent) && player.ent.length >= 2 ? player.ent : null;
+    if (!ent) return false;
+    const nat = player && player.nationality;
+    if (nat && clubCountry && String(nat).toUpperCase() !== String(clubCountry).toUpperCase() && ent[2] !== 1) {
+      const prog = Number(ent[0]);
+      if (Number.isFinite(prog)) return Math.max(0, Math.min(100, prog)) < 100;
+    }
+    return false;
+  }
+
   LF.scout = {
     isTicketRunIn,
     precontractKeyIds,
@@ -1271,5 +1308,7 @@
     extractSimOpponents,
     evaluateScoutPlayStyleFit,
     compareRecruitmentPaths,
+    soldByUserLockUntil,
+    isAdaptingAbroad,
   };
 })(typeof window !== 'undefined' ? window : globalThis);
