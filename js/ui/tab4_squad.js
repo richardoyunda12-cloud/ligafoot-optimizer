@@ -174,14 +174,33 @@ function renderContractTimeline() {
   const el = document.getElementById('t4-contract-timeline');
   if (!el) return;
   const roster = D.roster || [];
+  const earlyDays = (window.LFEngine && LFEngine.CFG && LFEngine.CFG.CONTRACT_EARLY_DAYS) || 210;
   const bTrap = roster.filter(p => p.contractDays <= 10).sort((a, b) => a.contractDays - b.contractDays);
   const bGold = roster.filter(p => p.contractDays >= 11 && p.contractDays <= 59).sort((a, b) => a.contractDays - b.contractDays);
   const bWait = roster.filter(p => p.contractDays >= 60 && p.contractDays <= 90).sort((a, b) => a.contractDays - b.contractDays);
-  const bMid  = roster.filter(p => p.contractDays >= 91 && p.contractDays <= 180).sort((a, b) => a.contractDays - b.contractDays);
+  const bMid  = roster.filter(p => p.contractDays >= 91 && p.contractDays <= earlyDays).sort((a, b) => a.contractDays - b.contractDays);
 
   const pills = (arr, extraFn) => arr.length
     ? arr.map(p => `<span class="tl-pill" onclick="openPlayerDrawer('roster','${escJs(p.id)}')"><b>${esc(p.name)}</b> <span class="mono c-muted">${p.contractDays}d${extraFn ? extraFn(p) : ''}</span></span>`).join('')
     : '<span class="c-muted" style="font-size:11px">Tidak ada</span>';
+
+  const roleHtml = (() => {
+    const u = window.LFEngine && LFEngine.utils;
+    if (!u || typeof u.renewalWithBonus !== 'function') return '';
+    const refP = bGold[0] || bTrap[0] || bWait[0] || bMid[0] || roster[0];
+    if (!refP || !(refP.salary > 0)) return '';
+    const rStart = u.renewalWithBonus(refP.salary, refP.contractDays, 3, 0, { role: 'starter' });
+    const rRot   = u.renewalWithBonus(refP.salary, refP.contractDays, 3, 0, { role: 'rotation' });
+    const rRes   = u.renewalWithBonus(refP.salary, refP.contractDays, 3, 0, { role: 'reserve' });
+    const tiers  = typeof u.renewalTierSalaries === 'function' ? u.renewalTierSalaries(rStart.baseMin, refP.salary) : [];
+    const tierStr = tiers.length ? tiers.map(v => fmtM(v)).join(' · ') : '-';
+    return `
+      <div class="c-muted" style="font-size:10.5px;margin-top:8px;padding-top:7px;border-top:1px solid var(--border);line-height:1.45">
+        <b>RENEWAL_ROLE &amp; 5 Tier (OTA 4.0.0 · contoh 3Th <a class="clickable-name" onclick="openPlayerDrawer('roster','${escJs(refP.id)}')">${esc(refP.name)}</a> ${refP.contractDays}h):</b>
+        Starter (−6%) <b class="c-green mono">${fmtM(rStart.baseMin)}</b> · Rotasi (0%) <b class="mono">${fmtM(rRot.baseMin)}</b> · Cadangan (+4%) <b class="c-amber mono">${fmtM(rRes.baseMin)}</b><br/>
+        <span class="mono">5 Tier (starter): ${tierStr}</span> · Jendela perpanjangan dini: <b>≤${earlyDays}h</b> (OTA fac5fb1f).
+      </div>`;
+  })();
 
   // Auto-collapse di layar HP (<=768px) agar tabel skuad langsung terlihat di layar pertama!
   const isMobile = typeof window !== 'undefined' && window.innerWidth <= 768;
@@ -189,7 +208,7 @@ function renderContractTimeline() {
 
   el.innerHTML = `
     <details class="glossary-inline" ${openAttr} style="padding:8px 11px;margin-bottom:6px">
-      <summary>📅 Kontrak 6 Bln: 🚨 ${bTrap.length} Jebakan · ✅ ${bGold.length} Golden (2Th −5%/3Th −2% @11–59h) · ⏳ ${bWait.length} Tunggu 60–90h</summary>
+      <summary>📅 Kontrak ≤${earlyDays}h: 🚨 ${bTrap.length} Jebakan · ✅ ${bGold.length} Golden (2Th −5%/3Th −2% @11–59h) · ⏳ ${bWait.length} Tunggu 60–90h</summary>
       <div class="timeline-grid mt-12">
         <div class="tl-bucket ${bTrap.length ? 'crit' : ''}">
           <div style="font-size:11px;font-weight:800" class="${bTrap.length ? 'c-red' : 'c-muted'}">🚨 Zona Jebakan ≤10d (${bTrap.length})</div>
@@ -198,7 +217,7 @@ function renderContractTimeline() {
         </div>
         <div class="tl-bucket ${bGold.length ? 'good' : ''}">
           <div style="font-size:11px;font-weight:800" class="${bGold.length ? 'c-green' : 'c-muted'}">✅ Golden Window 11–59d (${bGold.length})</div>
-          <div class="c-muted" style="font-size:10px;margin-bottom:4px">Renew 2Th −5% / 3Th −2% Gaji (#23542 OTA 3.1.0)</div>
+          <div class="c-muted" style="font-size:10px;margin-bottom:4px">Renew 2Th −5% / 3Th −2% Gaji (OTA 4.0.0)</div>
           <div>${pills(bGold, p => ` (${p.contractDays - 10}d lg)`)}</div>
         </div>
         <div class="tl-bucket ${bWait.length ? 'warn' : ''}">
@@ -207,11 +226,12 @@ function renderContractTimeline() {
           <div>${pills(bWait, p => ` (-${p.contractDays - 59}d)`)}</div>
         </div>
         <div class="tl-bucket">
-          <div style="font-size:11px;font-weight:800" class="c-sky">📆 Pantau 91–180d (${bMid.length})</div>
-          <div class="c-muted" style="font-size:10px;margin-bottom:4px">Jual di SellDialog kena potongan ENDING_SALE (-40%)</div>
+          <div style="font-size:11px;font-weight:800" class="c-sky">📆 Pantau Dini 91–${earlyDays}d (${bMid.length})</div>
+          <div class="c-muted" style="font-size:10px;margin-bottom:4px">Jendela awal 210h · ≤180h potong SellDialog (-40%)</div>
           <div>${pills(bMid)}</div>
         </div>
       </div>
+      ${roleHtml}
     </details>`;
 }
 

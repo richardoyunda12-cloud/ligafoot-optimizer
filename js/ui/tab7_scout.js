@@ -97,7 +97,26 @@ function renderPositionThreePathsBannerHtml(focusPos, items) {
     bTeamRoster: (D && D.bTeamInfo && D.bTeamInfo.roster) || [],
     youth: (D && D.youth) || [],
     preContractStatus: D && D.meta && D.meta.preContractStatus,
+    userTeamId: D && D.meta && D.meta.userId,
+    currentDate: D && D.meta && D.meta.currentDate,
   });
+  const eco = window.LFEngine && LFEngine.economy;
+  const boardNote = (() => {
+    if (!eco || typeof eco.preContractBoardCheck !== 'function') return '';
+    const refSal = topBos ? (topBos.r[12] || 0) : (topBuy ? (topBuy.r[12] || 0) : 0);
+    const cfNet = (D && D.cashflow && Number(D.cashflow.netMonthly)) || 0;
+    const shortfall = cfNet < 0 ? Math.abs(cfNet) + refSal : Math.max(0, refSal - cfNet);
+    const chk = eco.preContractBoardCheck((D && D.meta && D.meta.budget) || 0, shortfall);
+    if (!chk.shortfall) return ' · Board pra-kontrak: <b class="c-green">Surplus aman</b>';
+    return chk.allowed
+      ? ` · Board pra-kontrak: <b class="c-green">Lolos</b> (cadangan 12× defisit ${fmtM(chk.requiredReserve)})`
+      : ` · Board pra-kontrak: <b class="c-red">Tahan!</b> Butuh kas <b>${fmtM(chk.requiredReserve)}</b> (12× defisit)`;
+  })();
+  const scoutLadder = (() => {
+    const step = (window.LFEngine && LFEngine.CFG && LFEngine.CFG.SCOUT_USE_STEP) || 0.15;
+    const cap = (window.LFEngine && LFEngine.CFG && LFEngine.CFG.SCOUT_USE_CAP) || 3;
+    return `1.00× → ${(1 + step).toFixed(2)}× → ${Math.pow(1 + step, 2).toFixed(2)}× → ${Math.pow(1 + step, 3).toFixed(2)}× (maks ${cap.toFixed(2)}×)`;
+  })();
   const bosBest = topBos
     ? `<b>${esc(topBos.r[0])}</b> (F${topBos.r[5]}→${topBos.r[7]}, 0€*)`
     : (cmp.waitBosman.statusText || 'Belum ada kandidat Bosman terbuka');
@@ -121,8 +140,8 @@ function renderPositionThreePathsBannerHtml(focusPos, items) {
           <div class="c-muted" style="font-size:11px">${esc(cmp.caveat)}</div>
         </div>
       </div>
-      <div class="c-muted" style="font-size:11px;margin-top:6px;line-height:1.4">
-        <b>Aturan OTA 4.0.0:</b> kuota pra-kontrak <b>6/musim</b> · wajib cadangan kas <b>12×</b> defisit gaji bulanan · kunci <b>365 hari</b> untuk eks-pemain yang kamu jual sendiri · tebus dini elite <b>1.25×</b> · biaya tombol <i>Scout</i> naik <b>+15%/pakai</b> (batas <b>3×</b>).
+      <div class="c-muted" style="font-size:11px;margin-top:6px;line-height:1.45">
+        <b>Aturan OTA 4.0.0:</b> kuota pra-kontrak <b>6/musim</b>${boardNote} · kunci <b>365 hari</b> eks-pemain dijual sendiri (<code>SOLD_LOCK</code>) · tebus dini elite <b>1.25×</b> · <b>HOME_TIE</b> pulang kampung: <i>born</i> 0.8× / <i>back</i> 0.9× / veteran ≥32 0.7× gaji (+25% persuasi) · tangga biaya tombol <i>Scout</i>: <span class="mono">${scoutLadder}</span>.
       </div>
     </details>`;
 }
@@ -571,13 +590,13 @@ function enrichScoutRow(r, cm) {
 
 function renderCompactScoutBadges(flagsStr, fillsHole) {
   const all = flagsStr ? flagsStr.split(',').filter(Boolean) : [];
-  const primaryOrder = ['FREE', 'BOSMAN', 'EXP6', 'UNH', 'PERSUADE', 'YSCOUT', 'REFUSE_DIST', 'REFUSE_LVL', 'REFUSE_POLICY', 'LAST_POS', 'KEY_LOCK', 'CEIL_2X', 'SCARCE', 'TRAP', 'SGEM', 'GEM', 'GOD', 'INJ', 'INJ_DISC'];
+  const primaryOrder = ['FREE', 'BOSMAN', 'EXP6', 'UNH', 'PERSUADE', 'YSCOUT', 'SOLD_LOCK', 'REFUSE_DIST', 'REFUSE_LVL', 'REFUSE_POLICY', 'LAST_POS', 'KEY_LOCK', 'CEIL_2X', 'SCARCE', 'TRAP', 'SGEM', 'GEM', 'GOD', 'INJ', 'INJ_DISC'];
   const primary = [];
   if (fillsHole) primary.push({ k: 'LUBANG', cls: 'b-warn', tip: 'Mengisi lubang posisi di skuad senior' });
   primaryOrder.forEach(k => {
     if (all.includes(k) && primary.length < 3) {
       let cls = 'b-good';
-      if (['SCARCE', 'TRAP', 'INJ', 'REFUSE_DIST', 'REFUSE_LVL', 'REFUSE_POLICY', 'LAST_POS', 'KEY_LOCK', 'REFUSE'].includes(k)) cls = 'b-crit';
+      if (['SCARCE', 'TRAP', 'INJ', 'SOLD_LOCK', 'REFUSE_DIST', 'REFUSE_LVL', 'REFUSE_POLICY', 'LAST_POS', 'KEY_LOCK', 'REFUSE'].includes(k)) cls = 'b-crit';
       else if (['PERSUADE', 'CEIL_2X'].includes(k)) cls = 'b-warn';
       else if (k === 'SGEM') cls = 'b-accent';
       else if (['YSCOUT', 'INJ_DISC', 'EXP6'].includes(k)) cls = 'b-info';

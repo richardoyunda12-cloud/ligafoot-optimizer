@@ -159,9 +159,19 @@ function renderTab6() {
     ? `<div><b>Naming Rights:</b> ${esc(nm.name)} (${fmtM(nm.yearly)}/thn, sisa <b class="${nm.monthsLeft <= 3 ? 'c-red' : 'c-green'}">${nm.monthsLeft} bln</b>) — <i>Wajib 1 Thn (1.15x)</i></div>`
     : `<div class="c-red"><b>Naming Rights:</b> KOSONG — segera kontrak 1 Tahun (1.15x)!</div>`;
   const spRenewWin = (typeof LFEngine !== 'undefined' && LFEngine.CFG && LFEngine.CFG.SPONSOR_RENEW_WINDOW) || 6;
-  const slotMap = { master: 'Utama', material: 'Apparel', secundario: 'Sekunder', secondary: 'Sekunder' };
-  const spHtml = (D.sponsors && D.sponsors.length)
-    ? D.sponsors.map(s => {
+  const slotMap = {
+    master: 'Utama',
+    material: 'Apparel',
+    secundario: 'Sekunder',
+    secondary: 'Sekunder',
+    manga: 'Lengan',
+    costas: 'Punggung',
+    calcao: 'Celana',
+  };
+  const spList = Array.isArray(D.sponsors) ? D.sponsors : [];
+  const activeSlotKeys = new Set(spList.map(s => String(s.slot || '').toLowerCase()).map(k => (k === 'secondary' ? 'secundario' : k)));
+  const spHtml = spList.length
+    ? spList.map(s => {
         const sLbl = slotMap[(s.slot || '').toLowerCase()] || s.slot || 'Sponsor';
         const rem = (s.monthsLeft ?? s.paymentsLeft ?? s.months ?? '?');
         const remNum = Number(rem);
@@ -175,6 +185,36 @@ function renderTab6() {
         return `<div>• <b>${esc(sLbl)}:</b> ${esc(s.company || '-')} (${valTxt}, ${rem} bln)${canRenew ? ' <span class="badge b-sky">Siap Renew (0.98–1.08×)</span>' : ''}</div>`;
       }).join('')
     : '<div class="c-amber">Belum ada sponsor aktif terbaca.</div>';
+
+  const kit400Html = (() => {
+    const cfg = (window.LFEngine && LFEngine.CFG) || {};
+    const eco = window.LFEngine && LFEngine.economy;
+    const shareTbl = cfg.SLOT_SHARE || { master: 0.3, secundario: 0.1, material: 0.17, manga: 0.025, costas: 0.02, calcao: 0.015 };
+    const luvasTbl = cfg.SLOT_LUVAS || { master: 0.1, secundario: 0.06, material: 0.08, manga: 0.05, costas: 0.05, calcao: 0.05 };
+    const orderedSlots = ['master', 'secundario', 'material', 'manga', 'costas', 'calcao'];
+    const totalSharePct = Math.round(orderedSlots.reduce((acc, k) => acc + (shareTbl[k] || 0), 0) * 100);
+    const slotBadges = orderedSlots.map(k => {
+      const filled = activeSlotKeys.has(k);
+      const sPct = ((shareTbl[k] || 0) * 100).toFixed(1).replace(/\.0$/, '');
+      const lPct = Math.round((luvasTbl[k] || 0) * 100);
+      return `<span class="badge ${filled ? 'b-good' : 'b-muted'} mono" title="Porsi ${sPct}% · Luvas ${lPct}%">${filled ? '✓' : '○'} ${slotMap[k] || k} ${sPct}%</span>`;
+    }).join(' ');
+    const curGate = (D.stadium && D.stadium.curSim && Number(D.stadium.curSim.totalRev ?? D.stadium.curSim.totRev)) || 0;
+    const mando = (eco && typeof eco.mandoSaleFee === 'function' && curGate > 0) ? eco.mandoSaleFee(curGate) : null;
+    const namingMul = (eco && typeof eco.namingPopularity === 'function')
+      ? eco.namingPopularity({ fanConfidence: D.meta && D.meta.fanConf, shopFans: mb.n || 0 }, mb.n || 0, null)
+      : null;
+    return `
+      <details class="glossary-inline" style="margin-top:8px;padding:6px 9px">
+        <summary style="font-size:11px;font-weight:700">💼 Slot Kit 6 (${totalSharePct}%), Mando &amp; Naming (OTA 4.0.0)</summary>
+        <div style="display:flex;flex-wrap:wrap;gap:4px;margin-top:6px">${slotBadges}</div>
+        <div class="c-muted" style="font-size:10.5px;margin-top:5px;line-height:1.45">
+          • <b>3 Slot Baru (4.0.0):</b> Lengan <b>2.5%</b>, Punggung <b>2%</b>, Celana <b>1.5%</b> (luvas <b>5%</b> tiap slot) → total <b>${totalSharePct}%</b>.<br/>
+          ${mando ? `• <b>Jual Hak Kandang (Mando):</b> ~<b class="c-green mono">${fmtM(mando.fee)}</b>/laga (60% est. gate ${fmtM(curGate)}, efek <b>−${mando.fanHit}</b> fanConf).<br/>` : ''}
+          ${namingMul !== null ? `• <b>Pengali Naming (fanConf ${D.meta && D.meta.fanConf != null ? D.meta.fanConf : 60}):</b> <b class="mono">${namingMul.toFixed(3)}×</b> <span class="c-muted">(faktor fans mengikuti rasio klub acuan liga)</span>.` : ''}
+        </div>
+      </details>`;
+  })();
 
   const pg = (D.presGoals && typeof D.presGoals === 'object' && !Array.isArray(D.presGoals)) ? D.presGoals : null;
   let pgHtml = '';
@@ -206,7 +246,7 @@ function renderTab6() {
   const calcBtnHtml = needSponsorCalc
     ? `<div class="mt-12"><button type="button" class="btn btn-sm btn-green" onclick="goToView('t6','t6-calc')">🤝 Buka Kalkulator Sponsor →</button></div>`
     : '';
-  document.getElementById('t6-commercial').innerHTML = nmHtml + '<div class="mt-12"><b>Sponsor Jersey (' + (D.sponsors || []).length + '/3):</b>' + spHtml + '</div>' + safHtml + pgHtml + friendlyTipHtml + calcBtnHtml;
+  document.getElementById('t6-commercial').innerHTML = nmHtml + '<div class="mt-12"><b>Sponsor Jersey (' + spList.length + '/6):</b>' + spHtml + kit400Html + '</div>' + safHtml + pgHtml + friendlyTipHtml + calcBtnHtml;
 
   renderTicketSim();
   renderTicketPresetAudit();
@@ -237,6 +277,11 @@ function renderStaffAuditPanel() {
       : `<span class="badge b-info mono" title="${esc(tipFor('STAFF'))}">Mode Perencanaan OTA 3.0.1 (Save Pre-3.0.1)</span>`;
   }
 
+  const jewelTbl = (window.LFEngine && LFEngine.CFG && Array.isArray(LFEngine.CFG.SCOUT_STAFF_JEWEL))
+    ? LFEngine.CFG.SCOUT_STAFF_JEWEL : [0, 0.1, 0.35, 0.75];
+  const jewelMaxAge = (window.LFEngine && LFEngine.CFG && LFEngine.CFG.SCOUT_STAFF_JEWEL_AGE !== undefined)
+    ? LFEngine.CFG.SCOUT_STAFF_JEWEL_AGE : 23;
+  const jewelStr = jewelTbl.map((v, i) => `Lv${i}:+${Math.round(v * 100)}%`).join(' · ');
   const effectChips = [
     { lbl: '⚡ Energi', val: `×${Number(fx.energyMul).toFixed(4)}`, cls: fx.energyMul > 1 ? 'b-good' : (fx.energyMul < 1 ? 'b-crit' : 'b-info') },
     { lbl: '🏥 Cedera', val: `×${Number(fx.injuryMul).toFixed(2)}`, cls: fx.injuryMul < 1 ? 'b-good' : (fx.injuryMul > 1 ? 'b-crit' : 'b-info') },
@@ -278,7 +323,8 @@ function renderStaffAuditPanel() {
     <div class="c-muted" style="font-size:11px;margin-top:8px;line-height:1.45">
       • <b>Aturan Kosong vs 3★ (#25396):</b> Jabatan kosong memakai faktor <b>-1.25</b> (lebih buruk dari 1★!). Mengisi semua 5 pos minimal <b>3★</b> menghilangkan seluruh penalti.<br/>
       • <b>ROI Agen Marketing 5★:</b> ${mktNote}<br/>
-      • <b>Kontrak &amp; Pindah Klub:</b> Gaji dipotong tiap tanggal 2 (bersama payroll), pesangon pecat/ganti <b>3× gaji bulanan</b>, dan staf ikut terbawa saat pindah klub (pensiun usia 63–72 thn).
+      • <b>Kontrak &amp; Pindah Klub:</b> Gaji dipotong tiap tanggal 2 (bersama payroll), pesangon pecat/ganti <b>3× gaji bulanan</b>, dan staf ikut terbawa saat pindah klub (pensiun usia 63–72 thn).<br/>
+      • <b>Eks-Pemain &amp; Jewel Scout (OTA fac5fb1f):</b> 30% peluang pemain pensiun menjadi staf (<i>fisik / kiper / scout / asisten</i>, jendela 3 thn). Bonus <code>SCOUT_STAFF_JEWEL</code> (≤${jewelMaxAge}th, sesuai level departemen Scout 0–3 di <code>buildScoutMonthly</code>): <span class="mono"><b>${jewelStr}</b></span>.
     </div>`;
 }
 

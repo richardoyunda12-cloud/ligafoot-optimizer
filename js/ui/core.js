@@ -858,7 +858,15 @@ function openPlayerDrawer(kind, id) {
         ${p.isSuperGem ? `<span class="badge b-accent" title="${esc(tipFor('SGEM'))}">💎 SUPER GEM</span>` : (p.isGem ? `<span class="badge b-good" title="${esc(tipFor('GEM'))}">GEM</span>` : '')}
         ${(p.aheadOfAge && p.force < p.potCap) ? `<span class="badge b-warn" title="${esc(tipFor('AHEADAGE'))}">⚡ AHEAD OF AGE (0.5×)</span>` : ''}
         ${p.gameUiStalled ? `<span class="badge b-info" title="${esc(tipFor('STALLEDUI'))}">⏸ UI GAME STALLED (PALSU)</span>` : ''}
-        ${p.openRaiseAsk ? `<span class="badge b-warn" title="Permintaan naik gaji OPEN (belum dijawab)">💼 Naik Gaji +${p.openRaiseAsk.increasePct}%</span>` : ''}
+        ${(p.openRaiseAsk) ? `<span class="badge b-warn" title="Permintaan naik gaji OPEN (belum dijawab)">💼 Naik Gaji +${p.openRaiseAsk.increasePct}%</span>` : ''}
+        ${(window.LFEngine && LFEngine.scout && typeof LFEngine.scout.isAdaptingAbroad === 'function' && LFEngine.scout.isAdaptingAbroad(p, D.meta && D.meta.country)) ? `<span class="badge b-info" title="Masih adaptasi luar negeri (integrasi <100%) — performa & chemistry belum penuh.">🌍 ADAPT</span>` : ''}
+        ${(() => {
+          const u = window.LFEngine && LFEngine.utils;
+          if (!u || typeof u.homeTieWageMul !== 'function') return '';
+          const ht = u.homeTieWageMul({ formedAtClub: p.formedAtClub, age: p.age, seasons: p.coachBondSeasons || 0 });
+          if (!ht.tie) return '';
+          return `<span class="badge b-good" title="Pulang Kampung (HOME_TIE OTA fac5fb1f): pengali gaji ${ht.wageMul}× · persuasi +${Math.round(ht.persuadeBonus * 100)}%">🏠 ${ht.tie === 'born' ? 'AKADEMI' : 'IKATAN'} (${Math.round((1 - ht.wageMul) * -100)}% gaji)</span>`;
+        })()}
       </div>
 
       ${p.decision ? `
@@ -873,7 +881,7 @@ function openPlayerDrawer(kind, id) {
       <div class="drawer-sec">
         <h3>📊 Kekuatan, PotCap &amp; Pertumbuhan</h3>
         <div class="drawer-kv"><span>Force → PotCap saat ini</span><b class="mono"><span style="font-size:15px">${p.force}</span> → <span class="c-green">${p.potCap}</span> <span class="c-muted">(+${gap} ruang)</span></b></div>
-        ${p.atEliteCap100 ? `<div class="c-amber" style="font-size:11.5px;margin-bottom:4px">⚠ Plafon pertumbuhan <b>97</b> (skala 100 — terverifikasi #22459 weeklyEvolve; jalur latihan lain sedang diverifikasi) meski PotCap save <b>${p.potCap}</b>.</div>` : ''}
+        ${p.atEliteCap100 ? `<div class="c-amber" style="font-size:11.5px;margin-bottom:4px">⚠ Plafon pertumbuhan <b>97</b> (skala 100 — terverifikasi OTA fac5fb1f #23317 weeklyEvolve; jalur latihan lain sedang diverifikasi) meski PotCap save <b>${p.potCap}</b>.</div>` : ''}
         ${seasonPotCapDrawerHtml(p)}
         <div class="mini-bar-bg" style="height:9px;margin:5px 0 8px"><div class="mini-bar-fill" style="width:${curFill}%;background:linear-gradient(90deg,var(--sky),var(--green))"></div></div>
         <div class="drawer-kv"><span>Tampilan Potential UI</span><span class="mono">${p.potential} ${p.isTrap ? '<b class="c-red">(lebih tinggi dr asli!)</b>' : ''}</span></div>
@@ -985,6 +993,20 @@ function openPlayerDrawer(kind, id) {
             ? `<b class="c-green">GOLDEN 11–59h → 3Th ~${fmtM(p.renew3yrWinEst || Math.round(p.salary * 0.98 * (p.bondWageMul || 1)))}/bln (−2%, 2Th −5%${p.coachBond === 'idol' ? ' · Idol -15%' : ''})</b>`
             : `<b class="c-amber">Renew ≥60h (+18% = ${fmtM(Math.round(p.salary * 1.18 * (p.bondWageMul || 1)))}/bln)${p.contractDays <= 90 ? ' — tunggu 59h' : ''}</b>`)}</span></div>
         ${p.renewBonus30Est ? `<div class="drawer-kv"><span>Opsi DP Bonus −30% Gaji (1.2×)</span><span class="mono c-sky">Gaji jadi <b>${fmtM(p.renewBonus30Est.minimum)}/bln</b> (DP ${fmtM(p.renewBonus30Est.bonusCost)})</span></div>` : ''}
+        ${(() => {
+          const u = window.LFEngine && LFEngine.utils;
+          if (!u || typeof u.renewalWithBonus !== 'function' || !(p.salary > 0)) return '';
+          const rStart = u.renewalWithBonus(p.salary, p.contractDays, 3, 0, { role: 'starter' });
+          const rRes   = u.renewalWithBonus(p.salary, p.contractDays, 3, 0, { role: 'reserve' });
+          const curRole = inXi ? 'starter' : 'reserve';
+          const curBase = inXi ? rStart.baseMin : rRes.baseMin;
+          const tiers  = typeof u.renewalTierSalaries === 'function' ? u.renewalTierSalaries(curBase, p.salary) : [];
+          const earlyDays = (LFEngine.CFG && LFEngine.CFG.CONTRACT_EARLY_DAYS) || 210;
+          const earlyTag = (p.contractDays > 180 && p.contractDays <= earlyDays) ? ` <span class="badge b-sky">Dini ≤${earlyDays}h</span>` : '';
+          return `
+            <div class="drawer-kv" title="RENEWAL_ROLE (OTA 4.0.0): starter −6%, rotation 0%, reserve +4%."><span>Role &amp; 3Th (${inXi ? 'Starter −6%' : 'Reserve +4%'})${earlyTag}</span><span class="mono"><b class="c-green">${fmtM(rStart.baseMin)}</b> / <b class="c-amber">${fmtM(rRes.baseMin)}</b></span></div>
+            ${tiers.length ? `<div class="drawer-kv"><span>5 Tier Tawaran (${curRole})</span><span class="mono c-muted" style="font-size:10.5px">${tiers.map(v => fmtM(v)).join(' · ')}</span></div>` : ''}`;
+        })()}
         <div class="drawer-kv"><span>Coach Bond &amp; Kuota Gaji</span><span class="mono">${p.coachBond === 'idol' ? '<b class="c-green">IDOL (0.85× gaji)</b>' : (p.coachBond === 'foe' ? '<b class="c-red">FOE (1.30× gaji)</b>' : `<span class="c-muted">Netral (${p.coachBondSeasons || 0}/2 msm)</span>`)} · <span class="${p.salaryCutLocked ? 'c-red' : 'c-green'}">Potong ${p.salaryCuts || 0}/1</span></span></div>
         <div class="drawer-kv"><span>Gaji Bulanan (Lantai ${Math.round((p.salaryFloorFactor || 0.90) * 100)}%)</span><b class="mono">${fmtM(p.salary)}/bln</b></div>
         ${p.benchCutSave ? `<div class="drawer-kv"><span>Trik Bangku Cadangan</span><b class="mono c-sky">Cadangan -12% floor → Hemat -${fmtM(p.benchCutSave)}/bln</b></div>` : ''}
@@ -1145,6 +1167,16 @@ function openPlayerDrawer(kind, id) {
           const p24 = ecoFn ? ecoFn(r[14], 24) : { dp: Math.round(r[14] * 0.25), monthly: Math.ceil(r[14] * 0.75 * 1.18 / 24) };
           return `<div class="drawer-kv"><span>Opsi Cicilan DP 25% (${fmtM(p24.dp)})</span><span class="mono c-sky">6b(+3%): <b>${fmtM(p6.monthly)}</b> · 12b(+8%): <b>${fmtM(p12.monthly)}</b> · 24b(+18%): <b>${fmtM(p24.monthly)}</b>/bln</span></div>`;
         })()}
+        ${(() => {
+          const isFree = flags.includes('FREE') || !r[16] || r[16] === 'Free Agent';
+          if (isFree || !(r[14] > 0) || r[15] > 180) return '';
+          const eco = window.LFEngine && LFEngine.economy;
+          if (!eco || typeof eco.preContractEarlyFee !== 'function') return '';
+          const endMul = (window.LFEngine.utils && window.LFEngine.utils.endingSaleFactor) ? window.LFEngine.utils.endingSaleFactor(r[15]) : 0.6;
+          const isElite = Boolean(r[20] > 0 || r[5] >= 85);
+          const fee = eco.preContractEarlyFee(r[13] || r[14], r[15], endMul, isElite);
+          return `<div class="drawer-kv" title="Rumus tebus dini pra-kontrak (OTA 4.0.0 #26681): nilai wajar × EndSale × (hari/180) × (1.25 jika elite)."><span>Est. Tebus Dini (≤180h${isElite ? ' · 1.25× Elite' : ''})</span><b class="mono c-sky">${fmtM(fee)}</b></div>`;
+        })()}
         <div class="drawer-kv"><span>Gaji Kontrak 3 Tahun (-5%)</span><b class="mono">${fmtM(Math.round(r[12] * 0.95))}/bln</b></div>
         ${it ? `
         <div class="drawer-kv"><span>Proyeksi Jual (1–2 Musim)</span><b class="mono c-green">${fmtM(it.estResale)} (+${it.projGain}F)</b></div>
@@ -1169,13 +1201,19 @@ function openPlayerDrawer(kind, id) {
           bTeamRoster: (D && D.bTeamInfo && D.bTeamInfo.roster) || [],
           youth: (D && D.youth) || [],
           preContractStatus: D && D.meta && D.meta.preContractStatus,
+          userTeamId: D && D.meta && D.meta.userId,
+          currentDate: D && D.meta && D.meta.currentDate,
         });
+        const lockWarn = paths.waitBosman && paths.waitBosman.soldLockUntil
+          ? `<div class="c-red" style="font-size:11px;margin-top:4px">🔒 <b>SOLD_LOCK (365h):</b> eks-pemain yang kamu jual sendiri terkunci pra-kontrak s/d <b>${esc(paths.waitBosman.soldLockUntil)}</b>.</div>`
+          : '';
         return `<div class="drawer-sec">
           <h3>🛤️ Perbandingan 3 Jalur</h3>
           <div class="drawer-kv"><span>1. Beli Sekarang</span><b class="mono">${fmtM(paths.buyNow.cost)} <span class="c-muted">(${esc(paths.buyNow.summary)})</span></b></div>
           <div class="drawer-kv"><span>2. Tim B / Akademi (0€)</span><span class="mono">${paths.internalZero.available ? `<b class="c-green">${esc(paths.internalZero.name)}</b> (${esc(paths.internalZero.source)} · F${paths.internalZero.force}→${paths.internalZero.potCap})` : `<span class="c-muted">${esc(paths.internalZero.note)}</span>`}</span></div>
           <div class="drawer-kv"><span>3. Tunggu Bosman (0€)</span><span class="mono ${paths.waitBosman.availableNow ? 'c-green' : (paths.waitBosman.blocked ? 'c-amber' : 'c-sky')}">${esc(paths.waitBosman.statusText)}</span></div>
-          <div class="c-muted" style="font-size:11px;margin-top:4px">${esc(paths.caveat)}</div>
+          ${lockWarn}
+          <div class="c-muted" style="font-size:11px;margin-top:4px">${esc(paths.caveat)} · <b>HOME_TIE</b>: born 0.8× / back 0.9× / veteran ≥32 0.7× gaji (+25% persuasi).</div>
         </div>`;
       })()}
       <div class="pill-row mt-12">
@@ -1216,7 +1254,7 @@ function openPlayerDrawer(kind, id) {
       <div class="drawer-sec">
         <h3>📊 Kekuatan, PotCap &amp; Pertumbuhan</h3>
         <div class="drawer-kv"><span>Force → PotCap saat ini</span><b class="mono"><span style="font-size:15px">${p.force}</span> → <span class="c-green">${p.potCap}</span> <span class="c-muted">(+${gap} ruang)</span></b></div>
-        ${p.atEliteCap100 ? `<div class="c-amber" style="font-size:11.5px;margin-bottom:4px">⚠ Plafon pertumbuhan <b>97</b> (skala 100, OTA 01a273a4 #22459) — meski PotCap save <b>${p.potCap}</b>, pertumbuhan ke atas berhenti di 97.</div>` : ''}
+        ${p.atEliteCap100 ? `<div class="c-amber" style="font-size:11.5px;margin-bottom:4px">⚠ Plafon pertumbuhan <b>97</b> (skala 100, OTA fac5fb1f #23317 weeklyEvolve) — meski PotCap save <b>${p.potCap}</b>, jalur latihan lain sedang diverifikasi.</div>` : ''}
         ${seasonPotCapDrawerHtml(p)}
         <div class="mini-bar-bg" style="height:9px;margin:5px 0 8px"><div class="mini-bar-fill" style="width:${curFill}%;background:linear-gradient(90deg,var(--purple),var(--green))"></div></div>
         <div class="drawer-kv"><span>Progress GrowthFrac</span>${growthBarHtml(p.growthFrac, p.nearDrop, p.nextStepGf, p.aheadOfAge)}</div>
