@@ -14,11 +14,11 @@
   const STORE_NAME = 'kv';
 
   const KEYS = {
-    OTA_ID: 'e3de7030-795a-441a-bd1a-82e829d07c98',
-    DB_ID: 'e3de7030-db28',
-    STATIC_DB: 'static_db_v28',
-    STATIC_DB_META: 'static_db_meta_v28',
-    LAST_DASHBOARD: 'last_dashboard_v35',
+    OTA_ID: 'fac5fb1f-2928-4225-a8dc-131e8848398a',
+    DB_ID: 'fac5fb1f-db29',
+    STATIC_DB: 'static_db_v29',
+    STATIC_DB_META: 'static_db_meta_v29',
+    LAST_DASHBOARD: 'last_dashboard_v36',
     HISTORY: 'history_snapshots_v1',
   };
 

@@ -449,6 +449,24 @@
     return Math.ceil(raw / step) * step;
   }
 
+  // OTA 4.0.0 / fac5fb1f #26163 homeTieOf + HOME_TIE: diskon gaji "Pulang Kampung" & bonus persuasi
+  function homeTieWageMul(opts = {}) {
+    const cfg = C.HOME_TIE || {
+      backGames: 80, backSeasons: 3, bornWage: 0.8, backWage: 0.9, veteranAge: 32, veteranWage: 0.7, persuade: 0.25,
+    };
+    const isBorn = Boolean(opts.formedAtClub || opts.tie === 'born');
+    const games = safeInt(opts.games, 0);
+    const seasons = safeInt(opts.seasons, 0);
+    const isBack = Boolean(opts.tie === 'back' || games >= cfg.backGames || seasons >= cfg.backSeasons);
+    const tie = isBorn ? 'born' : (isBack ? 'back' : null);
+    if (!tie) return { tie: null, wageMul: 1, persuadeBonus: 0 };
+    const age = safeInt(opts.age, 25);
+    const wageMul = age >= cfg.veteranAge
+      ? cfg.veteranWage
+      : (tie === 'born' ? cfg.bornWage : cfg.backWage);
+    return { tie, wageMul, persuadeBonus: cfg.persuade };
+  }
+
   function renewalTierSalaries(minSalary, curSalary = 0) {
     const tiers = Array.isArray(C.RENEWAL_TIERS) ? C.RENEWAL_TIERS : [1, 1.05, 1.12, 1.22, 1.35];
     const minSal = Math.max(0, Math.round(safeNum(minSalary, 0)));
@@ -1389,6 +1407,7 @@
   contractLengthAllowed,
   renewalWithBonus,
   renewalTierSalaries,
+  homeTieWageMul,
   endingSaleFactor,
   calcNetFlipMetrics,
   bondWageMul,

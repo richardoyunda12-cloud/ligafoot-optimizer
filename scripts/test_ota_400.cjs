@@ -90,4 +90,14 @@ assert.strictEqual(pairs[0].sector, 'D');
 assert.strictEqual(pairs[0].mentees.length, 2, 'max 2 mentees per veteran');
 assert.deepStrictEqual(pairs[0].mentees.map(m => m.id), ['y1', 'y2']);
 
-console.log('PASS: OTA 4.0.0 / e3de7030 constants, economy, renewal, Bosman, weak foot, and mentoring');
+// 6. OTA 4.0.0 / fac5fb1f additions (HOME_TIE, SCOUT_STAFF_JEWEL, CONTRACT_EARLY_DAYS, STAFF_EX_PLAYERS)
+assert.strictEqual(C.CONTRACT_EARLY_DAYS, 210);
+assert.strictEqual(C.FEM_SUPERCUP_PRIZE, 400000);
+assert.deepStrictEqual(U.homeTieWageMul({ formedAtClub: true, age: 24 }), { tie: 'born', wageMul: 0.8, persuadeBonus: 0.25 });
+assert.deepStrictEqual(U.homeTieWageMul({ games: 80, age: 28 }), { tie: 'back', wageMul: 0.9, persuadeBonus: 0.25 });
+assert.deepStrictEqual(U.homeTieWageMul({ seasons: 3, age: 32 }), { tie: 'back', wageMul: 0.7, persuadeBonus: 0.25 });
+assert.deepStrictEqual(U.homeTieWageMul({ games: 10, seasons: 1, age: 25 }), { tie: null, wageMul: 1, persuadeBonus: 0 });
+assert.deepStrictEqual(E.scoutJewelChanceBonus(0), { bonus: 0, maxAge: 23 });
+assert.deepStrictEqual(E.scoutJewelChanceBonus(3), { bonus: 0.75, maxAge: 23 });
+
+console.log('PASS: OTA 4.0.0 (e3de7030 + fac5fb1f) constants, economy, renewal, Bosman, weak foot, mentoring, HOME_TIE & scout jewel');

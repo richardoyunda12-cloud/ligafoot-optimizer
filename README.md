@@ -1,4 +1,4 @@
-# LigaFoot Optimizer v8.29.0 — Web App & PWA
+# LigaFoot Optimizer v8.30.0 — Web App & PWA
 
 Optimizer 360° untuk **LigaFoot Manager** (menggunakan sebagian aturan yang diperiksa terhadap bytecode OTA 4.0.0) yang berjalan **100% lokal di browser HP/PC tanpa backend server** dan mendukung mode **offline (PWA)**.
 
@@ -31,7 +31,7 @@ Klasemen membaca skor historis pada save dan memakai aturan kompetisi yang terse
 ## Cakupan model pertandingan
 
 Dokumentasi acuan OTA dipisahkan sesuai ruang lingkup yang sudah diuji:
-- **Database statis & aturan utama:** OTA 4.0.0 `e3de7030-795a-441a-bd1a-82e829d07c98` (DB `e3de7030-db28` dari `base.apk` `4.0.0` `ed2027 rev 18`: `4.939` klub, `142.791` pemain termasuk `PLAYER_REMOVED`; `weeklyEvolve` `#23630` pada disassembly `e3de7030`).
+- **Database statis & aturan utama:** OTA 4.0.0 `fac5fb1f-2928-4225-a8dc-131e8848398a` (DB `fac5fb1f-db29` dari `base.apk` `4.0.0` `ed2027 rev 18`: `4.939` klub, `142.791` pemain termasuk `PLAYER_REMOVED`; 31 formasi resmi; `387` ekspor `ECONOMY_CONSTS` termasuk `HOME_TIE`, `SCOUT_STAFF_JEWEL`, `STAFF_EX_PLAYERS`, `CONTRACT_EARLY_DAYS`).
 - **Fixture tiket & kehadiran anggota (`commit 2fdf1d8`):** diambil dari OTA `01a276dd` (`scripts/fixtures/ota-01a276dd-tickets`). Pemakaian fixture tiket ini tidak otomatis berarti seluruh database dan modul engine sudah dipromosikan ke OTA tersebut.
 - **Aturan yang dibandingkan antarversi:** `scripts/check_bytecode_parity.py` (konstanta parity termasuk 25 ekspor baru + 4 objek diperluas `4.0.0`), `scripts/test_ota_400.cjs` (kontrak `RENEWAL_ROLE`/`RENEWAL_TIERS`, Bosman board/sold-lock/early-fee, latihan kaki lemah, mentoring, adaptasi luar negeri, naming, tiket, scout, mando, loan buy), `scripts/test_match_alignment.cjs`, `scripts/test_economy_ota.cjs`, `scripts/test_ota_season_cap.cjs`, `scripts/test_ota_skill_adapt.cjs`, `scripts/test_ticket_members.cjs`, dan `scripts/test_force97_boundary.cjs`.
 - **Alur promosi OTA baru (jika diputuskan naik):** tarik & kunci bundle staging → cocokkan hash → audit diff mekanik (bukan konstanta saja) → perbarui `static_db` & engine → naikkan identitas cache IndexedDB + Service Worker → lulus `verify_e2e.js` → baru perbarui acuan di file ini.

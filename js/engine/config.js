@@ -944,6 +944,31 @@
   const SPONSOR_GOAL_BOLD_CUT = 1.25;
   const SPONSOR_GOAL_BOLD_PRIZE = 2;
 
+  // OTA 4.0.0 / fac5fb1f ECONOMY_CONSTS additions (8 new exports)
+  const COMMISSION_WOMEN_AGE = [30, 42];
+  const COMMISSION_WOMEN_SHARE = 40;
+  const CONTRACT_EARLY_DAYS = 210;
+  const FEM_SUPERCUP_PRIZE = 400000;
+  const HOME_TIE = {
+    backGames: 80,
+    backSeasons: 3,
+    bornWage: 0.8,
+    backWage: 0.9,
+    veteranAge: 32,
+    veteranWage: 0.7,
+    levelGap: 2,
+    forceOver: 4,
+    persuade: 0.25,
+  };
+  const SCOUT_STAFF_JEWEL = [0, 0.1, 0.35, 0.75];
+  const SCOUT_STAFF_JEWEL_AGE = 23;
+  const STAFF_EX_PLAYERS = {
+    years: 3,
+    keep: 30,
+    roles: ['fisico', 'olheiro', 'aux'],
+    keeperRoles: ['goleiros', 'olheiro', 'aux'],
+  };
+
   // OTA 4.0.0 / e3de7030 Weak Foot Retraining (#2231 / #25618..#25622) & Mentoring (#2104 / #23650)
   const FOOT_TRAIN_CFG = {
     target: 100,
@@ -1572,6 +1597,14 @@
       SCOUT_USE_STEP,
       SPONSOR_GOAL_BOLD_CUT,
       SPONSOR_GOAL_BOLD_PRIZE,
+      COMMISSION_WOMEN_AGE,
+      COMMISSION_WOMEN_SHARE,
+      CONTRACT_EARLY_DAYS,
+      FEM_SUPERCUP_PRIZE,
+      HOME_TIE,
+      SCOUT_STAFF_JEWEL,
+      SCOUT_STAFF_JEWEL_AGE,
+      STAFF_EX_PLAYERS,
       FOOT_TRAIN_CFG,
       MENTOR_CFG,
     };

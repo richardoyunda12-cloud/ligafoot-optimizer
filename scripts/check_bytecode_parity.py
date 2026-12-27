@@ -598,6 +598,28 @@ def run_checks(hasm_path):
                 else:
                     chk(f"ota400.{k}.{sub_k}", sub_val, js_v.get(sub_k))
 
+    # 11. OTA 4.0.0 / fac5fb1f ECONOMY_CONSTS (8 new exports)
+    fac_scalars = [
+        "COMMISSION_WOMEN_AGE", "COMMISSION_WOMEN_SHARE", "CONTRACT_EARLY_DAYS",
+        "FEM_SUPERCUP_PRIZE", "SCOUT_STAFF_JEWEL", "SCOUT_STAFF_JEWEL_AGE",
+    ]
+    for k in fac_scalars:
+        if k not in m_econ:
+            mismatches.append(f"missing.fac5fb1f.{k}: konstanta wajib fac5fb1f tidak ditemukan")
+        else:
+            chk(f"fac5fb1f.{k}", m_econ.get(k), js_cfg.get(k))
+    for k in ("HOME_TIE", "STAFF_EX_PLAYERS"):
+        bc_v, js_v = m_econ.get(k), js_cfg.get(k)
+        if not isinstance(bc_v, dict):
+            mismatches.append(f"missing.fac5fb1f.{k}: objek wajib fac5fb1f tidak ditemukan")
+        elif not isinstance(js_v, dict):
+            mismatches.append(f"fac5fb1f.{k}: JS config bukan dict ({js_v!r})")
+        else:
+            for sub_k, sub_val in bc_v.items():
+                if sub_val is None:
+                    continue
+                chk(f"fac5fb1f.{k}.{sub_k}", sub_val, js_v.get(sub_k))
+
     return mismatches, len(m_econ)
 
 

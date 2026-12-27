@@ -1783,6 +1783,13 @@
     };
   }
 
+  // OTA 4.0.0 / fac5fb1f SCOUT_STAFF_JEWEL: peluang tambahan staf scout menemukan wonderkid <=23 th
+  function scoutJewelChanceBonus(scoutStars = 0) {
+    const tbl = Array.isArray(C.SCOUT_STAFF_JEWEL) ? C.SCOUT_STAFF_JEWEL : [0, 0.1, 0.35, 0.75];
+    const idx = Math.max(0, Math.min(tbl.length - 1, Math.floor(U.safeNum(scoutStars, 0))));
+    return { bonus: tbl[idx], maxAge: C.SCOUT_STAFF_JEWEL_AGE !== undefined ? C.SCOUT_STAFF_JEWEL_AGE : 23 };
+  }
+
   // OTA 4.0.0 / e3de7030 #26681 preContractEarlyFee (tebus dini pra-kontrak)
   function preContractEarlyFee(fairPrice, daysLeft, endingSaleMul = 1, isElite = false) {
     const preDays = Math.max(1, U.safeNum(C.PRECONTRACT_DAYS, 180));
@@ -1831,5 +1838,6 @@
     loanBuyChance,
     preContractBoardCheck,
     preContractEarlyFee,
+    scoutJewelChanceBonus,
   };
 })(typeof window !== 'undefined' ? window : globalThis);
