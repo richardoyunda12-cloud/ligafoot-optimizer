@@ -1237,7 +1237,19 @@
     mixed: [0, 0, 0],
     long: [0, -0.06, 0.05],
   };
-  const EARLY_GOAL_COMP = 1.08; // #1951 env[62] OTA 3.1.0 (sebelumnya 1.05)
+  const EARLY_GOAL_COMP = 1.08; // #1951 env[62] OTA 3.1.0 / #2095 env[125] OTA 4.0.0
+  // OTA 4.0.0 / fac5fb1f (#2095 env[73..76], #2095 FX, #2095 env[124..127])
+  const MARK_ADJ_FLAT = { light: 0, heavy: 0.04, veryHeavy: 0.08 }; // flat added to sumM before /5
+  const YELLOW_MARK_ADD = { light: 30, heavy: 10, veryHeavy: 0 };
+  const RED_MARK_MUL = { light: 0.45, heavy: 0.50, veryHeavy: 1.20 };
+  const SECOND_YELLOW_PROB = { light: 0.60, heavy: 0.60, veryHeavy: 1.00 };
+  const CARD_BASE = 10 / 9; // FX.cardBase = 1.1111111111111112
+  const RED_CAUTION = 0.6;
+  const MAN_UP_BONUS = 0.35;
+  const EARLY_GOAL_TABLE = [0.1, 0.15, 0.2, 0.3, 0.4, 0.5]; // minute 1..6
+  const RESTART_GOAL_MUL = 0.3;
+  const ENERGY_SLOPE = 0.001;
+  const ENERGY_FLOOR = 0.92;
 
   const LIVE_COACH_GUIDE = {
     shouts: [
@@ -1560,6 +1572,17 @@
       MATCH_LINE_MUL,
       MATCH_PASS_MUL,
       EARLY_GOAL_COMP,
+      MARK_ADJ_FLAT,
+      YELLOW_MARK_ADD,
+      RED_MARK_MUL,
+      SECOND_YELLOW_PROB,
+      CARD_BASE,
+      RED_CAUTION,
+      MAN_UP_BONUS,
+      EARLY_GOAL_TABLE,
+      RESTART_GOAL_MUL,
+      ENERGY_SLOPE,
+      ENERGY_FLOOR,
       LIVE_COACH_GUIDE,
       DECLINE_START_AGE_SCALE100,
       ELITE_CAP_100,

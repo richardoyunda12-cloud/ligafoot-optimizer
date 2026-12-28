@@ -203,14 +203,22 @@ function renderTab3UniversalMcResult(res) {
 
   const mkRows = Array.isArray(res.markingCompare) ? res.markingCompare : [];
   const stRows = Array.isArray(res.styleRankTop) ? res.styleRankTop : [];
-  const extraCompareHtml = (mkRows.length || stRows.length) ? `
-    <details class="glossary-inline" style="margin-top:6px">
+  const lv = res.lancesVerification || null;
+  const lvHtml = (lv && Array.isArray(lv.top5) && lv.top5.length) ? `
+    <details class="glossary-inline" style="margin-top:6px" ${lv.rankChanged ? 'open' : ''}>
+      <summary>⚙️ Verifikasi Stage-2 Lances 96-Momen Top-5 (${lv.runsPerCandidate}×/kandidat · ${lv.ordersApplied || 0} Order aktif${lv.rankChanged ? ' · ⚠ PERINGKAT BERGESER' : ''}) ▼</summary>
+      <div class="c-muted" style="font-size:10.5px;margin:4px 0">Verifikasi silang dengan engine mendekati game: drain energi real, <code>styleEnergy</code>, kartu kuning-2 &amp; merah (<code>manUp +35%</code>), comeback kapten Babak 2, early/restart goal, dan Match Orders Anda.</div>
+      <div class="tbl-wrap"><table style="font-size:10.5px"><thead><tr><th>#Lances</th><th>Formasi &amp; Gaya</th><th>Win% (vs DP)</th><th>xPts</th><th>🟥 Red%</th><th>Energi</th></tr></thead><tbody>${lv.top5.map((r, i) => `<tr class="${i === 0 ? 'hl-user' : ''}"><td><b>#${i + 1}</b>${r.dpRank !== i + 1 ? ` <span class="badge b-warn">DP#${r.dpRank}</span>` : ''}</td><td><b>${esc(fmtForm(r.formation))}</b> · ${esc(r.style)} <span class="c-muted">${esc(r.marking)}</span></td><td class="mono"><b class="c-green">${r.winPct}%</b> <span class="c-muted">(${r.dpWinPct}%)</span></td><td class="mono"><b>${r.xPts}</b></td><td class="mono">${r.redPct}%</td><td class="mono">${r.avgEndEnergy != null ? r.avgEndEnergy + '%' : '-'}</td></tr>`).join('')}</tbody></table></div>
+    </details>` : '';
+  const extraCompareHtml = (mkRows.length || stRows.length || lvHtml) ? `
+    ${lvHtml}
+    ${(mkRows.length || stRows.length) ? `<details class="glossary-inline" style="margin-top:6px">
       <summary>🎚️ Rincian Simulasi 3 Marking &amp; Top Play Styles untuk ${esc(fmtForm(best.formation))} ▼</summary>
       <div class="grid g2" style="gap:8px;margin-top:6px">
         ${mkRows.length ? `<div class="tbl-wrap"><table style="font-size:10.5px"><thead><tr><th>Marking</th><th>Win%</th><th>xPts</th><th>xG</th><th>🟥 Red%</th></tr></thead><tbody>${mkRows.map(m => `<tr class="${m.marking === best.bestMarking ? 'hl-user' : ''}"><td><b>${esc(m.marking)}</b>${m.marking === best.bestMarking ? ' <span class="badge b-good">✓</span>' : ''}</td><td class="mono c-green"><b>${m.winPct}%</b></td><td class="mono"><b>${m.xPts}</b></td><td class="mono">${m.xGF}–${m.xGA}</td><td class="mono">${m.redPct}%</td></tr>`).join('')}</tbody></table></div>` : ''}
         ${stRows.length ? `<div class="tbl-wrap"><table style="font-size:10.5px"><thead><tr><th>Play Style</th><th>Line/Pass</th><th>Win%</th><th>xPts</th><th>🟥</th></tr></thead><tbody>${stRows.map((s, i) => `<tr class="${i === 0 ? 'hl-user' : ''}"><td><b>${esc(s.style)}</b> <span class="c-muted mono">${Math.round((s.styleFit || 1) * 100)}%</span></td><td class="mono c-muted">${esc(s.lineLabel)}/${esc(s.passLabel)}·${s.focus === 'Wings' ? 'W' : 'C'}</td><td class="mono c-green"><b>${s.winPct}%</b></td><td class="mono"><b>${s.xPts}</b></td><td class="mono">${s.redPct}%</td></tr>`).join('')}</tbody></table></div>` : ''}
       </div>
-    </details>` : '';
+    </details>` : ''}` : '';
 
   const hdr = `<thead><tr>
     <th># · Formasi &amp; Fit</th><th>Setting Terpilih</th><th>Win%</th><th>xPts</th>
@@ -285,6 +293,7 @@ function runTab3UniversalMC(iterOverride) {
     marking: 'Very Heavy',
     realScale: Boolean(D.meta && D.meta.realScale),
     fieldCurve: (D.meta && D.meta.fieldCurve) || 1,
+    matchOrders: Array.isArray(D.matchOrders) ? D.matchOrders : [],
   };
   const cacheKey = JSON.stringify([roster, options]);
   const dataRef = D;

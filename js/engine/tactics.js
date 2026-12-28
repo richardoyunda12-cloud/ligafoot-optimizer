@@ -802,12 +802,14 @@
     }
     const stackBonus = evalSkillStackingForSector(targetSec, p.s1, p.s2).stackPct;
 
-    // #22444 OTA 2.1.0: isPlayerStar dicek sebelum p.top -> cap 1.05 (repLevel > 3 / rep >= 70) / 1.02
+    // #24089 OTA 4.0.0: cek star dulu (1.05 jika repLevel > 3, else 1.02), baru p.top (1.10 / 1.05)
     let starMul = 1.00;
     const playerRepLevel = p && p.clubId != null && typeof p.clubRep === 'number'
       ? U.clamp(Math.round(p.clubRep / 20), 0, 5) : repLevel;
-    if (isPlayerStar(p)) {
+    if (p && (p.star || p.starAwarded)) {
       starMul = playerRepLevel > 3 ? 1.05 : 1.02;
+    } else if (p && p.top) {
+      starMul = playerRepLevel > 3 ? 1.10 : 1.05;
     }
 
     // #22444: +5% flat untuk tim human saja (AI = 1.00), tidak bergantung OOP
@@ -1611,21 +1613,23 @@
     const condFatigueMul = condEnergyMul > 1.0 ? Math.max(0.95, 1.0 - 0.001 * ((condEnergyMul - 1.0) * 14.0)) : 1.0;
     const outfieldGlobalMul = lockerMul * chemMul * condFatigueMul;
 
-    // #20962 v9 Marking: sumMNoF9 * (1 + markAdj) + f9MidBonus, lalu / 5.0 (Light=0, Heavy=+4% MID, VeryHeavy=+8% MID)
+    // #24101 OTA 4.0.0: markAdj (0 / 0.04 / 0.08) DITAMBAH flat ke sumM sebelum dibagi 5 (bukan dikali!)
+    const markAdjTable = C.MARK_ADJ_FLAT || { light: 0, heavy: 0.04, veryHeavy: 0.08 };
     const isVeryHeavyMark = marking.includes('very') || marking.includes('sangat');
     const isHeavyMark = !isVeryHeavyMark && (marking.includes('heavy') || marking.includes('ketat'));
-    const markAdj = isVeryHeavyMark ? 0.08 : (isHeavyMark ? 0.04 : 0.0);
+    const markKey = isVeryHeavyMark ? 'veryHeavy' : (isHeavyMark ? 'heavy' : 'light');
+    const markAdj = markAdjTable[markKey] !== undefined ? markAdjTable[markKey] : 0;
 
-    // #22453 + OTA 3.0.0: minMid = 2 untuk 4-2-4 / 4-2-4 Joga, lainnya 3; denominator tetap /5, /5, /3
+    // #22453 + OTA 4.0.0: minMid = 2 untuk 4-2-4 / 4-2-4 Joga, lainnya 3; denominator tetap /5, /5, /3
     const minMidReq = String(spec.base || fk).startsWith('4-2-4') ? 2 : 3;
     const baseGk = (cntG > 0 ? sumG / cntG : 15.0);
     const baseDef = cntD >= 3 ? (sumD / 5.0) : 0.01;
-    const baseMid = cntM >= minMidReq ? ((sumMNoF9 * (1.0 + markAdj) + f9MidBonus) / 5.0) : 0.01;
+    const baseMid = cntM >= minMidReq ? ((sumMNoF9 + markAdj + f9MidBonus) / 5.0) : 0.01;
     const baseAtk = cntA >= 1 ? (sumA / 3.0) : 0.01;
 
     const baseGk_e = (cntG > 0 ? sumG_e / cntG : toRawEngine(15.0));
     const baseDef_e = cntD >= 3 ? (sumD_e / 5.0) : 0.01;
-    const baseMid_e = cntM >= minMidReq ? ((sumMNoF9_e * (1.0 + markAdj) + f9MidBonus_e) / 5.0) : 0.01;
+    const baseMid_e = cntM >= minMidReq ? ((sumMNoF9_e + markAdj + f9MidBonus_e) / 5.0) : 0.01;
     const baseAtk_e = cntA >= 1 ? (sumA_e / 3.0) : 0.01;
 
     // Native shout values are indexed by score state and affect one sector.
@@ -1659,9 +1663,10 @@
     const talkDiff = U.safeNum(talkInput && talkInput.diff, 0);
     const talkDelta = talk ? talk.values[talkDiff > 0 ? 0 : talkDiff === 0 ? 1 : 2] : 0;
 
-    // #22450 & #22453: Kapten TIDAK memberi +3% MID pasif; hanya aktif Babak 2 saat kalah (+6% >=28th, +3% <28th)
-    const captainComebackPct = captainAge >= 28 ? 6 : 3;
-    const captainCardCutPct = captainAge >= 28 ? 10 : 5;
+    // #24101 OTA 4.0.0: captainMid hanya aktif Babak 2 saat kalah & kapten masih di lapangan
+    const captainOnPitch = opts.captainId != null ? Boolean(specifiedCaptain) : true;
+    const captainComebackPct = captainOnPitch ? (captainAge >= 28 ? 6 : 3) : 0;
+    const captainCardCutPct = captainOnPitch ? (captainAge >= 28 ? 10 : 5) : 0;
     const speedRatio = amxCount > 0 ? (velCount / amxCount) : 0.33;
     let convBonusPct = 0.0;
     const stCfg = C.STYLE_EFFECTS && C.STYLE_EFFECTS[sfx.key];
@@ -1676,21 +1681,33 @@
     const lm = lineTable[lineKey] || [0, 0, 0];
     const pm = passTable[passKey] || [0, 0, 0];
 
-    let cardRiskLabel = 'Rendah (merah 0.80×, kuning lebih jarang)';
-    const staminaDrainLabel = 'Normal';
-    let redMarkMul = 0.80;
+    // #2095 env[74..76] & #24124/#24125 OTA 4.0.0: redMarkMul, yellowMarkAdd, secondYellow, cardBase (10/9)
+    const rmmTable = C.RED_MARK_MUL || { light: 0.45, heavy: 0.50, veryHeavy: 1.20 };
+    const ymaTable = C.YELLOW_MARK_ADD || { light: 30, heavy: 10, veryHeavy: 0 };
+    const syTable = C.SECOND_YELLOW_PROB || { light: 0.60, heavy: 0.60, veryHeavy: 1.00 };
+    const redMarkMul = rmmTable[markKey] !== undefined ? rmmTable[markKey] : 0.50;
+    const yellowMarkAdd = ymaTable[markKey] !== undefined ? ymaTable[markKey] : 10;
+    const secondYellowProb = syTable[markKey] !== undefined ? syTable[markKey] : 0.60;
+    const cardBase = C.CARD_BASE !== undefined ? C.CARD_BASE : (10 / 9);
+
+    let cardRiskLabel = 'Rendah (merah 0.45×, kuning +30 denom)';
+    const staminaDrainLabel = (sfx.energy !== undefined && sfx.energy >= 1.08) ? 'Tinggi' : ((sfx.energy !== undefined && sfx.energy <= 0.96) ? 'Hemat' : 'Normal');
     if (isVeryHeavyMark) {
-      redMarkMul = 1.35;
-      cardRiskLabel = 'Tinggi (merah 1.35×, kuning jauh lebih sering)';
+      cardRiskLabel = 'Tinggi (merah 1.20×, kuning-2 100% merah)';
     } else if (isHeavyMark) {
-      redMarkMul = 1.05;
-      cardRiskLabel = 'Sedang (merah 1.05× · fullback assist+)';
+      cardRiskLabel = 'Rendah-Sedang (merah 0.50× · FB assist+)';
     }
     const shoutCardMul = Math.max(0.5, 1.0 + shoutCardAdj);
     const styleCardMul = sfx.card !== undefined ? sfx.card : 1.0;
     const baseCardM = U.safeNum(opts.cardMul, 1.0);
-    const redProb = Math.min(0.35, 0.045 * redMarkMul * (1.0 - captainCardCutPct / 100.0) * shoutCardMul * Math.max(0.5, baseCardM * styleCardMul));
-    const applyRedPenalty = !opts.skipRedMul && ((opts.cardMul !== undefined && opts.cardMul !== null) || styleCardMul !== 1.0);
+    const effCardMul = cardBase * (1.0 - captainCardCutPct / 100.0) * shoutCardMul * Math.max(0.5, baseCardM * styleCardMul);
+    // Expected per-match direct red + 2nd-yellow red from #24124/#24125 (approx 48 checks/side across 2 halves)
+    const expDirectRed = (0.0623 * effCardMul * redMarkMul);
+    const expYellows = effCardMul * ((24 / (52 + yellowMarkAdd)) + (24 / (39 + yellowMarkAdd)));
+    // P(2nd yellow on same player across 10 outfielders) ≈ 0.5 * E[Y]^2 / 10 * secondYellowProb
+    const expSecondYellowRed = Math.min(0.20, (0.048 * expYellows * expYellows) * secondYellowProb);
+    const redProb = Math.min(0.35, expDirectRed + expSecondYellowRed);
+    const applyRedPenalty = !opts.skipRedMul;
 
     const bugInfo = (C.FORMATION_BUGS && C.FORMATION_BUGS[fk]) || null;
 
@@ -1812,8 +1829,15 @@
       rAtk *= (1.0 + lm[2]) * (1.0 + pm[2]);
 
       if (applyRedPenalty) {
-        const redMul = 1.0 - redProb * 0.14;
+        // Rata-rata ekspektasi penalti man-down (#24128 manUp=0.35) setengah laga tersisa ≈ redProb * 0.16
+        const redMul = 1.0 - redProb * 0.16;
         rDef *= redMul; rMid *= redMul; rAtk *= redMul;
+      }
+      // Efek kelelahan styleEnergy rata-rata babak 2 (untuk screening cepat DP; full drain ada di Stage-2 Lances)
+      if (opts.includeStyleFatigue && sfx.energy !== undefined && sfx.energy !== 1.0) {
+        const halfDrainDiff = (sfx.energy - 1.0) * 14.0; // ~14 poin drain rata-rata paruh laga
+        const stFatigueMul = U.clamp(1.0 - (C.ENERGY_SLOPE || 0.001) * halfDrainDiff, 0.96, 1.03);
+        rDef *= stFatigueMul; rMid *= stFatigueMul; rAtk *= stFatigueMul;
       }
 
       if (talk && talk.sector === 'D') rDef *= 1.0 + talkDelta;
@@ -1871,8 +1895,11 @@
       conversionMul: U.roundTo(conversionMul, 4),
       speedRatio: U.roundTo(speedRatio, 3),
       redProb: U.roundTo(redProb, 4),
+      markKey,
       markAdj,
       redMarkMul,
+      yellowMarkAdd,
+      secondYellowProb,
       captainAge,
       captainComebackPct,
       captainCardCutPct,
@@ -2813,30 +2840,30 @@
     // Uji 4 Play Style resmi (#21959) pada formasi terbaik via Markov #48031 + autoCond
     const bestXiObj = solveBestXi(userRoster, best.formation, foreignCap, userCountry, excludeForRec, safeRotate, repLevel);
 
-    let bestMark = 'Heavy (+0.04 MID, FB Assist+)';
+    let bestMark = 'Heavy (+0.04 sumM, Merah 0.50×)';
     let recMarkingWhy = '';
     if (condF.userCardMul >= 1.15 && !(isKnockout && recEdge <= -1.5)) {
-      bestMark = 'Light (Kartu 0.80×)';
+      bestMark = 'Light (Merah 0.45×)';
       recMarkingWhy = condF.refStyle === 'home' && !isHome
-        ? `Wasit Pro-Kandang saat TANDANG (cardMul ${condF.userCardMul}×) → pilih Light (merah 0.80×, kuning jarang, stamina Normal) untuk hindari kartu merah.`
-        : `Wasit Ketat (cardMul ${condF.userCardMul}×) → pilih Light (merah 0.80×, kuning jarang) demi menekan risiko kartu.`;
+        ? `Wasit Pro-Kandang saat TANDANG (cardMul ${condF.userCardMul}×) → pilih Light (merah 0.45×, kuning +30 denom, kuning-2 60%) untuk hindari kartu merah.`
+        : `Wasit Ketat (cardMul ${condF.userCardMul}×) → pilih Light (merah 0.45×, kuning +30 denom) demi menekan risiko kartu.`;
     } else if (condF.userCardMul <= 0.88 && (isKnockout || isBig || recEdge <= 1.0)) {
-      bestMark = 'Very Heavy (+0.08 MID, Merah 1.35×)';
+      bestMark = 'Very Heavy (+0.08 sumM, Merah 1.20×)';
       recMarkingWhy = condF.refStyle === 'home' && isHome
-        ? `Wasit Pro-Kandang di markas sendiri (cardMul ${condF.userCardMul}×) → aman dorong Very Heavy (+0.08 sumM MID; tidak menambah DEF; stamina Normal).`
-        : `Wasit Longgar (cardMul ${condF.userCardMul}×) → manfaatkan untuk Very Heavy (+0.08 sumM MID; waspada kartu merah 1.35×).`;
+        ? `Wasit Pro-Kandang di markas sendiri (cardMul ${condF.userCardMul}×) → bisa coba Very Heavy (+0.08 flat sumM ≈ +0.016 MID; merah 1.20×, kuning-2 100%).`
+        : `Wasit Longgar (cardMul ${condF.userCardMul}×) → boleh Very Heavy (+0.08 flat sumM ≈ +0.016 MID; waspada merah 1.20× & kuning-2 100%!).`;
     } else if (safeRotate && recEdge >= 4.0) {
-      bestMark = 'Light (Kartu 0.80×)';
-      recMarkingWhy = `Unggul jauh (+${recEdge.toFixed(1)} Force) → pakai Light agar terhindar kartu (0.80× merah); seluruh opsi marking punya lelah Normal (#3700).`;
+      bestMark = 'Light (Merah 0.45×)';
+      recMarkingWhy = `Unggul jauh (+${recEdge.toFixed(1)} Force) → pakai Light agar terhindar kartu (merah 0.45×, kuning +30 denom); stamina tetap Normal.`;
     } else if ((isKnockout || isBig) && recEdge <= -1.5) {
-      bestMark = 'Heavy (+0.04 MID, FB Assist+)';
-      recMarkingWhy = `Laga krusial melawan tim lebih kuat (${recEdge.toFixed(1)} Force) → Heavy memberi dorongan MID (+0.04 sumM) + fullback assist lebih sering tanpa lonjakan merah 1.35× seperti Very Heavy.`;
+      bestMark = 'Heavy (+0.04 sumM, Merah 0.50×)';
+      recMarkingWhy = `Laga krusial melawan tim lebih kuat (${recEdge.toFixed(1)} Force) → Heavy hampir seaman Light dari merah (0.50× vs 0.45×) + FB assist+, jauh di bawah lonjakan Very Heavy (1.20×).`;
     } else if (ySet.size >= 2 && !isKnockout) {
-      bestMark = 'Light (Kartu 0.80×)';
-      recMarkingWhy = `Ada ${ySet.size} pemain rawan akumulasi kuning → pakai Light (kuning jauh lebih jarang, 0.80× merah).`;
+      bestMark = 'Light (Merah 0.45×)';
+      recMarkingWhy = `Ada ${ySet.size} pemain rawan akumulasi kuning → pakai Light (merah 0.45×, kuning +30 denom).`;
     } else {
-      bestMark = 'Heavy (+0.04 MID, FB Assist+)';
-      recMarkingWhy = `Sweet-spot OTA 2.1.0 (#3700/#22467): sedikit mendorong MID (+0.04 sumM) + fullback sering bantu assist dengan merah 1.05× (Heavy TIDAK menambah +4% DEF maupun kelelahan).`;
+      bestMark = 'Heavy (+0.04 sumM, Merah 0.50×)';
+      recMarkingWhy = `Sweet-spot OTA 4.0.0 (#2095/#24101): Heavy hampir seaman Light (merah 0.50× vs 0.45×, kuning-2 60%) + FB assist+; efek MID hanya +0.04 flat pada sumM (+0.008 setelah /5).`;
     }
     const recMarking = bestMark;
 
@@ -3136,9 +3163,9 @@
 
     const refereePlan = {
       strict: {
-        marking: 'Light (Kartu 0.80×)',
+        marking: 'Light (Merah 0.45×)',
         badge: 'b-info',
-        note: 'Wasit Ketat (#21365: +20% risiko pelanggaran/kartu, cardMul 1.20x): pakai Light (merah 0.80×, kuning jarang) atau Shout Calm / Order Pass and Move (-kartu).',
+        note: 'Wasit Ketat (#21365: +20% risiko pelanggaran/kartu, cardMul 1.20x): pakai Light (merah 0.45×, kuning +30 denom) atau Shout Calm / Order Pass and Move (-kartu).',
       },
       normal: {
         marking: recMarking,
@@ -3146,20 +3173,20 @@
         note: recMarkingWhy,
       },
       lenient: {
-        marking: (isKnockout || isBig || recEdge <= 0) ? 'Very Heavy (+0.08 MID, Merah 1.35×)' : 'Heavy (+0.04 MID, FB Assist+)',
+        marking: (isKnockout || isBig || recEdge <= 0) ? 'Very Heavy (+0.08 sumM, Merah 1.20×)' : 'Heavy (+0.04 sumM, Merah 0.50×)',
         badge: 'b-good',
-        note: 'Wasit Longgar (#21365: -18% risiko kartu, cardMul 0.82x): aman naikkan ke Heavy/Very Heavy untuk dorongan MID & assist fullback (0% DEF).',
+        note: 'Wasit Longgar (#21365: -18% risiko kartu, cardMul 0.82x): Heavy (0.50× merah) hampir seaman Light; Very Heavy hanya +0.016 MID tapi merah 1.20× & kuning-2 100%.',
       },
       home: isHome
         ? {
-            marking: (isKnockout || isBig || recEdge <= 0) ? 'Very Heavy (+0.08 MID, Merah 1.35×)' : 'Heavy (+0.04 MID, FB Assist+)',
+            marking: (isKnockout || isBig || recEdge <= 0) ? 'Very Heavy (+0.08 sumM, Merah 1.20×)' : 'Heavy (+0.04 sumM, Merah 0.50×)',
             badge: 'b-good',
-            note: 'Wasit Pro-Kandang (#21365): kartu kita 0.85x (-15%) & lawan 1.20x di KANDANG! Aman pilih Heavy/Very Heavy untuk dorongan MID & assist FB.',
+            note: 'Wasit Pro-Kandang (#21365): kartu kita 0.85x (-15%) & lawan 1.20x di KANDANG! Aman pilih Heavy (0.50× merah) untuk FB assist+.',
           }
         : {
-            marking: 'Light (Kartu 0.80×)',
+            marking: 'Light (Merah 0.45×)',
             badge: 'b-warn',
-            note: 'Wasit Pro-Kandang (#21365): kartu kita 1.20x (+20%) & tuan rumah 0.85x karena TANDANG! Turunkan ke Light (0.80× merah) atau Shout Calm.',
+            note: 'Wasit Pro-Kandang (#21365): kartu kita 1.20x (+20%) & tuan rumah 0.85x karena TANDANG! Turunkan ke Light (0.45× merah, kuning +30 denom) atau Shout Calm.',
           },
     };
 
