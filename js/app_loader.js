@@ -828,19 +828,49 @@
   function savePcBridgeCfg(cfg) {
     try { localStorage.setItem(PC_BRIDGE_KEY, JSON.stringify(cfg || {})); } catch (_) {}
   }
+  function importPcBridgeFromUrl() {
+    try {
+      const h = String(window.location.hash || '');
+      if (!h.includes('pc=')) return false;
+      const m = h.match(/(?:^#|&)pc=([^&]+)/);
+      if (!m || !m[1]) return false;
+      const b64 = m[1].replace(/-/g, '+').replace(/_/g, '/');
+      const padded = b64 + '==='.slice((b64.length + 3) % 4);
+      const obj = JSON.parse(atob(padded));
+      if (!obj || typeof obj !== 'object' || !obj.url || !obj.token) return false;
+      savePcBridgeCfg({
+        url: String(obj.url).trim().replace(/\/+$/, ''),
+        token: String(obj.token).trim(),
+        slot: String(obj.slot || '1').trim(),
+      });
+      // Hapus token dari address bar segera setelah tersimpan lokal
+      const cleanHash = h.replace(/(?:^#|&)pc=[^&]+/, '').replace(/^&/, '#');
+      window.history.replaceState(null, '', window.location.pathname + window.location.search + (cleanHash === '#' ? '' : cleanHash));
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
+
   function renderPcBridgeUi() {
     const cfg = loadPcBridgeCfg();
     const u = $('pc-bridge-url'), t = $('pc-bridge-token'), s = $('pc-bridge-slot'), st = $('pc-bridge-status');
     if (u && !u.value) u.value = cfg.url || 'http://127.0.0.1:8788';
     if (t && !t.value && cfg.token) t.value = cfg.token;
     if (s && cfg.slot) s.value = cfg.slot;
-    if (st && cfg.token) st.textContent = `Siap on-demand (${cfg.url || 'http://127.0.0.1:8788'} · Slot ${cfg.slot || '1'}).`;
+    if (st && cfg.token) st.textContent = `✓ Terhubung on-demand (${cfg.url || 'http://127.0.0.1:8788'} · Slot ${cfg.slot || '1'}).`;
   }
 
   window.addEventListener('DOMContentLoaded', async () => {
     registerServiceWorker();
     wireEvents();
+    const importedPcBridge = importPcBridgeFromUrl();
     renderPcBridgeUi();
+    if (importedPcBridge) {
+      const det = $('pc-pull-details');
+      if (det) det.open = true;
+      if (typeof showToast === 'function') showToast('⚡ PC Bridge otomatis terhubung!');
+    }
 
     // Impor konfigurasi Google Drive otomatis jika dibuka lewat link #gd=... dari HP lain
     let importedFromUrl = null;
