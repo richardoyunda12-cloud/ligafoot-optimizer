@@ -374,13 +374,38 @@ function runTab3UniversalMC(iterOverride) {
   const publishMcSnap = (resObj) => {
     const bestRow = resObj && (resObj.bestOverall || resObj.best);
     if (!bestRow) return;
+    const lv = resObj && resObj.lancesVerification;
+    const lvTop = (lv && Array.isArray(lv.top5) && lv.top5.length) ? lv.top5 : [];
+    const winLv = lvTop[0] || null;
+    const allRows = Array.isArray(resObj.rows) ? resObj.rows : [];
+    const winBase = (winLv && allRows.find(r => r.formation === winLv.formation)) || bestRow;
+    const syncedBest = winLv ? Object.assign({}, winBase, {
+      formation: winLv.formation,
+      bestStyle: winLv.style,
+      bestMarking: winLv.marking,
+      bestLineLabel: winLv.lineLabel,
+      bestPassLabel: winLv.passLabel,
+      bestFocus: winLv.focus,
+      winPct: winLv.winPct,
+      drawPct: winLv.drawPct,
+      lossPct: winLv.lossPct,
+      xPts: winLv.xPts,
+      redPct: winLv.redPct,
+      avgEndEnergy: winLv.avgEndEnergy,
+      dpWinPct: winLv.dpWinPct,
+      dpRank: winLv.dpRank,
+      verifiedFullSim: true,
+      ordersApplied: lv.ordersApplied || 0,
+    }) : bestRow;
     const tac = window.LFEngine && LFEngine.tactics;
     tab3LatestMcSnapshot = {
       signature: tac && tac.buildSkillContextSignature ? tac.buildSkillContextSignature(dataRef) : '',
       cacheKey,
       rotationMode: Boolean(options.rotationMode),
-      best: bestRow,
-      rows: Array.isArray(resObj.rows) ? resObj.rows.slice(0, 8) : [],
+      best: syncedBest,
+      dpBest: bestRow,
+      lancesVerification: lv || null,
+      rows: allRows.slice(0, 8),
       comparison: resObj.comparison || null,
       comparisonVerdict: resObj.comparisonVerdict || null,
       scenarioBest: resObj.scenarioBest || null,

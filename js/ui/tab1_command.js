@@ -275,7 +275,12 @@ function resolvePlanHomeStrategy() {
 
   if (mcValid && mcSnap.best) {
     const b = mcSnap.best;
-    const alt = (mcSnap.rows || []).find(r => r.formation !== b.formation) || fc.find(r => r.formation !== b.formation);
+    const lv = mcSnap.lancesVerification || null;
+    const lvTop = (lv && Array.isArray(lv.top5) && lv.top5.length) ? lv.top5 : [];
+    const lvAlt = lvTop.find(r => r.formation !== b.formation) || null;
+    const alt = lvAlt
+      ? { formation: lvAlt.formation, bestStyle: lvAlt.style, winPct: lvAlt.winPct, avgEndEnergy: lvAlt.avgEndEnergy }
+      : ((mcSnap.rows || []).find(r => r.formation !== b.formation) || fc.find(r => r.formation !== b.formation));
     const verdict = mcSnap.comparisonVerdict
       || (window.LFEngine && LFEngine.quant && typeof LFEngine.quant.classifyComparisonVerdict === 'function'
         ? LFEngine.quant.classifyComparisonVerdict(mcSnap.comparison)
@@ -287,12 +292,19 @@ function resolvePlanHomeStrategy() {
       ? `Alternatif lawan kuat (${fmtStyle(strongBest.bestStyle)}, +${strongBest.deltaVsOverallBest}% di laga vs kuat)`
       : (!alt
         ? 'Belum ada pembanding kedua.'
-        : (verdict ? `${verdict.label}${mcSnap.comparison && mcSnap.comparison.delta !== undefined ? ` (${mcSnap.comparison.delta >= 0 ? '+' : ''}${mcSnap.comparison.delta} poin %)` : ''}`
-          : 'Pembanding kedua dari simulasi lintas tipe lawan.'));
+        : (b.verifiedFullSim && lvAlt
+          ? `Alternatif #2 (${fmtStyle(lvAlt.style)}, Win ${Math.round(lvAlt.winPct)}%${lvAlt.avgEndEnergy != null ? ` · Energi ${Math.round(lvAlt.avgEndEnergy)}%` : ''})`
+          : (verdict ? `${verdict.label}${mcSnap.comparison && mcSnap.comparison.delta !== undefined ? ` (${mcSnap.comparison.delta >= 0 ? '+' : ''}${mcSnap.comparison.delta} poin %)` : ''}`
+            : 'Pembanding kedua dari simulasi lintas tipe lawan.')));
 
     const chosenStyle = b.bestStyle || b.playStyle || m.playStyle;
+    const fullSimTag = b.verifiedFullSim
+      ? ` · Teruji simulasi penuh${b.ordersApplied ? ` (${b.ordersApplied} order)` : ''}`
+      : '';
     const whyLines = [
-      `Strategi utama dipilih dari Simulasi Lintas Tipe Lawan (${mcSnap.iterationsPerForm || 400}×/kandidat): ${fmtForm(b.formation)} · ${fmtStyle(chosenStyle)} (Win ${b.winPct}% · xPts ${b.xPts}).`,
+      b.verifiedFullSim
+        ? `Strategi utama dipilih dari Simulasi Lintas Tipe Lawan & verifikasi penuh (${lv.runsPerCandidate}×/kandidat): ${fmtForm(b.formation)} · ${fmtStyle(chosenStyle)} (Win ${b.winPct}% · xPts ${b.xPts}${b.avgEndEnergy != null ? ` · Sisa Energi ${Math.round(b.avgEndEnergy)}%` : ''}).`
+        : `Strategi utama dipilih dari Simulasi Lintas Tipe Lawan (${mcSnap.iterationsPerForm || 400}×/kandidat): ${fmtForm(b.formation)} · ${fmtStyle(chosenStyle)} (Win ${b.winPct}% · xPts ${b.xPts}).`,
       verdict ? `${verdict.label}: ${verdict.reason}` : 'Selisih terhadap kandidat kedua dihitung dengan sampel berpasangan.',
       `Performa lintasan skenario: Lawan Kuat ${b.vsStrongWin ?? '-'}% · Sepadan ${b.vsEqualWin ?? '-'}% · Lemah ${b.vsWeakWin ?? '-'}% · Kandang ${b.homeWinPct ?? '-'}% / Tandang ${b.awayWinPct ?? '-'}%.`,
       `Instruksi & Fit: StyleFit ${Math.round((b.bestStyleFit || 1) * 100)}%, Garis ${b.bestLineLabel || '-'}, Umpan ${b.bestPassLabel || '-'}, Fokus ${b.bestFocus || '-'}, Marking ${b.bestMarking || 'Heavy'}.`,
@@ -300,7 +312,7 @@ function resolvePlanHomeStrategy() {
     return {
       mainForm: b.formation || m.activeFormation || '4-2-3-1',
       mainStyle: fmtStyle(chosenStyle),
-      sourceLabel: `Sumber: Simulasi Lintas Tipe Lawan (${mcSnap.iterationsPerForm || 400}×/kandidat · ${(mcSnap.totalMatches || 0).toLocaleString('id-ID')} laga)`,
+      sourceLabel: `Sumber: Simulasi Lintas Tipe Lawan${fullSimTag} (${(mcSnap.totalMatches || 0).toLocaleString('id-ID')} laga)`,
       altForm,
       altNote,
       whyLines,
