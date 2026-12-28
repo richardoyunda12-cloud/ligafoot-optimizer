@@ -3188,7 +3188,7 @@
     const data = {
       cfg: C.getClientConfig(),
       meta: {
-        version: 'v8.33.0 Web PWA (Engine v1.3.0 • OTA 4.0.0 fac5fb1f)',
+        version: 'v8.34.0 Web PWA (Engine v1.3.0 • OTA 4.0.0 fac5fb1f)',
         realScale: isRealScale,
         fieldCurve: C._activeFieldCurve,
         foreignLimitsOff,

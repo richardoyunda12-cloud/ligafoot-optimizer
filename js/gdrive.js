@@ -412,9 +412,33 @@
     return low.endsWith('.ligafoot') || low.endsWith('.json.gz') || low.endsWith('.json') || low.endsWith('.gz');
   }
 
+  function normalizeSlotTarget(input) {
+    const raw = String(input || '').trim();
+    if (!raw) {
+      return { slot: null, raw: '', canonical: '', label: '✨ Terbaru', candidates: [] };
+    }
+    const m = raw.match(/^(?:ligafoot_)?slot\s*([1-9]\d*)(?:\.(?:ligafoot|json\.gz|json|gz))?$/i);
+    if (m) {
+      const slot = Number(m[1]);
+      return {
+        slot,
+        raw,
+        canonical: `ligafoot_slot${slot}`,
+        label: `Slot ${slot}`,
+        candidates: [
+          `ligafoot_slot${slot}.json.gz`,
+          `ligafoot_slot${slot}.ligafoot`,
+          `ligafoot_slot${slot}.json`,
+          `ligafoot_slot${slot}.gz`,
+        ],
+      };
+    }
+    return { slot: null, raw, canonical: raw, label: raw, candidates: [raw] };
+  }
+
   function buildDriveSaveQuery(folderId, fileName = '') {
     const fid = parseFolderId(folderId || 'root');
-    const targetName = String(fileName || '').trim();
+    const target = normalizeSlotTarget(fileName);
     const parts = [
       'trashed = false',
       "mimeType != 'application/vnd.google-apps.folder'",
@@ -422,8 +446,14 @@
     if (fid && fid !== 'all') {
       parts.unshift(`'${escapeDriveQueryStr(fid)}' in parents`);
     }
-    if (targetName) {
-      parts.push(`name = '${escapeDriveQueryStr(targetName)}'`);
+    if (target.slot) {
+      const exacts = target.candidates.map(n => `name = '${escapeDriveQueryStr(n)}'`);
+      exacts.push(`name contains 'ligafoot_slot${target.slot}_'`);
+      parts.push(`(${exacts.join(' or ')})`);
+      parts.push("not name contains '.zip'");
+      parts.push("not name contains '.apk'");
+    } else if (target.raw) {
+      parts.push(`name = '${escapeDriveQueryStr(target.raw)}'`);
     } else if (fid && fid !== 'root' && fid !== 'all') {
       // Folder khusus game: dukung .ligafoot dan ekspor web .json.gz (ligafoot.app), hindari .zip/.apk/dll.
       parts.push("(name contains '.ligafoot' or name contains 'ligafoot_' or name contains '.json.gz')");
@@ -439,19 +469,23 @@
   }
 
   async function listSavesInFolder(token, folderId, fileName = '') {
+    const target = normalizeSlotTarget(fileName);
     const q = buildDriveSaveQuery(folderId, fileName);
-    const targetName = String(fileName || '').trim();
     const params = new URLSearchParams({
       q,
       orderBy: 'modifiedTime desc',
-      pageSize: '20',
+      pageSize: '30',
       fields: 'files(id,name,mimeType,size,modifiedTime,md5Checksum,parents)',
       supportsAllDrives: 'true',
       includeItemsFromAllDrives: 'true',
     });
     const data = await driveFetchJson(`${DRIVE_API}/files?${params.toString()}`, token);
     const files = (data && Array.isArray(data.files)) ? data.files : [];
-    return targetName ? files : files.filter(f => isSupportedSaveFileName(f && f.name));
+    if (target.slot) {
+      const slotRe = new RegExp(`^ligafoot_slot${target.slot}(?:[._-]|$)`, 'i');
+      return files.filter(f => f && isSupportedSaveFileName(f.name) && slotRe.test(String(f.name || '').trim()));
+    }
+    return target.raw ? files : files.filter(f => isSupportedSaveFileName(f && f.name));
   }
 
   async function downloadDriveFile(token, fileMeta) {
@@ -525,15 +559,33 @@
       }
     }
 
+    const targetInfo = normalizeSlotTarget(targetName);
+    let usedFolderFallback = false;
+    if ((!files || !files.length) && parseFolderId(targetFolder) === 'root') {
+      // Jika file belum ada di root My Drive (mis. diupload auto-export ke folder LigaFoot-Save), cari otomatis ke seluruh Drive.
+      progress('list');
+      const allFiles = await listSavesInFolder(token, 'all', targetName);
+      if (allFiles && allFiles.length) {
+        files = allFiles;
+        usedFolderFallback = true;
+      }
+    }
+
     if (!files || !files.length) {
       const folderLbl = cfg.folderName ? `"${cfg.folderName}"` : cfg.folderId;
+      if (targetInfo.slot) {
+        throw new Error(
+          `Save ${targetInfo.label} (ligafoot_slot${targetInfo.slot}.json.gz / .ligafoot) tidak ditemukan di ${folderLbl} maupun folder Drive lain. ` +
+          'Pastikan slot sudah diexport atau pilih "✨ Terbaru".'
+        );
+      }
       if (targetName) {
         throw new Error(
           `File "${targetName}" tidak ditemukan di folder Drive ${folderLbl}. ` +
           'Pastikan nama file persis sama (termasuk ekstensi) atau pilih "✨ Terbaru" untuk ambil save .ligafoot / .json.gz terbaru apa saja.'
         );
       }
-      throw new Error(`Folder Google Drive ${folderLbl} belum berisi file save .ligafoot.`);
+      throw new Error(`Folder Google Drive ${folderLbl} belum berisi file save .ligafoot atau .json.gz.`);
     }
 
     const newest = files[0]; // Sudah terurut modifiedTime desc
@@ -545,7 +597,7 @@
     );
 
     if (options.skipIfSame && isSameAsLast) {
-      return { upToDate: true, meta: newest, candidatesCount: files.length };
+      return { upToDate: true, meta: newest, candidatesCount: files.length, usedFolderFallback };
     }
 
     progress('download');
@@ -555,6 +607,7 @@
       isSameAsLast,
       meta: newest,
       candidatesCount: files.length,
+      usedFolderFallback,
       file: fileObj,
     };
   }
@@ -584,6 +637,7 @@
     ensureGsiLoaded,
     requestAccessToken,
     listFolders,
+    normalizeSlotTarget,
     buildDriveSaveQuery,
     listSavesInFolder,
     downloadDriveFile,

@@ -7,7 +7,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes" />
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
 <meta name="apple-mobile-web-app-title" content="LigaFoot Opt" />
-<title>LigaFoot Optimizer v8.33.0 — Web App &amp; PWA</title>
+<title>LigaFoot Optimizer v8.34.0 — Web App &amp; PWA</title>
 <link rel="manifest" href="manifest.json" />
 <link rel="icon" type="image/png" href="icon-192.png" />
 <link rel="apple-touch-icon" href="icon-192.png" />
@@ -27,7 +27,7 @@
       <div class="brand">
         <div class="brand-ico">⚽</div>
         <div>
-          <h1>LigaFoot Optimizer <span class="c-green">v8.33.0 PWA</span></h1>
+          <h1>LigaFoot Optimizer <span class="c-green">v8.34.0 PWA</span></h1>
           <div class="sub">100% Lokal di HP/Browser • Engine v1.3.0 (OTA 4.0.0 fac5fb1f) • Tanpa Upload</div>
         </div>
       </div>
@@ -61,12 +61,14 @@
       <div id="gd-summary-txt" class="kpi-sub" style="margin-top:5px">
         Tarik save terbaru dari folder Google Drive pilihanmu — buka di HP mana pun tetap sama.
       </div>
-      <div id="gd-slot-pills" class="gd-slot-pills" aria-label="Pilih target save Drive">
+      <div id="gd-slot-pills" class="gd-slot-pills" aria-label="Pilih target save Drive" style="flex-wrap:wrap">
         <span class="c-muted" style="font-size:11px">Target:</span>
-        <button type="button" class="btn btn-sm" data-gd-target="" onclick="LFApp.setGDriveTarget('')" title="Otomatis pilih file .ligafoot yang paling baru diubah (Slot mana saja)">✨ Terbaru</button>
-        <button type="button" class="btn btn-sm" data-gd-target="ligafoot_slot1.ligafoot" onclick="LFApp.setGDriveTarget('ligafoot_slot1.ligafoot')">Slot 1</button>
-        <button type="button" class="btn btn-sm" data-gd-target="ligafoot_slot2.ligafoot" onclick="LFApp.setGDriveTarget('ligafoot_slot2.ligafoot')">Slot 2</button>
-        <button type="button" class="btn btn-sm" data-gd-target="ligafoot_slot3.ligafoot" onclick="LFApp.setGDriveTarget('ligafoot_slot3.ligafoot')">Slot 3</button>
+        <button type="button" class="btn btn-sm" data-gd-target="" onclick="LFApp.setGDriveTarget('')" title="Otomatis pilih file .json.gz / .ligafoot terbaru (Slot mana saja)">✨ Terbaru</button>
+        <button type="button" class="btn btn-sm" data-gd-target="ligafoot_slot1" onclick="LFApp.setGDriveTarget('ligafoot_slot1')" title="Cocokkan ligafoot_slot1.json.gz atau .ligafoot">Slot 1</button>
+        <button type="button" class="btn btn-sm" data-gd-target="ligafoot_slot2" onclick="LFApp.setGDriveTarget('ligafoot_slot2')" title="Cocokkan ligafoot_slot2.json.gz atau .ligafoot">Slot 2</button>
+        <button type="button" class="btn btn-sm" data-gd-target="ligafoot_slot3" onclick="LFApp.setGDriveTarget('ligafoot_slot3')" title="Cocokkan ligafoot_slot3.json.gz atau .ligafoot">Slot 3</button>
+        <button type="button" class="btn btn-sm" data-gd-target="ligafoot_slot4" onclick="LFApp.setGDriveTarget('ligafoot_slot4')" title="Cocokkan ligafoot_slot4.json.gz atau .ligafoot">Slot 4</button>
+        <button type="button" class="btn btn-sm" data-gd-target="ligafoot_slot5" onclick="LFApp.setGDriveTarget('ligafoot_slot5')" title="Cocokkan ligafoot_slot5.json.gz atau .ligafoot">Slot 5</button>
       </div>
       <div style="display:flex;gap:7px;flex-wrap:wrap;margin-top:9px;align-items:center">
         <button type="button" id="btn-gd-pull" class="btn btn-green" onclick="LFApp.syncGoogleDrive(true)" style="flex:1;min-width:200px">
@@ -82,8 +84,8 @@
           <label class="calc-field">Google OAuth Client ID <span class="c-muted">(Web application)</span>
             <input id="gd-client-id" class="input mono" type="text" placeholder="xxxxx-yyyyy.apps.googleusercontent.com" />
           </label>
-          <label class="calc-field">Nama File Save <span class="c-muted">(kosongkan = .ligafoot terbaru apa saja)</span>
-            <input id="gd-file-name" class="input mono" type="text" placeholder="Kosong = .ligafoot terbaru, atau ligafoot_slot2.ligafoot" />
+          <label class="calc-field">Nama File Save <span class="c-muted">(kosong = terbaru, <code>slot3</code> = auto .json.gz / .ligafoot)</span>
+            <input id="gd-file-name" class="input mono" type="text" placeholder="Kosong = terbaru, atau ligafoot_slot3" />
           </label>
         </div>
         <div style="margin-top:7px">
@@ -207,7 +209,7 @@
         <div class="brand">
           <div class="brand-ico">⚽</div>
           <div>
-            <h1 id="hdr-title">LigaFoot Optimizer v8.33.0</h1>
+            <h1 id="hdr-title">LigaFoot Optimizer v8.34.0</h1>
             <div class="sub" id="hdr-sub">Memuat data...</div>
           </div>
         </div>
@@ -220,7 +222,7 @@
             <div class="top-more-pop">
               <button type="button" class="btn btn-sm" style="width:100%;text-align:left" onclick="openGlossary();document.getElementById('top-more-menu').removeAttribute('open')">📖 Kamus Istilah</button>
               <button type="button" class="btn btn-sm" id="btn-density" style="width:100%;text-align:left" onclick="toggleDensity()">↕️ Mode: Lega</button>
-              <div class="top-more-ver"><span class="badge b-good" id="hdr-badge">v8.33.0 PWA</span></div>
+              <div class="top-more-ver"><span class="badge b-good" id="hdr-badge">v8.34.0 PWA</span></div>
             </div>
           </details>
         </div>

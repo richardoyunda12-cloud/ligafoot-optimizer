@@ -204,21 +204,81 @@ function renderTab3UniversalMcResult(res) {
   const mkRows = Array.isArray(res.markingCompare) ? res.markingCompare : [];
   const stRows = Array.isArray(res.styleRankTop) ? res.styleRankTop : [];
   const lv = res.lancesVerification || null;
-  const lvHtml = (lv && Array.isArray(lv.top5) && lv.top5.length) ? `
-    <details class="glossary-inline" style="margin-top:6px" ${lv.rankChanged ? 'open' : ''}>
-      <summary>⚙️ Verifikasi Stage-2 Lances 96-Momen Top-5 (${lv.runsPerCandidate}×/kandidat · ${lv.ordersApplied || 0} Order aktif${lv.rankChanged ? ' · ⚠ PERINGKAT BERGESER' : ''}) ▼</summary>
-      <div class="c-muted" style="font-size:10.5px;margin:4px 0">Verifikasi silang dengan engine mendekati game: drain energi real, <code>styleEnergy</code>, kartu kuning-2 &amp; merah (<code>manUp +35%</code>), comeback kapten Babak 2, early/restart goal, dan Match Orders Anda.</div>
-      <div class="tbl-wrap"><table style="font-size:10.5px"><thead><tr><th>#Lances</th><th>Formasi &amp; Gaya</th><th>Win% (vs DP)</th><th>xPts</th><th>🟥 Red%</th><th>Energi</th></tr></thead><tbody>${lv.top5.map((r, i) => `<tr class="${i === 0 ? 'hl-user' : ''}"><td><b>#${i + 1}</b>${r.dpRank !== i + 1 ? ` <span class="badge b-warn">DP#${r.dpRank}</span>` : ''}</td><td><b>${esc(fmtForm(r.formation))}</b> · ${esc(r.style)} <span class="c-muted">${esc(r.marking)}</span></td><td class="mono"><b class="c-green">${r.winPct}%</b> <span class="c-muted">(${r.dpWinPct}%)</span></td><td class="mono"><b>${r.xPts}</b></td><td class="mono">${r.redPct}%</td><td class="mono">${r.avgEndEnergy != null ? r.avgEndEnergy + '%' : '-'}</td></tr>`).join('')}</tbody></table></div>
-    </details>` : '';
-  const extraCompareHtml = (mkRows.length || stRows.length || lvHtml) ? `
-    ${lvHtml}
-    ${(mkRows.length || stRows.length) ? `<details class="glossary-inline" style="margin-top:6px">
-      <summary>🎚️ Rincian Simulasi 3 Marking &amp; Top Play Styles untuk ${esc(fmtForm(best.formation))} ▼</summary>
-      <div class="grid g2" style="gap:8px;margin-top:6px">
-        ${mkRows.length ? `<div class="tbl-wrap"><table style="font-size:10.5px"><thead><tr><th>Marking</th><th>Win%</th><th>xPts</th><th>xG</th><th>🟥 Red%</th></tr></thead><tbody>${mkRows.map(m => `<tr class="${m.marking === best.bestMarking ? 'hl-user' : ''}"><td><b>${esc(m.marking)}</b>${m.marking === best.bestMarking ? ' <span class="badge b-good">✓</span>' : ''}</td><td class="mono c-green"><b>${m.winPct}%</b></td><td class="mono"><b>${m.xPts}</b></td><td class="mono">${m.xGF}–${m.xGA}</td><td class="mono">${m.redPct}%</td></tr>`).join('')}</tbody></table></div>` : ''}
-        ${stRows.length ? `<div class="tbl-wrap"><table style="font-size:10.5px"><thead><tr><th>Play Style</th><th>Line/Pass</th><th>Win%</th><th>xPts</th><th>🟥</th></tr></thead><tbody>${stRows.map((s, i) => `<tr class="${i === 0 ? 'hl-user' : ''}"><td><b>${esc(s.style)}</b> <span class="c-muted mono">${Math.round((s.styleFit || 1) * 100)}%</span></td><td class="mono c-muted">${esc(s.lineLabel)}/${esc(s.passLabel)}·${s.focus === 'Wings' ? 'W' : 'C'}</td><td class="mono c-green"><b>${s.winPct}%</b></td><td class="mono"><b>${s.xPts}</b></td><td class="mono">${s.redPct}%</td></tr>`).join('')}</tbody></table></div>` : ''}
+  const lvTop = (lv && Array.isArray(lv.top5) && lv.top5.length) ? lv.top5 : [];
+  const hasFullSim = lvTop.length > 0 && scKey === 'all';
+
+  // Pada tampilan "Semua", promosikan #1 simulasi penuh agar hanya ada 1 rekomendasi utama.
+  const winLv = hasFullSim ? lvTop[0] : null;
+  const winBase = (winLv && res.rows.find(r => r.formation === winLv.formation)) || best;
+  const hero = {
+    formation: winLv ? winLv.formation : best.formation,
+    style: winLv ? winLv.style : best.bestStyle,
+    marking: winLv ? winLv.marking : (best.bestMarking || 'Heavy'),
+    lineLabel: winLv ? winLv.lineLabel : best.bestLineLabel,
+    passLabel: winLv ? winLv.passLabel : best.bestPassLabel,
+    focus: winLv ? winLv.focus : best.bestFocus,
+    winPct: winLv ? winLv.winPct : best.winPct,
+    drawPct: winLv ? winLv.drawPct : best.drawPct,
+    lossPct: winLv ? winLv.lossPct : best.lossPct,
+    xPts: winLv ? winLv.xPts : best.xPts,
+    redPct: winLv ? winLv.redPct : best.redPct,
+    avgEndEnergy: winLv ? winLv.avgEndEnergy : null,
+    fitTier: winBase.fitTier,
+    fitLabel: winBase.fitLabel,
+    fitPct: winBase.fitPct,
+    falseNine: winBase.bestFalseNine || null,
+  };
+
+  let alt2 = null;
+  if (hasFullSim && lvTop.length >= 2) {
+    const a = lvTop[1];
+    alt2 = {
+      formation: a.formation,
+      style: a.style,
+      winPct: a.winPct,
+      avgEndEnergy: a.avgEndEnergy,
+      moreEnergy: hero.avgEndEnergy != null && a.avgEndEnergy != null && a.avgEndEnergy >= hero.avgEndEnergy + 1.5,
+    };
+  } else if (rows.length >= 2) {
+    alt2 = { formation: rows[1].formation, style: rows[1].bestStyle, winPct: rows[1].winPct, avgEndEnergy: null, moreEnergy: false };
+  }
+
+  const ordersCnt = lv ? (lv.ordersApplied || 0) : 0;
+  const focusLbl = hero.focus === 'Wings' ? 'Fokus Sayap' : 'Fokus Tengah';
+  const whyText = hasFullSim
+    ? (ordersCnt > 0
+      ? `Paling stabil setelah menghitung stamina, kartu merah, dan ${ordersCnt} order otomatis Anda.`
+      : 'Paling stabil setelah menghitung stamina dan risiko kartu merah.')
+    : (scKey !== 'all'
+      ? `Pilihan teratas untuk skenario ${esc(scKey === 'strong' ? 'Rival Kuat' : (scKey === 'equal' ? 'Lawan Sepadan' : (scKey === 'weak' ? 'Lawan Lemah' : (scKey === 'home' ? 'Kandang' : 'Tandang'))))}.`
+      : 'Paling stabil dari perbandingan formasi &amp; gaya saat ini.');
+
+  const kpi3Val = hero.avgEndEnergy != null ? `${Math.round(hero.avgEndEnergy)}%` : `${hero.redPct ?? '-'}%`;
+  const kpi3Lbl = hero.avgEndEnergy != null ? 'Sisa Energi' : 'Risiko Merah';
+  const kpi3Cls = hero.avgEndEnergy != null ? 'c-sky' : 'c-amber';
+
+  const altHtml = alt2 ? `
+    <button type="button" class="rec-alt-card" onclick="selectUniversalMcCandidate('${escJs(alt2.formation)}')">
+      <div>
+        <div class="rec-alt-meta">Alternatif #2${alt2.moreEnergy ? ' (lebih hemat energi)' : ''}</div>
+        <div class="rec-alt-title mono">${esc(fmtForm(alt2.formation))} <span class="c-muted" style="font-weight:500">· ${esc(alt2.style === 'Counter-Attack' ? 'Counter' : alt2.style)}</span></div>
       </div>
-    </details>` : ''}` : '';
+      <div style="text-align:right;flex-shrink:0">
+        <b class="mono c-green">${Math.round(alt2.winPct)}%</b>
+        <div class="rec-alt-meta">${alt2.avgEndEnergy != null ? `Energi ${Math.round(alt2.avgEndEnergy)}%` : 'Pasang ›'}</div>
+      </div>
+    </button>` : '';
+
+  const lvTableHtml = lvTop.length ? `
+    <div style="margin-top:8px">
+      <div class="c-muted" style="font-size:10.5px;margin-bottom:4px"><b>Perbandingan Top 5 (Simulasi Penuh · ${lv.runsPerCandidate}×/kandidat)</b>${lv.rankChanged ? ' · urutan disesuaikan dari penyaringan awal' : ''}</div>
+      <div class="tbl-wrap"><table style="font-size:10.5px"><thead><tr><th>#</th><th>Formasi &amp; Gaya</th><th>Win%</th><th>xPts</th><th>🟥</th><th>Energi</th></tr></thead><tbody>${lvTop.map((r, i) => `<tr class="${i === 0 ? 'hl-user' : ''}" style="cursor:pointer" onclick="selectUniversalMcCandidate('${escJs(r.formation)}')"><td><b>#${i + 1}</b></td><td><b>${esc(fmtForm(r.formation))}</b> · ${esc(r.style)} <span class="c-muted">${esc(r.marking)}</span></td><td class="mono"><b class="c-green">${r.winPct}%</b> <span class="c-muted">(${r.dpWinPct}%)</span></td><td class="mono"><b>${r.xPts}</b></td><td class="mono">${r.redPct}%</td><td class="mono">${r.avgEndEnergy != null ? r.avgEndEnergy + '%' : '-'}</td></tr>`).join('')}</tbody></table></div>
+    </div>` : '';
+  const extraCompareHtml = (mkRows.length || stRows.length) ? `
+    <div class="grid g2" style="gap:8px;margin-top:8px">
+      ${mkRows.length ? `<div class="tbl-wrap"><table style="font-size:10.5px"><thead><tr><th>Marking</th><th>Win%</th><th>xPts</th><th>xG</th><th>🟥</th></tr></thead><tbody>${mkRows.map(m => `<tr class="${m.marking === hero.marking ? 'hl-user' : ''}"><td><b>${esc(m.marking)}</b>${m.marking === hero.marking ? ' ✓' : ''}</td><td class="mono c-green"><b>${m.winPct}%</b></td><td class="mono"><b>${m.xPts}</b></td><td class="mono">${m.xGF}–${m.xGA}</td><td class="mono">${m.redPct}%</td></tr>`).join('')}</tbody></table></div>` : ''}
+      ${stRows.length ? `<div class="tbl-wrap"><table style="font-size:10.5px"><thead><tr><th>Play Style</th><th>Line/Pass</th><th>Win%</th><th>xPts</th><th>🟥</th></tr></thead><tbody>${stRows.map((s, i) => `<tr class="${i === 0 ? 'hl-user' : ''}"><td><b>${esc(s.style)}</b> <span class="c-muted mono">${Math.round((s.styleFit || 1) * 100)}%</span></td><td class="mono c-muted">${esc(s.lineLabel)}/${esc(s.passLabel)}·${s.focus === 'Wings' ? 'W' : 'C'}</td><td class="mono c-green"><b>${s.winPct}%</b></td><td class="mono"><b>${s.xPts}</b></td><td class="mono">${s.redPct}%</td></tr>`).join('')}</tbody></table></div>` : ''}
+    </div>` : '';
 
   const hdr = `<thead><tr>
     <th># · Formasi &amp; Fit</th><th>Setting Terpilih</th><th>Win%</th><th>xPts</th>
@@ -227,41 +287,53 @@ function renderTab3UniversalMcResult(res) {
 
   el.innerHTML = `
     ${D.meta?.xiForeignRule ? '' : '<div class="alert-item mb-8"><span class="badge b-warn">KUOTA ASING PERLU DICEK</span><div>Perbandingan memakai perkiraan karena aturan edisi atau divisi belum terverifikasi.</div></div>'}
-    <div class="c-muted mb-8" style="font-size:12px">Perbandingan ini memakai lawan sintetis lemah, sepadan, dan kuat secara kandang &amp; tandang. Untuk pertandingan tertentu gunakan War Room. Hasil adalah perkiraan model, bukan jaminan menang.</div>
-    <div style="background:var(--bg2);border:1px solid rgba(74,222,128,.45);border-radius:12px;padding:12px;margin-bottom:8px">
-      <div class="flex-between" style="gap:8px;flex-wrap:wrap;align-items:flex-start">
-        <div style="min-width:0;flex:1">
-          <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center">
-            <span class="badge b-good">🏆 TERATAS (${res.totalMatches.toLocaleString('id-ID')} Laga MC · ${res.elapsedMs}ms)</span>
-            ${verdict ? `<span class="badge ${getMcVerdictBadgeClass(verdict)}">${esc(verdict.label)}</span>` : ''}
-          </div>
-          <div style="margin-top:6px;font-size:15px;font-weight:900">
-            <span class="mono c-green">${esc(fmtForm(best.formation))}</span>
-            ${fitBadgeHtml(best.fitTier, best.fitLabel, best.fitPct)}
-            <span class="badge b-info mono">${esc(best.bestStyle)} (Fit ${Math.round((best.bestStyleFit || 1) * 100)}%)</span>
-            <span class="badge b-accent mono">${esc(best.bestLineLabel)} · ${esc(best.bestPassLabel)} · ${esc(best.bestFocus)}</span>
-            <span class="badge b-sky mono">Mark: ${esc(best.bestMarking || 'Heavy')}</span>
-            <span class="badge ${best.bestFalseNine ? 'b-accent' : 'b-muted'} mono">${best.bestFalseNine ? `⚡ F9: ${esc(best.bestFalseNine.name)}` : 'F9: OFF'}</span>
-          </div>
-          <div class="mono" style="margin-top:6px;font-size:12px">
-            Win <b class="c-green">${best.winPct}%</b> (Seri ${best.drawPct}% · Kalah ${best.lossPct}%) · xPts <b>${best.xPts}</b> · 🟥 <b>${best.redPct ?? '-'}%</b> · Kuat <b class="c-amber">${best.vsStrongWin}%</b> · Sepadan <b class="c-sky">${best.vsEqualWin}%</b> · Lemah <b class="c-green">${best.vsWeakWin}%</b> · Kdg <b>${best.homeWinPct ?? '-'}%</b> / Tdg <b>${best.awayWinPct ?? '-'}%</b>
-          </div>
-          ${verdict ? `<div class="pd-verdict-box">${esc(verdict.reason)}</div>` : ''}
-          ${best.winInterval95 ? `<div class="c-muted" style="font-size:12px;margin-top:4px">Rentang sampling kira-kira 95%: ${best.winInterval95.low}-${best.winInterval95.high}% (${best.winInterval95.n} validasi terpisah). Belum mencakup kesalahan model atau bias seleksi.</div>` : ''}
-          ${res.comparison ? `<div class="c-muted" style="font-size:12px">Selisih Win ${esc(fmtForm(res.comparison.first))} vs ${esc(fmtForm(res.comparison.second))}: ${res.comparison.delta} poin. ${res.comparison.low == null ? 'Rentang selisih belum stabil pada sampel ini.' : `Rentang perkiraan 95%: ${res.comparison.low} s.d. ${res.comparison.high} poin.`}</div>` : ''}
-          ${greatNote}
-          ${sectorNote}
+    <div class="rec-hero">
+      <div class="rec-hero-kicker">
+        <span class="badge b-good">✓ REKOMENDASI UTAMA</span>
+        <span>${hasFullSim ? 'Teruji simulasi penuh' : 'Simulasi lintas lawan'}</span>
+      </div>
+      <div class="rec-hero-top">
+        <div>
+          <div class="rec-hero-form mono">${esc(fmtForm(hero.formation))}</div>
+          <div class="rec-hero-sub">${esc(hero.style)} · Marking ${esc(hero.marking)}${hero.falseNine ? ` · F9 ${esc(hero.falseNine.name)}` : ''}</div>
         </div>
-        <div style="display:flex;gap:6px;flex-wrap:wrap;flex-shrink:0">
-          <button type="button" class="btn btn-sm" onclick="openMcWhyModal('${escJs(best.formation)}')">Kenapa?</button>
-          <button type="button" class="btn btn-sm btn-green" onclick="selectUniversalMcCandidate('${escJs(best.formation)}')">⚽ Pasang ke Pitch</button>
-        </div>
+        ${fitBadgeHtml(hero.fitTier, hero.fitLabel, hero.fitPct)}
+      </div>
+      <div class="rec-hero-tags">
+        <span class="badge b-muted">Garis ${esc(hero.lineLabel)}</span>
+        <span class="badge b-muted">Umpan ${esc(hero.passLabel)}</span>
+        <span class="badge b-muted">${focusLbl}</span>
+        ${ordersCnt > 0 && hasFullSim ? `<span class="badge b-good">${ordersCnt} Order Aktif</span>` : ''}
+        ${verdict && !hasFullSim ? `<span class="badge ${getMcVerdictBadgeClass(verdict)}">${esc(verdict.label)}</span>` : ''}
+      </div>
+      <div class="rec-kpi-row mono">
+        <div class="rec-kpi"><b class="c-green">${Math.round(hero.winPct)}%</b><span>Peluang Menang</span></div>
+        <div class="rec-kpi"><b>${Number(hero.xPts || 0).toFixed(2)}</b><span>Rata-rata Poin</span></div>
+        <div class="rec-kpi"><b class="${kpi3Cls}">${kpi3Val}</b><span>${kpi3Lbl}</span></div>
+      </div>
+      <div class="rec-why">💡 ${whyText}</div>
+      <div class="rec-cta-row">
+        <button type="button" class="btn btn-green" onclick="selectUniversalMcCandidate('${escJs(hero.formation)}')">⚽ Pasang Formasi Ini</button>
+        <button type="button" class="btn" onclick="openMcWhyModal('${escJs(hero.formation)}')">Kenapa?</button>
       </div>
     </div>
-    ${scBarHtml}
-    <div class="tbl-wrap" style="margin-top:6px"><table style="font-size:11px">${hdr}<tbody>${topRows.map(rowHtml).join('')}</tbody></table></div>
-    ${extraCompareHtml}
-    ${restRows.length ? `<details class="glossary-inline" style="margin-top:6px"><summary>Lihat peringkat #13–#${rows.length} (termasuk 4-2-4 &amp; formasi sisanya) ▼</summary><div class="tbl-wrap" style="margin-top:6px"><table style="font-size:11px">${hdr}<tbody>${restRows.map((r, i) => rowHtml(r, i + 12)).join('')}</tbody></table></div></details>` : ''}`;
+    ${altHtml}
+    <details class="rec-det-clean" ${scKey !== 'all' ? 'open' : ''}>
+      <summary><span>Lihat rincian &amp; perbandingan Top 5</span></summary>
+      <div class="rec-det-body">
+        <div class="c-muted" style="font-size:11px;margin-bottom:6px">Perbandingan memakai lawan sintetis lemah, sepadan, dan kuat secara kandang &amp; tandang (${res.totalMatches.toLocaleString('id-ID')} laga · ${res.elapsedMs}ms). Untuk laga spesifik gunakan War Room.</div>
+        ${scBarHtml}
+        ${lvTableHtml}
+        ${extraCompareHtml}
+        ${verdict ? `<div class="pd-verdict-box" style="margin-top:8px">${esc(verdict.reason)}</div>` : ''}
+        ${best.winInterval95 ? `<div class="c-muted" style="font-size:11px;margin-top:4px">Rentang sampling kira-kira 95%: ${best.winInterval95.low}–${best.winInterval95.high}% (${best.winInterval95.n} validasi). Belum mencakup kesalahan model atau bias seleksi.</div>` : ''}
+        ${res.comparison ? `<div class="c-muted" style="font-size:11px">Selisih Win ${esc(fmtForm(res.comparison.first))} vs ${esc(fmtForm(res.comparison.second))}: ${res.comparison.delta} poin. ${res.comparison.low == null ? 'Rentang belum stabil.' : `Rentang 95%: ${res.comparison.low} s.d. ${res.comparison.high} poin.`}</div>` : ''}
+        ${greatNote}
+        ${sectorNote}
+        <div class="tbl-wrap" style="margin-top:8px"><table style="font-size:11px">${hdr}<tbody>${topRows.map(rowHtml).join('')}</tbody></table></div>
+        ${restRows.length ? `<details class="glossary-inline" style="margin-top:6px"><summary>Lihat peringkat #13–#${rows.length} (termasuk 4-2-4 &amp; formasi sisanya) ▼</summary><div class="tbl-wrap" style="margin-top:6px"><table style="font-size:11px">${hdr}<tbody>${restRows.map((r, i) => rowHtml(r, i + 12)).join('')}</tbody></table></div></details>` : ''}
+      </div>
+    </details>`;
 }
 
 function selectUniversalMcCandidate(fk) {

@@ -41,12 +41,60 @@ function renderWarRoomMcResult(res, oppName, isRotate, fx, viewWin) {
   const el = document.getElementById('wr-mc-body');
   if (!el || !res || !res.best) return;
   warMcLastResult = res;
+  const rows = Array.isArray(res.candidates) ? res.candidates : [res.best];
+  const lv = res.lancesVerification || null;
+  const lvTop = (lv && Array.isArray(lv.top5) && lv.top5.length) ? lv.top5 : [];
+  const hasFullSim = lvTop.length > 0;
+
+  // Promosikan pemenang simulasi penuh (#1 Stage-2) agar hanya ada 1 rekomendasi utama di layar.
+  const winLv = hasFullSim ? lvTop[0] : null;
+  const winIdx = winLv ? Math.max(0, Math.min(rows.length - 1, (winLv.dpRank || 1) - 1)) : 0;
+  const winBase = rows[winIdx] || res.best;
+  const hero = {
+    formation: winLv ? winLv.formation : winBase.formation,
+    style: winLv ? winLv.style : winBase.style,
+    marking: winLv ? winLv.marking : (winBase.marking || 'Heavy'),
+    lineLabel: winLv ? winLv.lineLabel : winBase.lineLabel,
+    passLabel: winLv ? winLv.passLabel : winBase.passLabel,
+    focus: winLv ? winLv.focus : winBase.focus,
+    winPct: winLv ? winLv.winPct : winBase.winPct,
+    drawPct: winLv ? winLv.drawPct : winBase.drawPct,
+    lossPct: winLv ? winLv.lossPct : winBase.lossPct,
+    xPts: winLv ? winLv.xPts : winBase.xPts,
+    redPct: winLv ? winLv.redPct : winBase.redPct,
+    avgEndEnergy: winLv ? winLv.avgEndEnergy : null,
+    csPct: winBase.csPct,
+    fitLabel: winBase.fitLabel || 'Fit',
+    fitTier: winBase.fitTier || 'good',
+    falseNine: winBase.falseNine || null,
+    styleFit: winBase.styleFit || 1,
+    oppRedPct: winBase.oppRedPct,
+    winInterval95: winBase.winInterval95,
+    topScores: winBase.topScores || [],
+  };
   const b = res.best;
-  const rows = Array.isArray(res.candidates) ? res.candidates : [b];
-  const fitCls = b.fitTier === 'great' ? 'b-good' : (b.fitTier === 'good' ? 'b-sky' : 'b-muted');
-  const topScStr = (b.topScores || []).map(ts => `<b>${ts.score}</b> (${ts.pct}%)`).join(' · ');
+  const fitCls = hero.fitTier === 'great' ? 'b-good' : (hero.fitTier === 'good' ? 'b-sky' : 'b-muted');
+  const topScStr = (hero.topScores || []).map(ts => `<b>${ts.score}</b> (${ts.pct}%)`).join(' · ');
   const warRec = res.warRecMc || null;
-  const syncRow = warRec || b;
+  const syncRow = winLv ? hero : (warRec || b);
+
+  // Alternatif #2 dari simulasi penuh (atau daftar kandidat bila Stage-2 tidak tersedia)
+  let alt2 = null;
+  let alt2Idx = 1;
+  if (lvTop.length >= 2) {
+    const a = lvTop[1];
+    alt2Idx = Math.max(0, Math.min(rows.length - 1, (a.dpRank || 2) - 1));
+    alt2 = {
+      formation: a.formation,
+      style: a.style,
+      winPct: a.winPct,
+      avgEndEnergy: a.avgEndEnergy,
+      moreEnergy: hero.avgEndEnergy != null && a.avgEndEnergy != null && a.avgEndEnergy >= hero.avgEndEnergy + 1.5,
+    };
+  } else if (rows.length >= 2) {
+    alt2Idx = 1;
+    alt2 = { formation: rows[1].formation, style: rows[1].style, winPct: rows[1].winPct, avgEndEnergy: null, moreEnergy: false };
+  }
 
   // Sinkronkan badge Win% di strip atas & kartu Formasi Rekomendasi Tab War Room
   const cheatWinEl = document.getElementById('wr-cheat-win');
@@ -65,70 +113,104 @@ function renderWarRoomMcResult(res, oppName, isRotate, fx, viewWin) {
     }
   }
 
-  const parityLine = warRec
-    ? `<div class="c-muted mono" style="margin-top:2px;font-size:10.5px">🔗 Sinkron Tab War (Markov ${viewWin ?? '-'}%): <b>${esc(fmtForm(warRec.formation))}</b> · ${esc(warRec.style)} · Mark ${esc(warRec.marking)}${warRec.falseNine ? ` · F9 ${esc(warRec.falseNine.name)}` : ''} → MC <b class="c-green">${warRec.winPct}% Win</b> (xPts ${warRec.xPts} · 🟥 ${warRec.redPct}%)</div>`
-    : '';
+  const ordersCnt = lv ? (lv.ordersApplied || 0) : 0;
+  const whyText = hasFullSim
+    ? (ordersCnt > 0
+      ? `Paling stabil vs ${esc(oppName)} setelah menghitung stamina, kartu merah, dan ${ordersCnt} order otomatis Anda.`
+      : `Paling stabil vs ${esc(oppName)} setelah menghitung stamina dan risiko kartu merah.`)
+    : `Kandidat teratas vs ${esc(oppName)} dari simulasi saat ini.`;
+  const focusLbl = hero.focus === 'Wings' ? 'Fokus Sayap' : 'Fokus Tengah';
+  const kpi3Val = hero.avgEndEnergy != null ? `${Math.round(hero.avgEndEnergy)}%` : `${hero.csPct ?? '-'}%`;
+  const kpi3Lbl = hero.avgEndEnergy != null ? 'Sisa Energi' : 'Clean Sheet';
+  const kpi3Cls = hero.avgEndEnergy != null ? 'c-sky' : 'c-sky';
+
   const mkRows = Array.isArray(res.markingCompare) ? res.markingCompare : [];
   const stRows = Array.isArray(res.styleCompareMc) ? res.styleCompareMc : [];
-  const lv = res.lancesVerification || null;
-  const lvHtml = (lv && Array.isArray(lv.top5) && lv.top5.length) ? `
-    <details class="glossary-inline" style="margin-top:6px" ${lv.rankChanged ? 'open' : ''}>
-      <summary>⚙️ Verifikasi Stage-2 Lances 96-Momen Top-5 (${lv.runsPerCandidate}×/kandidat · ${lv.ordersApplied || 0} Order aktif${lv.rankChanged ? ' · ⚠ PERINGKAT BERGESER' : ''}) ▼</summary>
-      <div class="c-muted" style="font-size:10px;margin:4px 0">Menjalankan drain energi, kartu kuning-2 &amp; merah (manUp +35%), comeback kapten Babak 2, early/restart goal, dan Match Orders Anda.</div>
-      <div class="tbl-wrap"><table style="font-size:10px"><thead><tr><th>#Lances</th><th>Formasi &amp; Gaya</th><th>Win% (vs DP)</th><th>xPts</th><th>🟥 Red%</th><th>Energi</th></tr></thead><tbody>${lv.top5.map((r, i) => `<tr class="${i === 0 ? 'hl-user' : ''}"><td><b>#${i + 1}</b>${r.dpRank !== i + 1 ? ` <span class="badge b-warn">DP#${r.dpRank}</span>` : ''}</td><td><b>${esc(fmtForm(r.formation))}</b> · ${esc(r.style)} <span class="c-muted">${esc(r.marking)}</span></td><td class="mono"><b class="c-green">${r.winPct}%</b> <span class="c-muted">(${r.dpWinPct}%)</span></td><td class="mono"><b>${r.xPts}</b></td><td class="mono">${r.redPct}%</td><td class="mono">${r.avgEndEnergy != null ? r.avgEndEnergy + '%' : '-'}</td></tr>`).join('')}</tbody></table></div>
-    </details>` : '';
-  const cmpHtml = (mkRows.length || stRows.length || lvHtml) ? `
-    ${lvHtml}
-    ${(mkRows.length || stRows.length) ? `<details class="glossary-inline" style="margin-top:6px">
-      <summary>🎚️ Simulasi 3 Marking &amp; Play Styles vs ${esc(oppName)} ▼</summary>
-      <div class="grid g2" style="gap:8px;margin-top:6px">
-        ${mkRows.length ? `<div class="tbl-wrap"><table style="font-size:10px"><thead><tr><th>Marking</th><th>W/D/L</th><th>xPts</th><th>🟥 Red%</th></tr></thead><tbody>${mkRows.map(m => `<tr class="${m.marking === b.marking ? 'hl-user' : ''}"><td><b>${esc(m.marking)}</b>${m.marking === b.marking ? ' <span class="badge b-good">✓</span>' : ''}</td><td class="mono"><b class="c-green">${m.winPct}</b>/${m.drawPct}/${m.lossPct}%</td><td class="mono"><b>${m.xPts}</b></td><td class="mono">${m.redPct}%</td></tr>`).join('')}</tbody></table></div>` : ''}
-        ${stRows.length ? `<div class="tbl-wrap"><table style="font-size:10px"><thead><tr><th>Play Style</th><th>Line/Pass</th><th>Win%</th><th>xPts</th></tr></thead><tbody>${stRows.map((s, i) => `<tr class="${i === 0 ? 'hl-user' : ''}"><td><b>${esc(s.style)}</b> <span class="c-muted">${Math.round((s.styleFit || 1) * 100)}%</span></td><td class="mono c-muted">${esc(s.lineLabel)}/${esc(s.passLabel)}</td><td class="mono c-green"><b>${s.winPct}%</b></td><td class="mono"><b>${s.xPts}</b></td></tr>`).join('')}</tbody></table></div>` : ''}
+  const parityLine = warRec
+    ? `<div class="c-muted mono" style="margin-top:6px;font-size:10.5px">🔗 Sinkron Tab War (Markov ${viewWin ?? '-'}%): <b>${esc(fmtForm(warRec.formation))}</b> · ${esc(warRec.style)} · Mark ${esc(warRec.marking)}${warRec.falseNine ? ` · F9 ${esc(warRec.falseNine.name)}` : ''} → MC <b class="c-green">${warRec.winPct}% Win</b> (xPts ${warRec.xPts} · 🟥 ${warRec.redPct}%)</div>`
+    : '';
+  const lvTableHtml = lvTop.length ? `
+    <div style="margin-top:8px">
+      <div class="c-muted" style="font-size:10.5px;margin-bottom:4px"><b>Perbandingan Top 5 (Simulasi Penuh · ${lv.runsPerCandidate}×/kandidat)</b>${lv.rankChanged ? ' · urutan disesuaikan dari penyaringan awal' : ''}</div>
+      <div class="tbl-wrap"><table style="font-size:10px"><thead><tr><th>#</th><th>Formasi &amp; Gaya</th><th>Win%</th><th>xPts</th><th>🟥</th><th>Energi</th></tr></thead><tbody>${lvTop.map((r, i) => `<tr class="${i === 0 ? 'hl-user' : ''}" style="cursor:pointer" onclick="openWarMcCandidate(${Math.max(0, (r.dpRank || i + 1) - 1)}, ${isRotate ? 'true' : 'false'})"><td><b>#${i + 1}</b></td><td><b>${esc(fmtForm(r.formation))}</b> · ${esc(r.style)} <span class="c-muted">${esc(r.marking)}</span></td><td class="mono"><b class="c-green">${r.winPct}%</b> <span class="c-muted">(${r.dpWinPct}%)</span></td><td class="mono"><b>${r.xPts}</b></td><td class="mono">${r.redPct}%</td><td class="mono">${r.avgEndEnergy != null ? r.avgEndEnergy + '%' : '-'}</td></tr>`).join('')}</tbody></table></div>
+    </div>` : '';
+  const cmpGridHtml = (mkRows.length || stRows.length) ? `
+    <div class="grid g2" style="gap:8px;margin-top:8px">
+      ${mkRows.length ? `<div class="tbl-wrap"><table style="font-size:10px"><thead><tr><th>Marking</th><th>W/D/L</th><th>xPts</th><th>🟥</th></tr></thead><tbody>${mkRows.map(m => `<tr class="${m.marking === hero.marking ? 'hl-user' : ''}"><td><b>${esc(m.marking)}</b>${m.marking === hero.marking ? ' ✓' : ''}</td><td class="mono"><b class="c-green">${m.winPct}</b>/${m.drawPct}/${m.lossPct}%</td><td class="mono"><b>${m.xPts}</b></td><td class="mono">${m.redPct}%</td></tr>`).join('')}</tbody></table></div>` : ''}
+      ${stRows.length ? `<div class="tbl-wrap"><table style="font-size:10px"><thead><tr><th>Play Style</th><th>Line/Pass</th><th>Win%</th><th>xPts</th></tr></thead><tbody>${stRows.map((s, i) => `<tr class="${i === 0 ? 'hl-user' : ''}"><td><b>${esc(s.style)}</b> <span class="c-muted">${Math.round((s.styleFit || 1) * 100)}%</span></td><td class="mono c-muted">${esc(s.lineLabel)}/${esc(s.passLabel)}</td><td class="mono c-green"><b>${s.winPct}%</b></td><td class="mono"><b>${s.xPts}</b></td></tr>`).join('')}</tbody></table></div>` : ''}
+    </div>` : '';
+
+  const altHtml = alt2 ? `
+    <button type="button" class="rec-alt-card" onclick="openWarMcCandidate(${alt2Idx}, ${isRotate ? 'true' : 'false'})">
+      <div>
+        <div class="rec-alt-meta">Alternatif #2${alt2.moreEnergy ? ' (lebih hemat energi)' : ''}</div>
+        <div class="rec-alt-title mono">${esc(fmtForm(alt2.formation))} <span class="c-muted" style="font-weight:500">· ${esc(alt2.style === 'Counter-Attack' ? 'Counter' : alt2.style)}</span></div>
       </div>
-    </details>` : ''}` : '';
+      <div style="text-align:right;flex-shrink:0">
+        <b class="mono c-green">${Math.round(alt2.winPct)}%</b>
+        <div class="rec-alt-meta">${alt2.avgEndEnergy != null ? `Energi ${Math.round(alt2.avgEndEnergy)}%` : 'Lihat XI ›'}</div>
+      </div>
+    </button>` : '';
 
   el.innerHTML = `
-    <div style="background:var(--card);border:1px solid rgba(56,189,248,.45);border-radius:9px;padding:8px 10px;margin-bottom:8px">
-      <div class="flex-between" style="gap:6px;flex-wrap:wrap">
+    <div class="rec-hero">
+      <div class="rec-hero-kicker">
+        <span class="badge b-good">✓ REKOMENDASI UTAMA</span>
+        <span>${hasFullSim ? 'Teruji simulasi penuh' : 'Simulasi cepat'} · vs ${esc(oppName)}</span>
+      </div>
+      <div class="rec-hero-top">
         <div>
-          <span class="badge b-good">🎯 TERATAS DARI KANDIDAT VS ${esc(oppName)} (${res.iterations.toLocaleString('id-ID')} Laga · ${res.elapsedMs}ms)</span>
-          <div style="margin-top:4px;font-size:14px;font-weight:900">
-            <span class="mono c-green">${esc(fmtForm(b.formation))}</span>
-            <span class="badge ${fitCls}">${esc(b.fitLabel || 'Fit')}</span>
-            <span class="badge b-info mono">${esc(b.style)} (Fit ${Math.round((b.styleFit || 1) * 100)}%)</span>
-            <span class="badge b-accent mono">${esc(b.lineLabel)} · ${esc(b.passLabel)} · ${esc(b.focus)}</span>
-            <span class="badge b-sky mono">Mark: ${esc(b.marking || 'Heavy')}</span>
-            <span class="badge ${b.falseNine ? 'b-accent' : 'b-muted'} mono">${b.falseNine ? `⚡ F9: ${esc(b.falseNine.name)}` : 'F9: OFF'}</span>
-          </div>
-          <div class="mono" style="margin-top:3px;font-size:11.5px">
-            MC Win <b class="c-green">${b.winPct}%</b> (${b.drawPct}D/${b.lossPct}L) · xPts <b>${b.xPts}</b> · CS <b class="c-sky">${b.csPct}%</b> · BTTS <b>${b.bttsPct}%</b> · 🟥 <b>${b.redPct ?? '-'}%</b> (Lawan ${b.oppRedPct ?? '-'}%)
-          </div>
-          ${b.winInterval95 ? `<div class="c-muted" style="font-size:10.5px">Rentang sampling 95%: ${b.winInterval95.low}-${b.winInterval95.high}% (${b.winInterval95.n} validasi terpisah). Rentang ini tidak mencakup kesalahan model atau pemilihan kandidat; selisih tipis belum tentu berarti.</div>` : ''}
-          ${res.comparison ? `<div class="c-muted" style="font-size:10.5px">Selisih Win ${esc(fmtForm(res.comparison.first))} vs ${esc(fmtForm(res.comparison.second))}: ${res.comparison.delta} poin. ${res.comparison.low == null ? 'Rentang selisih belum stabil pada sampel ini.' : `Rentang perkiraan 95%: ${res.comparison.low} sampai ${res.comparison.high} poin.`} Rentang tidak menghitung bias pemilihan dan kesalahan model.</div>` : ''}
-          <div class="c-muted" style="font-size:10.5px">Cakupan: ${res.formationsScreened || 0} formasi (${res.formationsValidated || 0} divalidasi), ${res.lineupCandidatesTested || 0} kandidat XI, ${res.tacticalConfigsScreened || 0} kombinasi disaring, ${res.combosTested || 0} kandidat Monte Carlo; ${res.finalistCount || 0} divalidasi ulang. Formasi kustom yang diuji adalah formasi aktif pada save.</div>
-          ${topScStr ? `<div class="c-muted mono" style="margin-top:2px;font-size:10.5px">Skor Tersering: ${topScStr}</div>` : ''}
-          ${parityLine}
+          <div class="rec-hero-form mono">${esc(fmtForm(hero.formation))}</div>
+          <div class="rec-hero-sub">${esc(hero.style)} · Marking ${esc(hero.marking)}${hero.falseNine ? ` · F9 ${esc(hero.falseNine.name)}` : ''}</div>
         </div>
-        <button type="button" class="btn btn-sm btn-green" onclick="openWarMcCandidate(0, ${isRotate ? 'true' : 'false'})">⚽ Lihat XI</button>
+        <span class="badge ${fitCls}">${esc(hero.fitLabel)}</span>
+      </div>
+      <div class="rec-hero-tags">
+        <span class="badge b-muted">Garis ${esc(hero.lineLabel)}</span>
+        <span class="badge b-muted">Umpan ${esc(hero.passLabel)}</span>
+        <span class="badge b-muted">${focusLbl}</span>
+        ${ordersCnt > 0 ? `<span class="badge b-good">${ordersCnt} Order Aktif</span>` : ''}
+      </div>
+      <div class="rec-kpi-row mono">
+        <div class="rec-kpi"><b class="c-green">${Math.round(hero.winPct)}%</b><span>Peluang Menang</span></div>
+        <div class="rec-kpi"><b>${Number(hero.xPts || 0).toFixed(2)}</b><span>Rata-rata Poin</span></div>
+        <div class="rec-kpi"><b class="${kpi3Cls}">${kpi3Val}</b><span>${kpi3Lbl}</span></div>
+      </div>
+      <div class="rec-why">💡 ${whyText}</div>
+      <div class="rec-cta-row single">
+        <button type="button" class="btn btn-green" onclick="openWarMcCandidate(${winIdx}, ${isRotate ? 'true' : 'false'})">⚽ Pasang Formasi Ini</button>
       </div>
     </div>
-    <div class="tbl-wrap" style="margin-top:6px"><table style="font-size:10.5px">
-      <thead><tr><th>Formasi &amp; Gaya</th><th>Fit · Mark</th><th>W / D / L</th><th>xPts</th><th class="col-hide-mob">CS% · xG</th><th class="col-hide-mob">Top Skor</th></tr></thead>
-      <tbody>${rows.map((c, idx) => {
-        const cCls = c.fitTier === 'great' ? 'b-good' : (c.fitTier === 'good' ? 'b-sky' : 'b-muted');
-        const ts0 = (c.topScores && c.topScores[0]) ? `${c.topScores[0].score} (${c.topScores[0].pct}%)` : '-';
-        const mkSh = c.marking === 'Very Heavy' ? 'V.Hvy' : (c.marking || 'Heavy');
-        return `<tr class="${idx === 0 ? 'hl-user' : ''}" style="cursor:pointer" onclick="openWarMcCandidate(${idx}, ${isRotate ? 'true' : 'false'})">
-          <td><b>${idx === 0 ? '🥇 ' : '#' + (idx + 1) + ' '}${esc(fmtForm(c.formation))}</b> · ${esc(c.style === 'Counter-Attack' ? 'Counter' : c.style)} <span class="c-muted mono">${esc(c.lineLabel)}/${esc(c.passLabel)}·${c.focus === 'Wings' ? 'W' : 'C'}${c.falseNine ? ` · ⚡F9` : ''}</span></td>
-          <td><span class="badge ${cCls}">${esc(c.fitLabel || '-')}</span> <span class="c-muted mono">${esc(mkSh)}</span></td>
-          <td class="mono"><b class="c-green">${c.winPct}</b>/<span class="c-amber">${c.drawPct}</span>/<span class="c-red">${c.lossPct}%</span></td>
-          <td class="mono"><b>${c.xPts}</b></td>
-          <td class="mono col-hide-mob">${c.csPct}% · ${c.xGF}–${c.xGA}</td>
-          <td class="mono col-hide-mob">${ts0}</td>
-        </tr>`;
-      }).join('')}</tbody>
-    </table></div>
-    ${cmpHtml}`;
+    ${altHtml}
+    <details class="rec-det-clean">
+      <summary><span>Lihat rincian &amp; perbandingan Top 5</span></summary>
+      <div class="rec-det-body">
+        <div class="mono" style="font-size:10.5px;color:var(--muted)">W/D/L: <b class="c-green">${hero.winPct}%</b> / ${hero.drawPct}% / ${hero.lossPct}% · CS ${hero.csPct}% · 🟥 ${hero.redPct ?? '-'}% (Lawan ${hero.oppRedPct ?? '-'}%) · ${res.iterations.toLocaleString('id-ID')} laga · ${res.elapsedMs}ms</div>
+        ${topScStr ? `<div class="c-muted mono" style="margin-top:4px;font-size:10.5px">Skor Tersering: ${topScStr}</div>` : ''}
+        ${b.winInterval95 ? `<div class="c-muted" style="font-size:10.5px;margin-top:4px">Rentang sampling 95%: ${b.winInterval95.low}–${b.winInterval95.high}% (${b.winInterval95.n} validasi). Belum mencakup kesalahan model atau bias seleksi.</div>` : ''}
+        ${res.comparison ? `<div class="c-muted" style="font-size:10.5px;margin-top:3px">Selisih Win ${esc(fmtForm(res.comparison.first))} vs ${esc(fmtForm(res.comparison.second))}: ${res.comparison.delta} poin. ${res.comparison.low == null ? 'Rentang belum stabil.' : `Rentang 95%: ${res.comparison.low} s.d. ${res.comparison.high} poin.`}</div>` : ''}
+        <div class="c-muted" style="font-size:10.5px;margin-top:3px">Cakupan: ${res.formationsScreened || 0} formasi (${res.formationsValidated || 0} divalidasi), ${res.lineupCandidatesTested || 0} kandidat XI, ${res.tacticalConfigsScreened || 0} kombinasi disaring, ${res.combosTested || 0} kandidat MC.</div>
+        ${parityLine}
+        ${lvTableHtml}
+        ${cmpGridHtml}
+        <div class="tbl-wrap" style="margin-top:8px"><table style="font-size:10.5px">
+          <thead><tr><th>Kandidat Awal</th><th>Fit · Mark</th><th>W / D / L</th><th>xPts</th><th class="col-hide-mob">CS% · xG</th><th class="col-hide-mob">Top Skor</th></tr></thead>
+          <tbody>${rows.map((c, idx) => {
+            const cCls = c.fitTier === 'great' ? 'b-good' : (c.fitTier === 'good' ? 'b-sky' : 'b-muted');
+            const ts0 = (c.topScores && c.topScores[0]) ? `${c.topScores[0].score} (${c.topScores[0].pct}%)` : '-';
+            const mkSh = c.marking === 'Very Heavy' ? 'V.Hvy' : (c.marking || 'Heavy');
+            return `<tr class="${idx === winIdx ? 'hl-user' : ''}" style="cursor:pointer" onclick="openWarMcCandidate(${idx}, ${isRotate ? 'true' : 'false'})">
+              <td><b>#${idx + 1} ${esc(fmtForm(c.formation))}</b> · ${esc(c.style === 'Counter-Attack' ? 'Counter' : c.style)} <span class="c-muted mono">${esc(c.lineLabel)}/${esc(c.passLabel)}·${c.focus === 'Wings' ? 'W' : 'C'}${c.falseNine ? ' · ⚡F9' : ''}</span></td>
+              <td><span class="badge ${cCls}">${esc(c.fitLabel || '-')}</span> <span class="c-muted mono">${esc(mkSh)}</span></td>
+              <td class="mono"><b class="c-green">${c.winPct}</b>/<span class="c-amber">${c.drawPct}</span>/<span class="c-red">${c.lossPct}%</span></td>
+              <td class="mono"><b>${c.xPts}</b></td>
+              <td class="mono col-hide-mob">${c.csPct}% · ${c.xGF}–${c.xGA}</td>
+              <td class="mono col-hide-mob">${ts0}</td>
+            </tr>`;
+          }).join('')}</tbody>
+        </table></div>
+      </div>
+    </details>`;
 }
 
 function triggerWarRoomMatchMC(fx, optsState = {}) {

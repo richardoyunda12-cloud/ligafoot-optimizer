@@ -133,12 +133,16 @@
       }
     }
 
+    const normT = (GD && GD.normalizeSlotTarget) ? GD.normalizeSlotTarget(cfg.fileName) : { canonical: String(cfg.fileName || '').trim(), label: String(cfg.fileName || '').trim() || '✨ Save Terbaru' };
+
     if (summary) {
       if (!configured) {
         summary.innerHTML = 'Atur <b>Client ID</b> + <b>Folder Google Drive</b> 1x saja agar semua HP bisa menarik save terbaru dengan nama yang sama.';
       } else {
         const fLbl = cfg.folderName ? `<b>${cfg.folderName}</b>` : `<span class="mono">${cfg.folderId}</span>`;
-        const nLbl = cfg.fileName ? `<span class="mono">${cfg.fileName}</span>` : '<b>✨ Save .ligafoot / .json.gz Terbaru</b>';
+        const nLbl = normT.slot
+          ? `<b>${normT.label}</b> <span class="c-muted">(.json.gz / .ligafoot)</span>`
+          : (normT.raw ? `<span class="mono">${normT.raw}</span>` : '<b>✨ Save .ligafoot / .json.gz Terbaru</b>');
         const syncNote = cfg.lastSyncedAt
           ? ` · Terakhir tarik: <b>${GD.fmtRelativeTime(cfg.lastSyncedAt)}</b>`
           : '';
@@ -146,15 +150,18 @@
       }
     }
 
-    const curTarget = String(cfg.fileName || '').trim();
     document.querySelectorAll('[data-gd-target]').forEach((btn) => {
-      btn.classList.toggle('gd-pill-active', (btn.getAttribute('data-gd-target') || '') === curTarget);
+      const btnRaw = btn.getAttribute('data-gd-target') || '';
+      const btnCanon = (GD && GD.normalizeSlotTarget) ? GD.normalizeSlotTarget(btnRaw).canonical : btnRaw;
+      btn.classList.toggle('gd-pill-active', btnCanon === normT.canonical);
     });
 
     if (pullBtn) {
       pullBtn.disabled = !configured;
       pullBtn.textContent = configured
-        ? (cfg.fileName ? `☁️ Tarik "${cfg.fileName}" Terbaru` : '☁️ Tarik Save Terbaru (.ligafoot / .json.gz)')
+        ? (normT.slot
+          ? `☁️ Tarik ${normT.label} dari Drive`
+          : (normT.raw ? `☁️ Tarik "${normT.raw}" Terbaru` : '☁️ Tarik Save Terbaru (.ligafoot / .json.gz)'))
         : '☁️ Atur Pengaturan Drive Dulu (klik Setup)';
       if (!configured) {
         pullBtn.onclick = () => LFApp.toggleGDriveSettings(true);
@@ -601,13 +608,17 @@
     },
     setGDriveTarget(fileName, pullNow = false) {
       if (!GD) return null;
-      const nextName = String(fileName || '').trim();
-      const cfg = GD.saveConfig({ fileName: nextName });
+      const nextRaw = String(fileName || '').trim();
+      const norm = GD.normalizeSlotTarget ? GD.normalizeSlotTarget(nextRaw) : { canonical: nextRaw, label: nextRaw };
+      const storedVal = norm.slot ? norm.canonical : nextRaw;
+      const cfg = GD.saveConfig({ fileName: storedVal });
       const fnEl = $('gd-file-name');
-      if (fnEl) fnEl.value = nextName;
+      if (fnEl) fnEl.value = storedVal;
       renderGDriveUi();
       if (typeof showToast === 'function') {
-        showToast(nextName ? `🎯 Target Drive: ${nextName}` : '✨ Target Drive: Save .ligafoot Terbaru');
+        showToast(norm.slot
+          ? `🎯 Target Drive: ${norm.label} (otomatis deteksi .json.gz / .ligafoot)`
+          : (storedVal ? `🎯 Target Drive: ${storedVal}` : '✨ Target Drive: Save Terbaru (.json.gz / .ligafoot)'));
       }
       if (pullNow) return this.syncGoogleDrive(true, { force: true });
       return cfg;
