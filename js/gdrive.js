@@ -407,6 +407,11 @@
     return (data && Array.isArray(data.files)) ? data.files : [];
   }
 
+  function isSupportedSaveFileName(name) {
+    const low = String(name || '').trim().toLowerCase();
+    return low.endsWith('.ligafoot') || low.endsWith('.json.gz') || low.endsWith('.json') || low.endsWith('.gz');
+  }
+
   function buildDriveSaveQuery(folderId, fileName = '') {
     const fid = parseFolderId(folderId || 'root');
     const targetName = String(fileName || '').trim();
@@ -420,27 +425,33 @@
     if (targetName) {
       parts.push(`name = '${escapeDriveQueryStr(targetName)}'`);
     } else if (fid && fid !== 'root' && fid !== 'all') {
-      // Folder khusus game: dukung .ligafoot dan ekspor web .json.gz (ligafoot.app)
+      // Folder khusus game: dukung .ligafoot dan ekspor web .json.gz (ligafoot.app), hindari .zip/.apk/dll.
       parts.push("(name contains '.ligafoot' or name contains 'ligafoot_' or name contains '.json.gz')");
+      parts.push("not name contains '.zip'");
+      parts.push("not name contains '.apk'");
     } else {
-      // Root My Drive: tetap batasi ke nama ligafoot agar tidak mengambil file non-save terbaru
+      // Root My Drive: tetap batasi ke nama save ligafoot dan buang file non-save (.zip/.apk)
       parts.push("(name contains '.ligafoot' or name contains 'ligafoot_')");
+      parts.push("not name contains '.zip'");
+      parts.push("not name contains '.apk'");
     }
     return parts.join(' and ');
   }
 
   async function listSavesInFolder(token, folderId, fileName = '') {
     const q = buildDriveSaveQuery(folderId, fileName);
+    const targetName = String(fileName || '').trim();
     const params = new URLSearchParams({
       q,
       orderBy: 'modifiedTime desc',
-      pageSize: '15',
+      pageSize: '20',
       fields: 'files(id,name,mimeType,size,modifiedTime,md5Checksum,parents)',
       supportsAllDrives: 'true',
       includeItemsFromAllDrives: 'true',
     });
     const data = await driveFetchJson(`${DRIVE_API}/files?${params.toString()}`, token);
-    return (data && Array.isArray(data.files)) ? data.files : [];
+    const files = (data && Array.isArray(data.files)) ? data.files : [];
+    return targetName ? files : files.filter(f => isSupportedSaveFileName(f && f.name));
   }
 
   async function downloadDriveFile(token, fileMeta) {

@@ -222,6 +222,10 @@
    */
   async function decompressGzipToJson(arrayBuffer, options = {}) {
     const bytes = arrayBuffer instanceof Uint8Array ? arrayBuffer : new Uint8Array(arrayBuffer);
+    const isZip = bytes.length >= 2 && bytes[0] === 0x50 && bytes[1] === 0x4b;
+    if (isZip) {
+      throw new Error('File ini adalah arsip ZIP (.zip), bukan save .ligafoot / .json.gz. Ekstrak dulu atau pilih file ligafoot_slot1.json.gz.');
+    }
     const isGzip = bytes.length >= 2 && bytes[0] === 0x1f && bytes[1] === 0x8b;
     const stripArchive = Boolean(options && options.stripHistoryArchive);
     if (!isGzip) {
@@ -397,6 +401,9 @@
     try {
       if (typeof file.stream === 'function' && typeof file.slice === 'function') {
         const magic = new Uint8Array(await file.slice(0, 2).arrayBuffer());
+        if (magic.length >= 2 && magic[0] === 0x50 && magic[1] === 0x4b) {
+          throw new Error('File ini adalah arsip ZIP (.zip), bukan save .ligafoot / .json.gz. Ekstrak dulu atau pilih file ligafoot_slot1.json.gz.');
+        }
         const isGzip = magic.length >= 2 && magic[0] === 0x1f && magic[1] === 0x8b;
         prog('Mem-parse JSON save LigaFoot (mode hemat RAM)...');
         if (isGzip) {
