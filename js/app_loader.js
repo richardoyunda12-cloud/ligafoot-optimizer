@@ -138,7 +138,7 @@
         summary.innerHTML = 'Atur <b>Client ID</b> + <b>Folder Google Drive</b> 1x saja agar semua HP bisa menarik save terbaru dengan nama yang sama.';
       } else {
         const fLbl = cfg.folderName ? `<b>${cfg.folderName}</b>` : `<span class="mono">${cfg.folderId}</span>`;
-        const nLbl = cfg.fileName ? `<span class="mono">${cfg.fileName}</span>` : '<b>✨ Save .ligafoot Terbaru</b>';
+        const nLbl = cfg.fileName ? `<span class="mono">${cfg.fileName}</span>` : '<b>✨ Save .ligafoot / .json.gz Terbaru</b>';
         const syncNote = cfg.lastSyncedAt
           ? ` · Terakhir tarik: <b>${GD.fmtRelativeTime(cfg.lastSyncedAt)}</b>`
           : '';
@@ -154,7 +154,7 @@
     if (pullBtn) {
       pullBtn.disabled = !configured;
       pullBtn.textContent = configured
-        ? (cfg.fileName ? `☁️ Tarik "${cfg.fileName}" Terbaru` : '☁️ Tarik Save Terbaru (.ligafoot)')
+        ? (cfg.fileName ? `☁️ Tarik "${cfg.fileName}" Terbaru` : '☁️ Tarik Save Terbaru (.ligafoot / .json.gz)')
         : '☁️ Atur Pengaturan Drive Dulu (klik Setup)';
       if (!configured) {
         pullBtn.onclick = () => LFApp.toggleGDriveSettings(true);

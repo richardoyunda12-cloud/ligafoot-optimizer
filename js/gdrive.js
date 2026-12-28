@@ -407,7 +407,7 @@
     return (data && Array.isArray(data.files)) ? data.files : [];
   }
 
-  async function listSavesInFolder(token, folderId, fileName = '') {
+  function buildDriveSaveQuery(folderId, fileName = '') {
     const fid = parseFolderId(folderId || 'root');
     const targetName = String(fileName || '').trim();
     const parts = [
@@ -419,12 +419,20 @@
     }
     if (targetName) {
       parts.push(`name = '${escapeDriveQueryStr(targetName)}'`);
+    } else if (fid && fid !== 'root' && fid !== 'all') {
+      // Folder khusus game: dukung .ligafoot dan ekspor web .json.gz (ligafoot.app)
+      parts.push("(name contains '.ligafoot' or name contains 'ligafoot_' or name contains '.json.gz')");
     } else {
-      // Selalu batasi ke file .ligafoot di folder apa pun agar tidak mengambil file non-save terbaru
+      // Root My Drive: tetap batasi ke nama ligafoot agar tidak mengambil file non-save terbaru
       parts.push("(name contains '.ligafoot' or name contains 'ligafoot_')");
     }
+    return parts.join(' and ');
+  }
+
+  async function listSavesInFolder(token, folderId, fileName = '') {
+    const q = buildDriveSaveQuery(folderId, fileName);
     const params = new URLSearchParams({
-      q: parts.join(' and '),
+      q,
       orderBy: 'modifiedTime desc',
       pageSize: '15',
       fields: 'files(id,name,mimeType,size,modifiedTime,md5Checksum,parents)',
@@ -511,7 +519,7 @@
       if (targetName) {
         throw new Error(
           `File "${targetName}" tidak ditemukan di folder Drive ${folderLbl}. ` +
-          'Pastikan nama file persis sama (termasuk ekstensi) atau pilih "✨ Terbaru" untuk ambil save .ligafoot terbaru apa saja.'
+          'Pastikan nama file persis sama (termasuk ekstensi) atau pilih "✨ Terbaru" untuk ambil save .ligafoot / .json.gz terbaru apa saja.'
         );
       }
       throw new Error(`Folder Google Drive ${folderLbl} belum berisi file save .ligafoot.`);
@@ -565,6 +573,7 @@
     ensureGsiLoaded,
     requestAccessToken,
     listFolders,
+    buildDriveSaveQuery,
     listSavesInFolder,
     downloadDriveFile,
     fetchNewestSave,

@@ -103,14 +103,146 @@
     });
   }
 
+  // Separator resmi akhir JSON ekspor web game: ,"historyArchive": (fitImportText #29290 / copyWithHistory #76214)
+  const HISTORY_ARCHIVE_MARKER = new Uint8Array([44, 34, 104, 105, 115, 116, 111, 114, 121, 65, 114, 99, 104, 105, 118, 101, 34, 58]);
+
+  function findByteSequence(haystack, needle, fromIdx = 0) {
+    const nLen = needle.length;
+    const limit = haystack.length - nLen;
+    if (limit < fromIdx || nLen === 0) return -1;
+    const b0 = needle[0];
+    const b1 = nLen > 1 ? needle[1] : 0;
+    for (let i = fromIdx; i <= limit; i++) {
+      if (haystack[i] !== b0) continue;
+      if (nLen > 1 && haystack[i + 1] !== b1) continue;
+      let ok = true;
+      for (let j = 2; j < nLen; j++) {
+        if (haystack[i + j] !== needle[j]) { ok = false; break; }
+      }
+      if (ok) return i;
+    }
+    return -1;
+  }
+
+  function concatChunksWithCloseBrace(chunks, cutOffset) {
+    const out = new Uint8Array(cutOffset + 1);
+    let pos = 0;
+    for (let i = 0; i < chunks.length && pos < cutOffset; i++) {
+      const c = chunks[i];
+      const take = Math.min(c.length, cutOffset - pos);
+      out.set(take === c.length ? c : c.subarray(0, take), pos);
+      pos += take;
+    }
+    out[cutOffset] = 0x7d; // '}'
+    return out;
+  }
+
+  function concatAllChunks(chunks, totalBytes) {
+    const out = new Uint8Array(totalBytes);
+    let pos = 0;
+    for (let i = 0; i < chunks.length; i++) {
+      out.set(chunks[i], pos);
+      pos += chunks[i].length;
+    }
+    return out;
+  }
+
+  /**
+   * Baca ReadableStream byte JSON secara bertahap.
+   * Jika `stripHistoryArchive` aktif, hentikan dekompresi begitu menemukan
+   * `,"historyArchive":` yang valid di akhir save (format resmi game) sehingga
+   * file ekspor penuh 136 MB+ tidak menghabiskan RAM HP.
+   */
+  async function streamToJson(readableStream, options = {}) {
+    const stripArchive = Boolean(options && options.stripHistoryArchive);
+    const onProgress = options && typeof options.onProgress === 'function' ? options.onProgress : null;
+    const reader = readableStream.getReader();
+    const decoder = new TextDecoder('utf-8');
+    const chunks = [];
+    let totalBytes = 0;
+    const overlapLen = HISTORY_ARCHIVE_MARKER.length - 1;
+    let tail = new Uint8Array(0);
+
+    try {
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        if (!value || value.length === 0) continue;
+        const chunk = value instanceof Uint8Array ? value : new Uint8Array(value);
+        const prevTotal = totalBytes;
+        chunks.push(chunk);
+        totalBytes += chunk.length;
+
+        if (stripArchive) {
+          let searchBuf;
+          let baseOffset;
+          if (tail.length > 0) {
+            searchBuf = new Uint8Array(tail.length + chunk.length);
+            searchBuf.set(tail, 0);
+            searchBuf.set(chunk, tail.length);
+            baseOffset = prevTotal - tail.length;
+          } else {
+            searchBuf = chunk;
+            baseOffset = prevTotal;
+          }
+          let from = 0;
+          while (true) {
+            const idx = findByteSequence(searchBuf, HISTORY_ARCHIVE_MARKER, from);
+            if (idx < 0) break;
+            const cutOffset = baseOffset + idx;
+            try {
+              const candidate = concatChunksWithCloseBrace(chunks, cutOffset);
+              const parsed = JSON.parse(decoder.decode(candidate));
+              if (parsed && typeof parsed === 'object' && parsed.userTeamId && parsed.compactTeams) {
+                if (onProgress) onProgress('Melewati historyArchive (mode hemat RAM)...');
+                try { await reader.cancel(); } catch (_) {}
+                return parsed;
+              }
+            } catch (_) {
+              // False positive di dalam string JSON — lanjut membaca sampai akhir objek.
+            }
+            from = idx + 1;
+          }
+          tail = searchBuf.length > overlapLen
+            ? searchBuf.slice(searchBuf.length - overlapLen)
+            : searchBuf.slice();
+        }
+      }
+    } finally {
+      try { reader.releaseLock(); } catch (_) {}
+    }
+
+    const fullBytes = concatAllChunks(chunks, totalBytes);
+    return JSON.parse(decoder.decode(fullBytes));
+  }
+
   /**
    * Ekstrak ArrayBuffer Gzip menjadi objek JSON menggunakan API native browser
    * (`DecompressionStream('gzip')`) tanpa library eksternal.
    */
-  async function decompressGzipToJson(arrayBuffer) {
-    const bytes = new Uint8Array(arrayBuffer);
+  async function decompressGzipToJson(arrayBuffer, options = {}) {
+    const bytes = arrayBuffer instanceof Uint8Array ? arrayBuffer : new Uint8Array(arrayBuffer);
     const isGzip = bytes.length >= 2 && bytes[0] === 0x1f && bytes[1] === 0x8b;
+    const stripArchive = Boolean(options && options.stripHistoryArchive);
     if (!isGzip) {
+      if (stripArchive) {
+        const idx = findByteSequence(bytes, HISTORY_ARCHIVE_MARKER, 0);
+        if (idx >= 0) {
+          const decoder = new TextDecoder('utf-8');
+          let searchFrom = idx;
+          while (searchFrom >= 0) {
+            try {
+              const cand = concatChunksWithCloseBrace([bytes], searchFrom);
+              const parsed = JSON.parse(decoder.decode(cand));
+              if (parsed && typeof parsed === 'object' && parsed.userTeamId && parsed.compactTeams) {
+                if (options.onProgress) options.onProgress('Melewati historyArchive (mode hemat RAM)...');
+                return parsed;
+              }
+            } catch (_) {}
+            searchFrom = findByteSequence(bytes, HISTORY_ARCHIVE_MARKER, searchFrom + 1);
+          }
+        }
+      }
       const text = new TextDecoder('utf-8').decode(bytes);
       return JSON.parse(text);
     }
@@ -119,6 +251,9 @@
     }
     const ds = new DecompressionStream('gzip');
     const stream = new Blob([bytes]).stream().pipeThrough(ds);
+    if (stripArchive) {
+      return streamToJson(stream, options);
+    }
     const text = await new Response(stream).text();
     return JSON.parse(text);
   }
@@ -256,21 +391,34 @@
 
   async function readSaveFile(file, onProgress = null) {
     const prog = (msg) => { if (typeof onProgress === 'function') onProgress(msg); };
-    if (!file) throw new Error('File save .ligafoot belum dipilih.');
+    if (!file) throw new Error('File save .ligafoot / .json.gz belum dipilih.');
     prog(`Membaca ${(file.size / (1024 * 1024)).toFixed(2)} MB (${file.name})...`);
     let parsed;
     try {
-      if (typeof file.arrayBuffer === 'function') {
+      if (typeof file.stream === 'function' && typeof file.slice === 'function') {
+        const magic = new Uint8Array(await file.slice(0, 2).arrayBuffer());
+        const isGzip = magic.length >= 2 && magic[0] === 0x1f && magic[1] === 0x8b;
+        prog('Mem-parse JSON save LigaFoot (mode hemat RAM)...');
+        if (isGzip) {
+          if (typeof DecompressionStream === 'undefined') {
+            throw new Error('Browser tidak mendukung DecompressionStream(gzip). Gunakan Chrome/Edge/Safari versi terbaru.');
+          }
+          const stream = file.stream().pipeThrough(new DecompressionStream('gzip'));
+          parsed = await streamToJson(stream, { stripHistoryArchive: true, onProgress: prog });
+        } else {
+          parsed = await streamToJson(file.stream(), { stripHistoryArchive: true, onProgress: prog });
+        }
+      } else if (typeof file.arrayBuffer === 'function') {
         const buf = await file.arrayBuffer();
         prog('Mem-parse JSON save LigaFoot...');
-        parsed = await decompressGzipToJson(buf);
+        parsed = await decompressGzipToJson(buf, { stripHistoryArchive: true, onProgress: prog });
       } else {
         const text = await file.text();
         prog('Mem-parse JSON save LigaFoot...');
-        parsed = JSON.parse(text);
+        parsed = await decompressGzipToJson(new TextEncoder().encode(text), { stripHistoryArchive: true, onProgress: prog });
       }
     } catch (err) {
-      throw new Error(`File bukan JSON LigaFoot yang valid (${err.message}). Pastikan memilih file .ligafoot hasil Export Save.`);
+      throw new Error(`File bukan JSON LigaFoot yang valid (${err.message}). Pastikan memilih file .ligafoot atau .json.gz hasil Export Save.`);
     }
     if (!parsed || !parsed.userTeamId || !parsed.compactTeams) {
       throw new Error('Struktur save LigaFoot tidak lengkap (userTeamId / compactTeams tidak ditemukan).');
@@ -336,6 +484,7 @@
     KEYS,
     hasIndexedDB,
     decompressGzipToJson,
+    streamToJson,
     cleanupStaleCaches,
     saveStaticDb,
     getStaticDb,
