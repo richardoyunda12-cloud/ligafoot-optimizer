@@ -121,9 +121,13 @@
     const natRaw = (dynExtra && dynExtra.nationality) || (hasDyn && dyn.nationality) || stNat || teamCountry || '';
     const nationality = (isArrStat && !hasDyn && !dynExtra && natRaw) ? natRaw : (typeof natRaw === 'string' ? natRaw.toUpperCase() : String(natRaw).toUpperCase());
     const s1Raw = (dynExtra && (dynExtra.skill1 || dynExtra.s1)) || (hasDyn && (dyn.skill1 || dyn.s1)) || stS1 || '';
-    const s1 = (isArrStat && !hasDyn && !dynExtra) ? s1Raw : (typeof s1Raw === 'string' ? s1Raw.toUpperCase() : String(s1Raw).toUpperCase());
+    const s1Pre = (isArrStat && !hasDyn && !dynExtra) ? s1Raw : (typeof s1Raw === 'string' ? s1Raw.toUpperCase() : String(s1Raw).toUpperCase());
     const s2Raw = (dynExtra && (dynExtra.skill2 || dynExtra.s2)) || (hasDyn && (dyn.skill2 || dyn.s2)) || stS2 || '';
-    const s2 = (isArrStat && !hasDyn && !dynExtra) ? s2Raw : (typeof s2Raw === 'string' ? s2Raw.toUpperCase() : String(s2Raw).toUpperCase());
+    const s2Pre = (isArrStat && !hasDyn && !dynExtra) ? s2Raw : (typeof s2Raw === 'string' ? s2Raw.toUpperCase() : String(s2Raw).toUpperCase());
+    // OTA 4.0.0 fac5fb1f — finishDbPlayer #21889 & dbPlayerLean #23284 menormalisasi skill dengan POS_SKILL_POOL[pos]
+    const [s1, s2] = (C && typeof C.normalizeSkillPair === 'function')
+      ? C.normalizeSkillPair(pos, s1Pre, s2Pre)
+      : [s1Pre, s2Pre];
 
     const ageIn = (ageRaw !== undefined && ageRaw !== null) ? ageRaw : ((src.age !== undefined && src.age !== null) ? src.age : stAge);
     const age = (typeof ageIn === 'number' && Number.isFinite(ageIn)) ? Math.trunc(ageIn) : U.safeInt(ageIn, 22);

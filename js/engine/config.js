@@ -351,6 +351,22 @@
     ATA: ['FIN', 'DRI', 'VEL', 'CAB', 'PAS'],
   };
 
+  // OTA 4.0.0 fac5fb1f — #20148 normalizeSkillPair (dipanggil finishDbPlayer #21889 & dbPlayerLean #23284)
+  function normalizeSkillPair(pos, s1, s2, allowAll = false) {
+    const pKey = String(pos || '').toUpperCase();
+    const pool = allowAll
+      ? (pKey === 'G' ? GK_SKILLS.concat(FIELD_SKILLS) : FIELD_SKILLS)
+      : (POSITION_SKILL_POOLS[pKey] || (pKey === 'G' ? GK_SKILLS : FIELD_SKILLS));
+    const sk1In = String(s1 || '').toUpperCase();
+    const sk2In = String(s2 || '').toUpperCase();
+    const out1 = pool.includes(sk1In) ? sk1In : (pool[0] || (pKey === 'G' ? 'REF' : 'FIN'));
+    let out2 = pool.includes(sk2In) ? sk2In : '';
+    if (!out2 || out2 === out1) {
+      out2 = pool.find(sk => sk !== out1) || out1;
+    }
+    return [out1, out2];
+  }
+
   const ADAPT_PAIRS = {
     LD:  { LE: 1, ZD: 2, MD: 2 },
     LE:  { LD: 1, ZE: 2, ME: 2 },
@@ -1393,6 +1409,7 @@
       GK_SKILLS,
       FIELD_SKILLS,
       POSITION_SKILL_POOLS,
+      normalizeSkillPair,
       ADAPT_PAIRS,
       ADAPT_HELPERS,
       ADS_SHARE,
