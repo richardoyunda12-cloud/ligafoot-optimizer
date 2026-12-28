@@ -583,6 +583,27 @@ main { padding-bottom: 86px; }
   }
 }
 
+.cf-dual-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.drawer-close-btn {
+  width: 34px; height: 34px; min-height: 34px; padding: 0; border-radius: 50%;
+  display: inline-flex; align-items: center; justify-content: center; font-size: 15px; flex-shrink: 0;
+}
+.budget-compact-card {
+  background: var(--bg2); border: 1px solid var(--border); border-radius: 10px; padding: 8px 11px;
+}
+.budget-compact-row {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap;
+}
+.budget-seg { display: inline-flex; gap: 4px; }
+.budget-seg .btn-sm { padding: 4px 8px; font-size: 10.5px; min-height: 30px; }
+.pd-save-hint {
+  font-size: 11px; color: var(--muted); line-height: 1.35;
+  padding: 2px 0 6px !important; background: transparent !important; border: 0 !important; margin: 0 !important;
+}
+@media (max-width: 768px) {
+  .cf-dual-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
+  .cf-dual-grid > div { padding: 7px 8px !important; font-size: 10.5px !important; line-height: 1.45; }
+}
 /* === v8.1 MOBILE-FIRST UX OVERHAUL (STRICT 360px, TOUCH >=34px, 0 OVERLAP) === */
 html, body {
   max-width: 100%;
@@ -1550,11 +1571,12 @@ th.sort-active { color: #6ee7b7 !important; }
 
   .scout-quick-bar {
     display: grid !important;
-    grid-template-columns: minmax(0, 1fr) 68px 66px 76px;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
     gap: 5px;
     margin-bottom: 6px;
   }
-  .scout-quick-bar select { width: 100%; min-width: 0; padding: 5px 4px; font-size: 11px; }
+  .scout-quick-bar .input { grid-column: 1 / -1; width: 100%; }
+  .scout-quick-bar select { width: 100%; min-width: 0; padding: 6px 6px; font-size: 11px; min-height: 34px; }
 
   /* 4 KPI Cart jadi 2x2 di layar HP */
   #t7-cart-kpis {

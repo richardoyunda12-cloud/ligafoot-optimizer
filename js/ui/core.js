@@ -773,6 +773,9 @@ function drawerPeakEtaHtml(p) {
   const projCap = projRaw !== null ? Math.min(98, projRaw) : null;
   const hasAltCap = projCap !== null && projCap !== p.potCap && projCap > p.force;
   const renderLine = (lbl, targetCap, cls = 'c-green') => {
+    if (p && p.atEliteCap100) {
+      return `<div class="drawer-kv"><span>${lbl}</span><span class="mono c-amber">Mentok Plafon 97 (skala 100)</span></div>`;
+    }
     if (!(targetCap > p.force && p.age < p.declineAge)) return '';
     if (Ueng && Ueng.calcGrowthProjection) {
       const opts = {
@@ -840,7 +843,7 @@ function openPlayerDrawer(kind, id) {
           ${inXi ? '<span class="badge b-info">BEST XI</span>' : '<span class="badge b-muted">CADANGAN</span>'}
           ${p.isTop5Arab ? '<span class="badge b-accent">ARAB WATCH</span>' : ''}
         </div>
-        <button class="btn btn-sm" onclick="closePlayerDrawer()">Tutup (ESC)</button>
+        <button type="button" class="btn drawer-close-btn" aria-label="Tutup" title="Tutup (ESC)" onclick="closePlayerDrawer()">✕</button>
       </div>
       <div style="font-size:19px;font-weight:900;margin-bottom:3px">
         ${esc(p.name)} ${p.top ? '👑' : (p.star ? '⭐' : '')}
@@ -881,7 +884,7 @@ function openPlayerDrawer(kind, id) {
       <div class="drawer-sec">
         <h3>📊 Kekuatan, PotCap &amp; Pertumbuhan</h3>
         <div class="drawer-kv"><span>Force → PotCap saat ini</span><b class="mono"><span style="font-size:15px">${p.force}</span> → <span class="c-green">${p.potCap}</span> <span class="c-muted">(+${gap} ruang)</span></b></div>
-        ${p.atEliteCap100 ? `<div class="c-amber" style="font-size:11.5px;margin-bottom:4px">⚠ Plafon pertumbuhan <b>97</b> (skala 100 — terverifikasi OTA fac5fb1f #23317 weeklyEvolve; jalur latihan lain sedang diverifikasi) meski PotCap save <b>${p.potCap}</b>.</div>` : ''}
+        ${p.atEliteCap100 ? `<div class="drawer-kv" title="Terverifikasi OTA fac5fb1f #23317 weeklyEvolve (skala 100); jalur latihan lain sedang diverifikasi."><span>Plafon Pertumbuhan</span><span class="badge b-warn mono">⚠ Plafon 97 · PotCap ${p.potCap}</span></div>` : ''}
         ${seasonPotCapDrawerHtml(p)}
         <div class="mini-bar-bg" style="height:9px;margin:5px 0 8px"><div class="mini-bar-fill" style="width:${curFill}%;background:linear-gradient(90deg,var(--sky),var(--green))"></div></div>
         <div class="drawer-kv"><span>Tampilan Potential UI</span><span class="mono">${p.potential} ${p.isTrap ? '<b class="c-red">(lebih tinggi dr asli!)</b>' : ''}</span></div>
@@ -1073,7 +1076,7 @@ function openPlayerDrawer(kind, id) {
           ${y.star ? '<span class="badge b-warn" style="border-color:rgba(251,191,36,.6);color:#fde68a">⭐ STAR 1%</span>' : ''}
           ${y.fillsHole ? '<span class="badge b-good">✓ TAMBAL LUBANG</span>' : ''}
         </div>
-        <button class="btn btn-sm" onclick="closePlayerDrawer()">Tutup (ESC)</button>
+        <button type="button" class="btn drawer-close-btn" aria-label="Tutup" title="Tutup (ESC)" onclick="closePlayerDrawer()">✕</button>
       </div>
       <div style="font-size:19px;font-weight:900;margin-bottom:3px">${esc(y.name)}</div>
       <div class="c-muted" style="font-size:12px;margin-bottom:10px">
@@ -1111,7 +1114,7 @@ function openPlayerDrawer(kind, id) {
           <span class="badge b-info">TARGET AUTO-SCOUT</span>
           ${it && it.fillsHole ? '<span class="badge b-warn">★ ISI LUBANG</span>' : ''}
         </div>
-        <button class="btn btn-sm" onclick="closePlayerDrawer()">Tutup (ESC)</button>
+        <button type="button" class="btn drawer-close-btn" aria-label="Tutup" title="Tutup (ESC)" onclick="closePlayerDrawer()">✕</button>
       </div>
       <div style="font-size:19px;font-weight:900;margin-bottom:3px">${esc(r[0])} ${r[20] === 2 ? '👑' : (r[20] === 1 ? '⭐' : '')}</div>
       <div class="c-muted" style="font-size:12px;margin-bottom:8px">
@@ -1236,7 +1239,7 @@ function openPlayerDrawer(kind, id) {
           ${p.fillsHole ? '<span class="badge b-good">★ ISI LUBANG UTAMA</span>' : ''}
           ${p.isForeign ? `<span class="badge b-warn">🌐 ASING${p.nationality ? ' · ' + esc(p.nationality) : ''}</span>` : `<span class="badge b-info">🏠 LOKAL${p.nationality ? ' · ' + esc(p.nationality) : ''}</span>`}
         </div>
-        <button class="btn btn-sm" onclick="closePlayerDrawer()">Tutup (ESC)</button>
+        <button type="button" class="btn drawer-close-btn" aria-label="Tutup" title="Tutup (ESC)" onclick="closePlayerDrawer()">✕</button>
       </div>
       <div style="font-size:19px;font-weight:900;margin-bottom:3px">
         ${esc(p.name)} ${p.top ? '👑' : (p.star ? '⭐' : '')}
@@ -1254,7 +1257,7 @@ function openPlayerDrawer(kind, id) {
       <div class="drawer-sec">
         <h3>📊 Kekuatan, PotCap &amp; Pertumbuhan</h3>
         <div class="drawer-kv"><span>Force → PotCap saat ini</span><b class="mono"><span style="font-size:15px">${p.force}</span> → <span class="c-green">${p.potCap}</span> <span class="c-muted">(+${gap} ruang)</span></b></div>
-        ${p.atEliteCap100 ? `<div class="c-amber" style="font-size:11.5px;margin-bottom:4px">⚠ Plafon pertumbuhan <b>97</b> (skala 100, OTA fac5fb1f #23317 weeklyEvolve) — meski PotCap save <b>${p.potCap}</b>, jalur latihan lain sedang diverifikasi.</div>` : ''}
+        ${p.atEliteCap100 ? `<div class="drawer-kv" title="Terverifikasi OTA fac5fb1f #23317 weeklyEvolve (skala 100); jalur latihan lain sedang diverifikasi."><span>Plafon Pertumbuhan</span><span class="badge b-warn mono">⚠ Plafon 97 · PotCap ${p.potCap}</span></div>` : ''}
         ${seasonPotCapDrawerHtml(p)}
         <div class="mini-bar-bg" style="height:9px;margin:5px 0 8px"><div class="mini-bar-fill" style="width:${curFill}%;background:linear-gradient(90deg,var(--purple),var(--green))"></div></div>
         <div class="drawer-kv"><span>Progress GrowthFrac</span>${growthBarHtml(p.growthFrac, p.nearDrop, p.nextStepGf, p.aheadOfAge)}</div>

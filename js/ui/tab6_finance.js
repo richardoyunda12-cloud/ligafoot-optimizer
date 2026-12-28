@@ -81,7 +81,7 @@ function renderTab6() {
         <div class="cf-ratio-out" style="width:${outPct}%"></div>
       </div>
       ${upNoteHtml}
-      <div class="grid g2" style="gap:8px">
+      <div class="cf-dual-grid">
         <div style="background:var(--bg2);border:1px solid var(--border);border-radius:9px;padding:8px 9px;font-size:11.5px">
           <div class="c-green" style="font-weight:700;margin-bottom:4px">📥 Pemasukan Rutin</div>
           <div class="mono">• Tiket Kandang: <b>${fmtM(b.tickets)}</b></div>

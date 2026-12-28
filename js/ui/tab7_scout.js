@@ -48,25 +48,28 @@ function renderSpendableBudgetCardHtml() {
   const est = computeCurrentSpendableBudget(spendBudgetProfile);
   if (!est) return '';
   const profs = [
-    ['conservative', 'Konservatif'],
+    ['conservative', 'Kons.'],
     ['normal', 'Normal'],
     ['aggressive', 'Agresif'],
   ];
   return `
-    <div style="background:var(--bg2);border:1px solid var(--border);border-radius:10px;padding:10px 12px">
-      <div class="flex-between" style="gap:8px;flex-wrap:wrap;align-items:center">
-        <div style="min-width:0">
-          <div style="font-size:11.5px;color:var(--muted);font-weight:700">Perkiraan Anggaran Belanja (${esc(est.profileLabel)})</div>
-          <div class="mono c-green" style="font-size:20px;font-weight:900;line-height:1.2;margin-top:2px">${fmtM(est.estimatedSpendable)}</div>
+    <div class="budget-compact-card">
+      <div class="budget-compact-row">
+        <div style="display:flex;align-items:baseline;gap:7px;min-width:0;flex-wrap:wrap">
+          <span style="font-size:11px;color:var(--muted);font-weight:700">Anggaran (${esc(est.profileLabel)})</span>
+          <b class="mono c-green" style="font-size:17px">${fmtM(est.estimatedSpendable)}</b>
         </div>
-        <div style="display:flex;gap:5px;flex-wrap:wrap">
+        <div class="budget-seg">
           ${profs.map(([k, lbl]) => `<button type="button" class="btn btn-sm ${est.profile === k ? 'btn-green' : ''}" onclick="setSpendBudgetProfile('${k}')">${lbl}</button>`).join('')}
         </div>
       </div>
-      <div class="c-muted mono" style="font-size:11px;margin-top:6px;line-height:1.4">
-        Kas saat ini <b>${fmtM(est.currentBudget)}</b> − Cadangan kas <b>${fmtM(est.reserveCash)}</b> − Kewajiban diketahui <b>${fmtM(est.knownObligations)}</b>${est.urgentRenewCount ? ` (${est.urgentRenewCount} kontrak ≤59h)` : ''}
-      </div>
-      <div class="c-muted" style="font-size:11px;margin-top:4px;line-height:1.4">${esc(est.disclaimer)}</div>
+      <details style="margin-top:4px">
+        <summary class="c-muted" style="cursor:pointer;font-size:10.5px;list-style:none">Rincian cadangan &amp; catatan ▾</summary>
+        <div class="c-muted mono" style="font-size:10.5px;margin-top:4px;line-height:1.4">
+          Kas <b>${fmtM(est.currentBudget)}</b> − Cadangan <b>${fmtM(est.reserveCash)}</b> − Kewajiban <b>${fmtM(est.knownObligations)}</b>${est.urgentRenewCount ? ` (${est.urgentRenewCount} kontrak ≤59h)` : ''}
+        </div>
+        <div class="c-muted" style="font-size:10.5px;margin-top:3px;line-height:1.35">${esc(est.disclaimer)}</div>
+      </details>
     </div>`;
 }
 
@@ -875,7 +878,7 @@ function renderScoutBlueprint() {
     <div class="bstrip-mob">
       <div class="mono" style="min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">
         💰 <b class="${cm.projBudget >= 0 ? 'c-green' : 'c-red'}" style="font-size:13px">${fmtM(cm.projBudget)}</b>
-        <span class="c-muted"> · Asing <b class="${cm.projForeign > D.meta.foreignCap ? 'c-amber' : 'c-sky'}">${cm.projForeign}/${D.meta.foreignCap}</b> · 💳 <b class="${debtCls}">${debtBanned ? 'BAN' : fmtM(debtRoom)}</b></span>
+        <span class="c-muted"> · Asing <b class="${cm.projForeign > D.meta.foreignCap ? 'c-amber' : 'c-sky'}">${cm.projForeign}/${D.meta.foreignCap}</b></span>
       </div>
       <div style="display:flex;gap:5px;flex-shrink:0">
         <button type="button" class="btn btn-sm btn-amber" onclick="selectAllRecommendedSells()">⚡ Jual (${sellable.length})</button>
@@ -1702,7 +1705,7 @@ function renderScout() {
   updateScoutFilterSummary();
 
   const items = getFilteredScout();
-  document.getElementById('t7-cnt').textContent = items.length + ' target';
+  document.getElementById('t7-cnt').textContent = items.length.toLocaleString('id-ID') + ' target';
   const budEl = document.getElementById('t7-budget-card');
   if (budEl) budEl.innerHTML = renderSpendableBudgetCardHtml();
 
@@ -1716,9 +1719,9 @@ function renderScout() {
       ? Array.from(scoutPosSet)[0]
       : (((document.getElementById('s-pos') || {}).value) || (D.holePositions && D.holePositions[0]) || '');
     const bosHtml = scoutPreset === 'BOSMAN' ? renderBosmanWindowNotice(ps) : '';
-    const styleLine = `<div style="font-size:11.5px;margin-bottom:4px;display:flex;flex-wrap:wrap;gap:6px;align-items:center">
-      <span class="badge b-info">Playstyle acuan: ${esc(stLbl)}</span>
-      <span class="c-muted">Badge <code>StyleFit</code> menghitung dampak skill kandidat terhadap playstyle tim saat ini.</span>
+    const styleLine = `<div style="font-size:11px;margin-bottom:4px;display:flex;flex-wrap:wrap;gap:6px;align-items:center">
+      <span class="badge b-info" title="Playstyle dari taktik aktif di save saat ini; rekomendasi War Room bisa berbeda tergantung lawan.">Playstyle save: ${esc(stLbl)}</span>
+      <span class="c-muted"><code>StyleFit</code> menilai kecocokan skill kandidat.</span>
     </div>`;
     const pathsHtml = focusPos ? renderPositionThreePathsBannerHtml(focusPos, items) : '';
     bannerEl.innerHTML = `${bosHtml}${styleLine}${pathsHtml}`;

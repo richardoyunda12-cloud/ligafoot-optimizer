@@ -370,7 +370,7 @@ function openPlanWhyModal() {
   body.innerHTML = `
     <div class="flex-between mb-8">
       <span class="badge b-good">${mc ? 'PENJELAS LINTAS TIPE LAWAN' : 'PENJELAS STRATEGI DASAR'}</span>
-      <button type="button" class="btn btn-sm" onclick="closePlayerDrawer()">Tutup (ESC)</button>
+      <button type="button" class="btn drawer-close-btn" aria-label="Tutup" title="Tutup (ESC)" onclick="closePlayerDrawer()">✕</button>
     </div>
     <h2 style="font-size:18px;font-weight:800;margin-bottom:4px">${esc(fmtForm(st.mainForm))} · ${esc(st.mainStyle)}</h2>
     <div class="c-muted" style="font-size:12px;margin-bottom:12px">${esc(st.sourceLabel)}</div>
@@ -716,7 +716,7 @@ function renderPlanHome() {
         <button type="button" class="btn btn-sm" onclick="if(window.LFApp)LFApp.openSavePicker()">📂 Perbarui</button>
       </div>
       <div class="pd-save-hint">
-        Perlu diperbarui jika: Anda sudah melakukan transfer besar, mengalami cedera panjang, atau mengubah XI utama.
+        Perbarui save bila ada transfer besar, cedera panjang, atau perubahan XI utama.
       </div>
 
       <div class="pd-kpi-grid">
