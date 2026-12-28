@@ -84,7 +84,7 @@
     if (backBtn) backBtn.classList.toggle('app-hidden', !cachedLastDashboard);
   }
 
-  function renderResumeCard() {
+  async function renderResumeCard() {
     const box = $('loader-resume-box');
     if (!box) return;
     if (!cachedLastDashboard || !cachedLastDashboard.data || !cachedLastDashboard.data.meta) {
@@ -96,10 +96,26 @@
     const info = $('loader-resume-info');
     if (info) {
       const srcTag = cachedLastDashboard.source === 'gdrive' ? '☁️ Drive: ' : 'File: ';
+      const staleBadge = cachedLastDashboard.staleOta ? ' <span class="badge b-warn">Versi lama</span>' : '';
       info.innerHTML =
         `<b>${m.teamName || 'Klub'}</b> (${m.currentDate || '-'}) • ` +
         `Kas <b>${Engine.utils.fmtMoney(m.budget)}</b> • ` +
-        `${srcTag}<span class="mono">${cachedLastDashboard.fileName || 'save.ligafoot'}</span>`;
+        `${srcTag}<span class="mono">${cachedLastDashboard.fileName || 'save.ligafoot'}</span>${staleBadge}`;
+    }
+    const slotsEl = $('loader-resume-slots');
+    if (slotsEl && ST.listCachedSlots) {
+      try {
+        const list = await ST.listCachedSlots();
+        if (list.length >= 2) {
+          const activeKey = cachedLastDashboard.slotKey || ST.slotKeyFromName(cachedLastDashboard.fileName);
+          slotsEl.innerHTML = `<span class="c-muted" style="font-size:10.5px;align-self:center">Tersimpan:</span>` +
+            list.map(s => `<button type="button" class="btn btn-sm ${s.slotKey === activeKey ? 'btn-green' : ''}" onclick="LFApp.switchCachedSlot('${s.slotKey}')">${s.label} · ${s.teamName || '-'}</button>`).join('');
+        } else {
+          slotsEl.innerHTML = '';
+        }
+      } catch (_) {
+        slotsEl.innerHTML = '';
+      }
     }
   }
 
@@ -329,13 +345,17 @@
       data.meta.fileName = file.name;
       data.meta.loadSource = source;
       data.meta.loadedAt = new Date().toISOString();
-      await ST.saveLastDashboard(data, { fileName: file.name, source, gdriveMeta });
+      const savedOk = await ST.saveLastDashboard(data, { fileName: file.name, source, gdriveMeta });
       if (myRun !== loadRunId) return;
+      if (savedOk && ST.requestPersistentStorage) ST.requestPersistentStorage();
+      const slotKey = ST.slotKeyFromName ? ST.slotKeyFromName(file.name) : 'local';
       cachedLastDashboard = {
         data,
+        slotKey,
         fileName: file.name,
         source,
         gdriveMeta,
+        staleOta: false,
         savedAt: new Date().toISOString(),
       };
       if (GD && source === 'gdrive' && gdriveMeta) {
@@ -347,8 +367,6 @@
         });
         gdBannerDismissed = true;
         renderDashDriveBanner(null);
-      } else if (GD && source === 'local') {
-        GD.saveConfig({ lastFileId: '', lastModifiedTime: '' });
       }
       renderResumeCard();
       renderGDriveUi();
@@ -358,14 +376,19 @@
       setProgress(null);
       mountDashboard(data);
       if (typeof showToast === 'function') {
-        const prefix = source === 'gdrive' ? '☁️ ' : '';
-        let deltaNote = '';
-        if (data.deltas && data.deltas.prevDate) {
-          const dKas = data.deltas.budgetDelta || 0;
-          const upCnt = (data.deltas.forceUpPlayers || []).length;
-          deltaNote = ` • ΔKas ${dKas >= 0 ? '+' : ''}${Engine.utils.fmtMoney(dKas)}` + (upCnt ? ` · ${upCnt}↑ Force` : '');
+        if (!savedOk) {
+          const e = ST.getLastIdbError ? ST.getLastIdbError() : null;
+          showToast(`⚠️ Save terbuka, tapi gagal disimpan di memori HP (${(e && (e.name || e.message)) || 'kuota penuh'}).`);
+        } else {
+          const prefix = source === 'gdrive' ? '☁️ ' : '';
+          let deltaNote = '';
+          if (data.deltas && data.deltas.prevDate) {
+            const dKas = data.deltas.budgetDelta || 0;
+            const upCnt = (data.deltas.forceUpPlayers || []).length;
+            deltaNote = ` • ΔKas ${dKas >= 0 ? '+' : ''}${Engine.utils.fmtMoney(dKas)}` + (upCnt ? ` · ${upCnt}↑ Force` : '');
+          }
+          showToast(`${prefix}Save ${data.meta.teamName} (${data.meta.currentDate}) siap! (${data.meta.parseSec}s)${deltaNote}`);
         }
-        showToast(`${prefix}Save ${data.meta.teamName} (${data.meta.currentDate}) siap! (${data.meta.parseSec}s)${deltaNote}`);
       }
     } catch (err) {
       if (myRun !== loadRunId) return;
@@ -579,6 +602,25 @@
           cachedLastDashboard.data.meta.loadSource = cachedLastDashboard.data.meta.loadSource || cachedLastDashboard.source || 'cache';
         }
         mountDashboard(cachedLastDashboard.data);
+        if (cachedLastDashboard.staleOta && typeof showToast === 'function') {
+          showToast('ℹ️ Save dari cache versi OTA lama — klik Sync Drive jika perlu pembaruan.');
+        }
+      }
+    },
+    async switchCachedSlot(slotKey) {
+      if (!slotKey || !ST.getSlotDashboard) return;
+      const rec = await ST.getSlotDashboard(slotKey);
+      if (!rec || !rec.data || !rec.data.meta) {
+        if (typeof showToast === 'function') showToast('Cache slot ini belum tersedia.');
+        return;
+      }
+      cachedLastDashboard = rec;
+      rec.data.meta.fileName = rec.data.meta.fileName || rec.fileName || `${slotKey}.json.gz`;
+      rec.data.meta.loadSource = rec.source || 'cache';
+      renderResumeCard();
+      mountDashboard(rec.data);
+      if (typeof showToast === 'function') {
+        showToast(`⚡ ${rec.data.meta.teamName} (${rec.data.meta.currentDate}) dibuka instan dari cache!`);
       }
     },
     triggerQuickSaveInput() {
@@ -890,6 +932,9 @@
       if (!GD.isConfigured()) gdSettingsOpen = true;
     }
 
+    // Minta izin penyimpanan persisten agar cache tidak dihapus otomatis oleh browser HP
+    if (ST && ST.requestPersistentStorage) ST.requestPersistentStorage();
+
     // Cek save terakhir di IndexedDB supaya buka ulang PWA langsung instan!
     try {
       cachedLastDashboard = await ST.getLastDashboard();
@@ -907,6 +952,9 @@
       cachedLastDashboard.data.meta.fileName = cachedLastDashboard.data.meta.fileName || cachedLastDashboard.fileName || 'save.ligafoot';
       cachedLastDashboard.data.meta.loadSource = cachedLastDashboard.data.meta.loadSource || cachedLastDashboard.source || 'cache';
       mountDashboard(cachedLastDashboard.data);
+      if (cachedLastDashboard.staleOta && typeof showToast === 'function') {
+        showToast('ℹ️ Save dari cache versi lama — tarik ulang dari Drive bila perlu update.');
+      }
     } else {
       showLoaderScreen(true);
     }

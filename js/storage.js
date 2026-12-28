@@ -19,12 +19,35 @@
     STATIC_DB: 'static_db_v29',
     STATIC_DB_META: 'static_db_meta_v29',
     LAST_DASHBOARD: 'last_dashboard_v36',
+    LAST_DASHBOARD_META: 'last_dashboard_meta_v1',
+    SLOT_INDEX: 'slot_dashboard_index_v1',
+    SLOT_DASH_PREFIX: 'slot_dashboard_v1_',
+    MC_CACHE_PREFIX: 'mc_cache_v1_',
     HISTORY: 'history_snapshots_v1',
   };
 
   // Fallback memori apabila IndexedDB diblokir (mode private ketat / Node.js)
   const memStore = new Map();
   let dbPromise = null;
+  let lastIdbError = null;
+  let persistAttempted = false;
+
+  function getLastIdbError() {
+    return lastIdbError;
+  }
+
+  async function requestPersistentStorage() {
+    if (persistAttempted) return null;
+    persistAttempted = true;
+    try {
+      if (typeof navigator !== 'undefined' && navigator.storage && typeof navigator.storage.persist === 'function') {
+        const already = typeof navigator.storage.persisted === 'function' ? await navigator.storage.persisted() : false;
+        if (already) return true;
+        return await navigator.storage.persist();
+      }
+    } catch (_) {}
+    return null;
+  }
 
   function hasIndexedDB() {
     try {
@@ -74,14 +97,25 @@
   async function idbSet(key, val) {
     memStore.set(key, val);
     const db = await openDb();
-    if (!db) return false;
+    if (!db) {
+      lastIdbError = { name: 'NoIndexedDB', message: 'IndexedDB tidak tersedia di browser ini.' };
+      return false;
+    }
     return new Promise((resolve) => {
       try {
         const tx = db.transaction(STORE_NAME, 'readwrite');
         tx.objectStore(STORE_NAME).put(val, key);
-        tx.oncomplete = () => resolve(true);
-        tx.onerror = () => resolve(false);
-      } catch (_) {
+        tx.oncomplete = () => { lastIdbError = null; resolve(true); };
+        tx.onerror = () => {
+          lastIdbError = tx.error ? { name: tx.error.name, message: tx.error.message } : { name: 'WriteError', message: 'Gagal menulis ke IndexedDB.' };
+          resolve(false);
+        };
+        tx.onabort = () => {
+          lastIdbError = tx.error ? { name: tx.error.name, message: tx.error.message } : { name: 'AbortError', message: 'Penyimpanan dibatalkan (kuota penuh atau tab ditutup).' };
+          resolve(false);
+        };
+      } catch (err) {
+        lastIdbError = { name: (err && err.name) || 'Exception', message: (err && err.message) || String(err) };
         resolve(false);
       }
     });
@@ -97,6 +131,7 @@
         tx.objectStore(STORE_NAME).delete(key);
         tx.oncomplete = () => resolve(true);
         tx.onerror = () => resolve(false);
+        tx.onabort = () => resolve(false);
       } catch (_) {
         resolve(false);
       }
@@ -433,31 +468,137 @@
     return parsed;
   }
 
+  function slotKeyFromName(fileName) {
+    const raw = String(fileName || '').trim();
+    const m = raw.match(/^(?:ligafoot_)?slot\s*([1-9]\d*)(?:[._-]|$)/i);
+    if (m) return `slot${m[1]}`;
+    return 'local';
+  }
+
+  function slotLabelFromKey(slotKey) {
+    const m = String(slotKey || '').match(/^slot(\d+)$/i);
+    return m ? `Slot ${m[1]}` : 'Lokal';
+  }
+
+  async function listCachedSlots() {
+    const idx = await idbGet(KEYS.SLOT_INDEX);
+    if (!Array.isArray(idx)) return [];
+    return idx.slice().sort((a, b) => Date.parse(b.savedAt || 0) - Date.parse(a.savedAt || 0));
+  }
+
   async function saveLastDashboard(dataObj, fileMeta = {}) {
-    return idbSet(KEYS.LAST_DASHBOARD, {
+    const fileName = fileMeta.fileName || 'ligafoot_slot1.ligafoot';
+    const slotKey = fileMeta.slotKey || slotKeyFromName(fileName);
+    const storageKey = `${KEYS.SLOT_DASH_PREFIX}${slotKey}`;
+    const savedAt = new Date().toISOString();
+    const m = (dataObj && dataObj.meta) || {};
+    const rec = {
       data: dataObj,
-      fileName: fileMeta.fileName || 'ligafoot_slot1.ligafoot',
+      slotKey,
+      fileName,
       source: fileMeta.source || 'local',
       gdriveMeta: fileMeta.gdriveMeta || null,
       otaId: fileMeta.otaId || KEYS.OTA_ID,
       dbKey: KEYS.STATIC_DB,
-      appVersion: (dataObj && dataObj.meta && dataObj.meta.version) || '',
-      savedAt: new Date().toISOString(),
-    });
+      appVersion: m.version || '',
+      savedAt,
+    };
+
+    let ok = await idbSet(storageKey, rec);
+    // Jika kuota penuh, buang 1 slot lama lain lalu coba simpan sekali lagi.
+    if (!ok && lastIdbError && /quota/i.test(`${lastIdbError.name} ${lastIdbError.message}`)) {
+      const existing = await listCachedSlots();
+      const victim = existing.filter(x => x.slotKey !== slotKey).pop();
+      if (victim) {
+        await idbDel(`${KEYS.SLOT_DASH_PREFIX}${victim.slotKey}`);
+        const pruned = existing.filter(x => x.slotKey !== victim.slotKey);
+        await idbSet(KEYS.SLOT_INDEX, pruned);
+        ok = await idbSet(storageKey, rec);
+      }
+    }
+    if (!ok) return false;
+
+    const entryMeta = {
+      slotKey,
+      key: storageKey,
+      label: slotLabelFromKey(slotKey),
+      fileName,
+      teamName: m.teamName || 'Klub',
+      currentDate: m.currentDate || '-',
+      budget: Number(m.budget || 0),
+      source: rec.source,
+      gdriveMeta: rec.gdriveMeta,
+      otaId: rec.otaId,
+      dbKey: rec.dbKey,
+      savedAt,
+    };
+    await idbSet(KEYS.LAST_DASHBOARD_META, entryMeta);
+
+    const prevIdx = await listCachedSlots();
+    const nextIdx = [entryMeta, ...prevIdx.filter(x => x && x.slotKey !== slotKey)].slice(0, 5);
+    await idbSet(KEYS.SLOT_INDEX, nextIdx);
+    // Hapus salinan legacy tunggal agar kuota IndexedDB tidak terpakai dua kali
+    await idbDel(KEYS.LAST_DASHBOARD);
+    return true;
+  }
+
+  function markStaleFlag(rec, expectedOtaId) {
+    if (!rec || !rec.data) return null;
+    const isStale = Boolean(expectedOtaId && (rec.otaId !== expectedOtaId || rec.dbKey !== KEYS.STATIC_DB));
+    return isStale ? Object.assign({}, rec, { staleOta: true }) : rec;
+  }
+
+  async function getSlotDashboard(slotKey, expectedOtaId = KEYS.OTA_ID) {
+    const key = `${KEYS.SLOT_DASH_PREFIX}${slotKey}`;
+    const rec = await idbGet(key);
+    return markStaleFlag(rec, expectedOtaId);
   }
 
   async function getLastDashboard(expectedOtaId = KEYS.OTA_ID) {
-    const rec = await idbGet(KEYS.LAST_DASHBOARD);
-    if (!rec || !rec.data) return null;
-    if (expectedOtaId && (rec.otaId !== expectedOtaId || rec.dbKey !== KEYS.STATIC_DB)) {
-      await idbDel(KEYS.LAST_DASHBOARD);
-      return null;
+    const ptr = await idbGet(KEYS.LAST_DASHBOARD_META);
+    if (ptr && ptr.key) {
+      const rec = await idbGet(ptr.key);
+      if (rec && rec.data) return markStaleFlag(rec, expectedOtaId);
     }
-    return rec;
+    // Fallback migrasi dari key versi lama (jangan dihapus saat OTA berubah!)
+    const legacy = await idbGet(KEYS.LAST_DASHBOARD);
+    return markStaleFlag(legacy, expectedOtaId);
   }
 
   async function clearLastDashboard() {
+    const idx = await listCachedSlots();
+    for (const item of idx) {
+      if (item && item.key) await idbDel(item.key);
+    }
+    await idbDel(KEYS.SLOT_INDEX);
+    await idbDel(KEYS.LAST_DASHBOARD_META);
     return idbDel(KEYS.LAST_DASHBOARD);
+  }
+
+  async function saveMcCache(kind, cacheSig, payload) {
+    if (!kind || !cacheSig || !payload) return false;
+    const key = `${KEYS.MC_CACHE_PREFIX}${kind}_${cacheSig}`;
+    const ok = await idbSet(key, { kind, cacheSig, savedAt: new Date().toISOString(), payload });
+    try {
+      const allKeys = await idbAllKeys();
+      const samePrefix = allKeys.filter(k => String(k || '').startsWith(`${KEYS.MC_CACHE_PREFIX}${kind}_`) && String(k) !== key);
+      if (samePrefix.length > 4) {
+        const items = [];
+        for (const k of samePrefix) {
+          const r = await idbGet(k);
+          items.push({ k, ts: r && r.savedAt ? Date.parse(r.savedAt) : 0 });
+        }
+        items.sort((a, b) => b.ts - a.ts);
+        for (const old of items.slice(4)) await idbDel(old.k);
+      }
+    } catch (_) {}
+    return ok;
+  }
+
+  async function getMcCache(kind, cacheSig) {
+    if (!kind || !cacheSig) return null;
+    const rec = await idbGet(`${KEYS.MC_CACHE_PREFIX}${kind}_${cacheSig}`);
+    return (rec && rec.payload) ? rec : null;
   }
 
   async function getHistory() {
@@ -483,13 +624,28 @@
   async function clearAllCache() {
     await idbDel(KEYS.STATIC_DB);
     await idbDel(KEYS.STATIC_DB_META);
-    await idbDel(KEYS.LAST_DASHBOARD);
+    await clearLastDashboard();
+    const allKeys = await idbAllKeys();
+    for (const k of allKeys) {
+      const sk = String(k || '');
+      if (sk.startsWith(KEYS.SLOT_DASH_PREFIX) || sk.startsWith(KEYS.MC_CACHE_PREFIX)) {
+        await idbDel(sk);
+      }
+    }
     await cleanupStaleCaches(true);
   }
 
   root.LFStorage = {
     KEYS,
     hasIndexedDB,
+    getLastIdbError,
+    requestPersistentStorage,
+    slotKeyFromName,
+    slotLabelFromKey,
+    listCachedSlots,
+    getSlotDashboard,
+    saveMcCache,
+    getMcCache,
     decompressGzipToJson,
     streamToJson,
     cleanupStaleCaches,

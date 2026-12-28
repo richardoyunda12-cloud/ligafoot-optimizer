@@ -413,6 +413,15 @@ function runTab3UniversalMC(iterOverride) {
       totalMatches: resObj.totalMatches || 0,
       elapsedMs: resObj.elapsedMs || 0,
     };
+    if (window.LFStorage && typeof window.LFStorage.saveMcCache === 'function' && dataRef && dataRef.meta) {
+      const pKey = `${dataRef.meta.userId || 'u'}_${dataRef.meta.currentDate || 'd'}_${options.rotationMode ? 'rot' : 'best'}`;
+      window.LFStorage.saveMcCache('univ', pKey, {
+        cacheKey,
+        signature: tab3LatestMcSnapshot.signature,
+        snapshot: tab3LatestMcSnapshot,
+        result: resObj,
+      }).catch(() => {});
+    }
     const trEl = document.getElementById('t4-training');
     if (trEl && trEl.innerHTML.trim() && typeof renderTrainingAudit === 'function') {
       try { renderTrainingAudit(); } catch (_) {}
@@ -454,6 +463,32 @@ function runTab3UniversalMC(iterOverride) {
   });
 }
 
+function hydrateTab3McCache() {
+  if (!D || !D.meta || !window.LFStorage || typeof window.LFStorage.getMcCache !== 'function') return;
+  const dataRef = D;
+  const rotTag = xiMode === 'rot' ? 'rot' : 'best';
+  const pKey = `${D.meta.userId || 'u'}_${D.meta.currentDate || 'd'}_${rotTag}`;
+  const tac = window.LFEngine && LFEngine.tactics;
+  const curSig = (tac && typeof tac.buildSkillContextSignature === 'function') ? tac.buildSkillContextSignature(D) : '';
+  window.LFStorage.getMcCache('univ', pKey).then(rec => {
+    if (D !== dataRef || tab3McRunning || tab3LatestMcSnapshot) return;
+    const pl = rec && rec.payload;
+    if (!pl || !pl.result || !pl.snapshot) return;
+    if (curSig && pl.signature && pl.signature !== curSig) return;
+    tab3McActiveKey = pl.cacheKey || 'hydrated';
+    tab3McCache[tab3McActiveKey] = pl.result;
+    tab3LatestMcSnapshot = pl.snapshot;
+    renderTab3UniversalMcResult(pl.result);
+    if (typeof renderPlanHome === 'function') {
+      try { renderPlanHome(); } catch (_) {}
+    }
+    const trEl = document.getElementById('t4-training');
+    if (trEl && trEl.innerHTML.trim() && typeof renderTrainingAudit === 'function') {
+      try { renderTrainingAudit(); } catch (_) {}
+    }
+  }).catch(() => {});
+}
+
 // ==================== RENDER TAB 3: LAPANGAN, DUAL XI & RUANG GANTI (v8.2.2) ====================
 function initTab3() {
   const sel = document.getElementById('t3-form-select');
@@ -476,6 +511,7 @@ function initTab3() {
   renderMoodTable();
   const mcBody = document.getElementById('t3-mc-body');
   if (mcBody) mcBody.innerHTML = '';
+  hydrateTab3McCache();
 
   const recEl = document.getElementById('t3-recent-tbl');
   if (recEl) {
