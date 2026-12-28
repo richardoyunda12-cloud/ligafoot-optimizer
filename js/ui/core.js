@@ -836,7 +836,7 @@ function openPlayerDrawer(kind, id) {
       : Boolean(D && D.meta && D.meta.country && p.nationality && String(p.nationality).toUpperCase() !== String(D.meta.country).toUpperCase());
 
     body.innerHTML = `
-      <div class="flex-between mb-8">
+      <div class="flex-between mb-8" style="align-items:flex-start;flex-wrap:nowrap;gap:8px">
         <div style="display:flex;gap:4px;flex-wrap:wrap">
           <span class="badge b-good">SKUAD SENIOR • RANK #${p.squadRank}</span>
           ${isF ? `<span class="badge b-warn">🌐 ASING${p.nationality ? ' · ' + esc(p.nationality) : ''}</span>` : `<span class="badge b-info">🏠 LOKAL${p.nationality ? ' · ' + esc(p.nationality) : ''}</span>`}
@@ -1070,7 +1070,7 @@ function openPlayerDrawer(kind, id) {
       : '-';
     const gain100 = hasPromo && y.promo100Min !== undefined ? Math.max(0, y.promo100Min - y.promoForceMin) : 0;
     body.innerHTML = `
-      <div class="flex-between mb-8">
+      <div class="flex-between mb-8" style="align-items:flex-start;flex-wrap:nowrap;gap:8px">
         <div>
           <span class="badge b-accent">AKADEMI (YOUTH)</span>
           ${y.star ? '<span class="badge b-warn" style="border-color:rgba(251,191,36,.6);color:#fde68a">⭐ STAR 1%</span>' : ''}
@@ -1109,7 +1109,7 @@ function openPlayerDrawer(kind, id) {
     const pidJs = escJs(r[19]);
     const repIdJs = sw ? escJs(sw.p.id) : '';
     body.innerHTML = `
-      <div class="flex-between mb-8">
+      <div class="flex-between mb-8" style="align-items:flex-start;flex-wrap:nowrap;gap:8px">
         <div>
           <span class="badge b-info">TARGET AUTO-SCOUT</span>
           ${it && it.fillsHole ? '<span class="badge b-warn">★ ISI LUBANG</span>' : ''}
@@ -1233,7 +1233,7 @@ function openPlayerDrawer(kind, id) {
     const curFill = Math.min(100, Math.round((p.force / Math.max(1, p.potCap || p.force)) * 100));
     const toGolden = Math.max(0, (p.contractDays || 0) - 59);
     body.innerHTML = `
-      <div class="flex-between mb-8">
+      <div class="flex-between mb-8" style="align-items:flex-start;flex-wrap:nowrap;gap:8px">
         <div style="display:flex;gap:5px;flex-wrap:wrap">
           <span class="badge b-accent">🅱️ ${esc(bt.bTeamName || 'TIM B')}</span>
           ${p.fillsHole ? '<span class="badge b-good">★ ISI LUBANG UTAMA</span>' : ''}

@@ -1113,18 +1113,27 @@ function renderWarRoomMatchCard(fx, isFirstOfficial) {
         </div>
         <span class="badge ${fx.safeRotate ? 'b-accent' : 'b-warn'}">${fx.safeRotate ? '🔄 ROTASI XI' : '⚡ FULL XI'}</span>
       </div>
-      <div class="wr-cheat-chips">
-        ${rec ? `<span class="badge b-good mono" style="font-size:11px">⚽ ${esc(fmtForm(rec.formation))}</span>` : ''}
-        ${viewWin !== undefined ? `<span id="wr-cheat-win" class="badge ${viewWin >= viewLoss ? 'b-good' : 'b-warn'} mono" style="font-size:11px">📊 ${viewWin}% W · ${viewDraw}% D · ${viewLoss}% L</span>` : ''}
-        <span class="badge b-info" style="font-size:11px">${esc(shortStyle)} · ${esc(m ? m.attackFocus : '-')}</span>
-        <span class="badge b-accent" style="font-size:11px">Garis: ${esc(viewLineLbl)} · Umpan: ${esc(viewPassLbl)}</span>
-        <span class="badge ${refObj ? refObj.badge : 'b-muted'}" style="font-size:11px">Marking: ${esc(shortMark)}</span>
-        <span class="badge ${isManualWeather ? 'b-warn' : 'b-info'}" style="font-size:11px">${wMeta.ico} ${wMeta.lbl}</span>
-        <span class="badge ${isManualRef ? 'b-warn' : 'b-info'}" style="font-size:11px">${esc(refTitle)}</span>
-        ${tkt ? `<span class="badge ${tkt.diffs && tkt.diffs.length ? 'b-warn' : 'b-good'} mono" style="font-size:11px">🎟️ ${tktCompact}</span>` : '<span class="badge b-muted" style="font-size:11px">✈️ Tanpa Tiket</span>'}
-        ${bichoCheatChip}
-        <span class="badge ${effEdge >= 1 ? 'b-good' : (effEdge <= -1 ? 'b-crit' : 'b-warn')} mono" style="font-size:11px">Edge ${effEdge >= 0 ? '+' : ''}${effEdge}</span>
+      <div class="wr-clean-hero">
+        <div style="display:flex;align-items:baseline;gap:8px;flex-wrap:wrap">
+          ${viewWin !== undefined ? `<span id="wr-cheat-win" class="mono ${viewWin >= viewLoss ? 'c-green' : 'c-amber'}" style="font-size:17px;font-weight:900">${viewWin}% Win</span><span class="c-muted mono" style="font-size:11px">${viewDraw}% D · ${viewLoss}% L</span>` : ''}
+        </div>
+        <div style="display:flex;gap:5px;align-items:center">
+          ${rec ? `<span class="badge b-good mono" style="font-size:11px">${esc(fmtForm(rec.formation))}</span>` : ''}
+          <span class="badge ${effEdge >= 1 ? 'b-good' : (effEdge <= -1 ? 'b-crit' : 'b-warn')} mono" style="font-size:11px">Edge ${effEdge >= 0 ? '+' : ''}${effEdge}</span>
+        </div>
       </div>
+      <div class="wr-clean-line">
+        <b>${esc(shortStyle)}</b> · ${esc(m ? m.attackFocus : '-')} · Garis <b>${esc(viewLineLbl)}</b> · Umpan <b>${esc(viewPassLbl)}</b> · Marking <b>${esc(shortMark)}</b>
+      </div>
+      <details style="margin-bottom:6px">
+        <summary class="c-muted" style="cursor:pointer;font-size:11px;font-weight:700;list-style:none">Cuaca, wasit, tiket &amp; bonus ▾</summary>
+        <div class="wr-cheat-chips" style="margin-top:6px">
+          <span class="badge ${isManualWeather ? 'b-warn' : 'b-info'}" style="font-size:11px">${wMeta.ico} ${wMeta.lbl}</span>
+          <span class="badge ${isManualRef ? 'b-warn' : 'b-info'}" style="font-size:11px">${esc(refTitle)}</span>
+          ${tkt ? `<span class="badge ${tkt.diffs && tkt.diffs.length ? 'b-warn' : 'b-good'} mono" style="font-size:11px">🎟️ ${tktCompact}</span>` : '<span class="badge b-muted" style="font-size:11px">✈️ Tanpa Tiket</span>'}
+          ${bichoCheatChip}
+        </div>
+      </details>
       <div class="wr-jump-bar">
         <button type="button" class="wr-jump-btn" onclick="jumpWarSection('wr-sec-tactic')">⚔️ Taktik</button>
         <button type="button" class="wr-jump-btn" onclick="jumpWarSection('wr-sec-ticket')">🎟️ Tiket</button>

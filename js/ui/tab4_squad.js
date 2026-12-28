@@ -454,16 +454,26 @@ function renderRosterTable() {
     const gap = Math.max(0, (p.potCap || p.force) - p.force);
     const demCompact = typeof buyerDemandBadgeHtml === 'function' ? buyerDemandBadgeHtml(p, true) : '';
     const demFull = typeof buyerDemandBadgeHtml === 'function' ? buyerDemandBadgeHtml(p, false) : '-';
+    const mobMetaParts = [];
+    if (p.nationality) mobMetaParts.push(esc(p.nationality));
+    if (p.coachBond === 'idol') mobMetaParts.push('<span class="c-green">♥ Idol</span>');
+    else if (p.coachBond === 'foe') mobMetaParts.push('<span class="c-red">💔 Foe</span>');
+    if (p.isTrap) mobMetaParts.push('<span class="c-red">TRAP</span>');
+    else if (p.isSuperGem) mobMetaParts.push('<span class="c-purple">⭐ SGem</span>');
+    else if (p.isGem) mobMetaParts.push('<span class="c-green">Gem</span>');
+    if (p.estBuyersCount > 0) mobMetaParts.push(`${p.estBuyersCount} klb`);
+    const mobMetaLine = mobMetaParts.length ? `<div class="roster-mob-meta c-muted">${mobMetaParts.join(' · ')}</div>` : '';
     return `<tr data-force="${p.force}" data-potcap="${p.potCap}" data-foreign="${isF ? '1' : '0'}">
       <td>
-        <div><a class="clickable-name" onclick="openPlayerDrawer('roster','${escJs(p.id)}')"><b>${esc(p.name)}</b></a> ${p.top ? '👑' : (p.star ? '⭐' : '')}${bondBadge} ${p.injured ? `<span class="badge b-crit">🏥${p.injuryDays}d</span>` : ''}${slumpBadge}${soreBadge}</div>
-        <div class="origin-meta">
+        <div><a class="clickable-name" onclick="openPlayerDrawer('roster','${escJs(p.id)}')"><b>${esc(p.name)}</b></a> ${p.top ? '👑' : (p.star ? '⭐' : '')}<span class="roster-desk-badges">${bondBadge}</span> ${p.injured ? `<span class="badge b-crit">🏥${p.injuryDays}d</span>` : ''}${slumpBadge}${soreBadge}</div>
+        ${mobMetaLine}
+        <div class="origin-meta roster-desk-badges">
           ${originNoteHtml(p)}
           ${p.isTrap ? `<span class="badge b-crit origin-note" title="${esc(tipFor('TRAP'))}">TRAP</span>` : (p.isSuperGem ? `<span class="badge b-accent origin-note" title="${esc(tipFor('SGEM'))}">⭐ SUPER GEM</span>` : (p.isGem ? `<span class="badge b-good origin-note" title="${esc(tipFor('GEM'))}">GEM</span>` : ''))}
         </div>
         <div class="inline-sticky-meta">
           <span class="badge ${decB}" title="${esc(decTip)}">${esc(decLbl)}</span>
-          ${demCompact}
+          <span class="roster-desk-badges">${demCompact}</span>
         </div>
       </td>
       <td>

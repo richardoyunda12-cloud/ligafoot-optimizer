@@ -600,7 +600,19 @@ main { padding-bottom: 86px; }
   font-size: 11px; color: var(--muted); line-height: 1.35;
   padding: 2px 0 6px !important; background: transparent !important; border: 0 !important; margin: 0 !important;
 }
+.roster-mob-meta { display: none; font-size: 10.5px; margin-top: 2px; line-height: 1.3; }
+.wr-clean-hero {
+  display: flex; align-items: baseline; justify-content: space-between; gap: 8px; flex-wrap: wrap;
+  margin: 6px 0 4px;
+}
+.wr-clean-line {
+  font-size: 11.5px; color: var(--muted); line-height: 1.4; margin-bottom: 6px;
+}
+.wr-clean-line b { color: #e2e8f0; }
 @media (max-width: 768px) {
+  .roster-desk-badges { display: none !important; }
+  .roster-mob-meta { display: block; }
+  #t4-tbl td { padding-top: 7px !important; padding-bottom: 7px !important; }
   .cf-dual-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
   .cf-dual-grid > div { padding: 7px 8px !important; font-size: 10.5px !important; line-height: 1.45; }
 }
