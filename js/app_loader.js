@@ -738,6 +738,77 @@
         isDriveSyncing = false;
       }
     },
+    async pullFromPcBridge() {
+      const cfg = loadPcBridgeCfg();
+      const urlEl = $('pc-bridge-url');
+      const tokEl = $('pc-bridge-token');
+      const slotEl = $('pc-bridge-slot');
+      const forceEl = $('pc-bridge-force');
+      const stEl = $('pc-bridge-status');
+      const baseUrl = String((urlEl && urlEl.value) || cfg.url || 'http://127.0.0.1:8788').trim().replace(/\/+$/, '');
+      const token = String((tokEl && tokEl.value) || cfg.token || '').trim();
+      const slot = String((slotEl && slotEl.value) || cfg.slot || '1').trim();
+      const force = Boolean(forceEl && forceEl.checked);
+      if (!token) {
+        if (stEl) stEl.textContent = 'Isi Token dari jendela 5_NYALAKAN_TRIGGER.bat terlebih dahulu.';
+        return;
+      }
+      savePcBridgeCfg({ url: baseUrl, token, slot });
+      if (isBusy) return;
+      const hdrs = { 'Content-Type': 'application/json', 'X-LF-Token': token };
+      try {
+        if (stEl) stEl.textContent = `⏳ Mengirim perintah tarik Slot ${slot} ke PC...`;
+        const pResp = await fetch(`${baseUrl}/pull`, {
+          method: 'POST',
+          headers: hdrs,
+          body: JSON.stringify({ slots: slot, force }),
+        });
+        if (pResp.status === 401) throw new Error('Token PC Bridge salah.');
+        if (!pResp.ok && pResp.status !== 409) throw new Error(`PC Bridge HTTP ${pResp.status}`);
+
+        // Poll status sampai selesai (maks ~4 menit)
+        let doneInfo = null;
+        for (let i = 0; i < 120; i++) {
+          await new Promise(r => setTimeout(r, 2000));
+          const sResp = await fetch(`${baseUrl}/status`, { headers: { 'X-LF-Token': token }, cache: 'no-store' });
+          if (!sResp.ok) throw new Error(`Gagal baca status (HTTP ${sResp.status})`);
+          const st = await sResp.json();
+          if (stEl) stEl.textContent = st.running ? `⏳ ${st.last_msg || 'Sedang memproses di PC...'}` : `✅ ${st.last_msg || 'Selesai'}`;
+          if (!st.running) {
+            doneInfo = st;
+            break;
+          }
+        }
+        if (!doneInfo) throw new Error('Waktu tunggu PC Bridge habis.');
+        if (doneInfo.last_exit && doneInfo.last_exit !== 0) {
+          throw new Error(`Ekspor PC gagal (kode ${doneInfo.last_exit}): ${doneInfo.last_msg || ''}`);
+        }
+
+        if (stEl) stEl.textContent = `⬇️ Mengunduh ligafoot_slot${slot}.json.gz langsung dari PC...`;
+        const dResp = await fetch(`${baseUrl}/download/${encodeURIComponent(slot)}`, {
+          headers: { 'X-LF-Token': token },
+          cache: 'no-store',
+        });
+        if (!dResp.ok) throw new Error(`File slot ${slot} gagal diunduh dari PC (HTTP ${dResp.status}).`);
+        const blob = await dResp.blob();
+        const file = new File([blob], `ligafoot_slot${slot}.json.gz`, { type: 'application/gzip' });
+        if (stEl) stEl.textContent = `✅ Diterima ${(blob.size / 1048576).toFixed(2)} MiB — menganalisis...`;
+        await handleSaveFile(file, { source: 'local' });
+      } catch (err) {
+        const msg = err && err.message ? err.message : String(err);
+        if (stEl) stEl.textContent = `⚠️ ${msg}`;
+        if (typeof showToast === 'function') showToast('⚠️ ' + msg);
+      }
+    },
+    savePcBridgeConfig() {
+      const url = String(($('pc-bridge-url') || {}).value || 'http://127.0.0.1:8788').trim().replace(/\/+$/, '');
+      const token = String(($('pc-bridge-token') || {}).value || '').trim();
+      const slot = String(($('pc-bridge-slot') || {}).value || '1').trim();
+      savePcBridgeCfg({ url, token, slot });
+      const stEl = $('pc-bridge-status');
+      if (stEl) stEl.textContent = token ? `✓ Disimpan (${url} · Slot ${slot}). Siap klik Tarik Sekarang.` : 'Isi Token terlebih dahulu.';
+      if (typeof showToast === 'function') showToast('Pengaturan PC Bridge disimpan.');
+    },
     async installPwa() {
       if (!deferredInstallPrompt) return;
       deferredInstallPrompt.prompt();
@@ -748,9 +819,28 @@
     },
   };
 
+  const PC_BRIDGE_KEY = 'lf_pc_bridge_v1';
+  function loadPcBridgeCfg() {
+    try {
+      return JSON.parse(localStorage.getItem(PC_BRIDGE_KEY) || '{}') || {};
+    } catch (_) { return {}; }
+  }
+  function savePcBridgeCfg(cfg) {
+    try { localStorage.setItem(PC_BRIDGE_KEY, JSON.stringify(cfg || {})); } catch (_) {}
+  }
+  function renderPcBridgeUi() {
+    const cfg = loadPcBridgeCfg();
+    const u = $('pc-bridge-url'), t = $('pc-bridge-token'), s = $('pc-bridge-slot'), st = $('pc-bridge-status');
+    if (u && !u.value) u.value = cfg.url || 'http://127.0.0.1:8788';
+    if (t && !t.value && cfg.token) t.value = cfg.token;
+    if (s && cfg.slot) s.value = cfg.slot;
+    if (st && cfg.token) st.textContent = `Siap on-demand (${cfg.url || 'http://127.0.0.1:8788'} · Slot ${cfg.slot || '1'}).`;
+  }
+
   window.addEventListener('DOMContentLoaded', async () => {
     registerServiceWorker();
     wireEvents();
+    renderPcBridgeUi();
 
     // Impor konfigurasi Google Drive otomatis jika dibuka lewat link #gd=... dari HP lain
     let importedFromUrl = null;
