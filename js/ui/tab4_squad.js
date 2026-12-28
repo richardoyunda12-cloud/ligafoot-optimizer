@@ -511,9 +511,9 @@ function renderTrainingAudit() {
         const slotBadgeCls = isVetSlow ? 'b-info' : (isElite97 ? 'b-warn' : (isW ? (projUp ? 'b-warn' : 'b-crit') : 'b-good'));
         const slotBadgeTxt = isVetSlow ? 'TAHAN REGRESI' : (isElite97 ? 'PLAFON 97' : (isW ? (projUp ? 'MENTOK S.D. AKHIR' : 'MENTOK!') : 'SLOT #' + (idx + 1)));
         const slotSubTxt = isVetSlow
-          ? `Usia regresi (≥${p.declineAge}th): Special Training memperlambat penurunan (#22459 TRAIN_VETERAN_MUL).`
+          ? `Usia regresi (≥${p.declineAge}th): Special Training memperlambat penurunan (#23317 TRAIN_VETERAN_MUL).`
           : (isElite97
-            ? `Plafon pertumbuhan skala 100 di <b>97</b> (PotCap save ${p.potCap}) — <i>status bukti: terverifikasi pada #22459 weeklyEvolve (skala 100); jalur Special Training lain sedang diverifikasi</i>.`
+            ? `Plafon pertumbuhan skala 100 di <b>97</b> (PotCap save ${p.potCap}) — <i>status bukti: terverifikasi pada #23317 weeklyEvolve (skala 100, OTA fac5fb1f); jalur Special Training lain sedang diverifikasi</i>.`
             : (isW
               ? (projUp
                 ? `Mentok kini, proyeksi akhir musim → <b>${spProj}</b>; sementara slot dapat dipakai kandidat ber-gap.`
@@ -604,18 +604,19 @@ function renderTrainingAudit() {
         </div>`).join('')
       : '<div class="c-muted" style="font-size:11.5px">Kedalaman tiap posisi sudah merata.</div>';
     const skillHtml = sk ? renderSkillPlanSectionHtml(sk) : '';
-    return `<div style="margin-top:12px;padding-top:10px;border-top:1px solid var(--border)">
-      <div class="flex-between mb-8" style="gap:6px;flex-wrap:wrap">
-        <b title="${esc(tipFor('ADAPT'))}">🎯 Adaptasi Posisi <span class="c-muted mono">(${ad.usedSlots}/${ad.slots} Slot Senior+B · CT Lv ${ad.ctLevel})</span></b>
-        <span class="badge b-info">≥34% → 0.85x · 100% → 1.00x · Antrean maks ${ad.queueMax || 10}</span>
+    const isMobTrain = typeof window !== 'undefined' && window.innerWidth <= 768;
+    const adaptOpen = isMobTrain ? ((ad.active || []).length > 0 ? '' : '') : 'open';
+    return `<details class="glossary-inline" ${adaptOpen} style="margin-top:10px;padding:8px 10px">
+      <summary style="font-size:12px;font-weight:800" title="${esc(tipFor('ADAPT'))}">🎯 Adaptasi Posisi <span class="c-muted mono">(${ad.usedSlots}/${ad.slots} Slot · CT Lv ${ad.ctLevel})</span></summary>
+      <div style="margin-top:8px">
+        <div class="mb-8"><span class="badge b-info">≥34% → 0.85x · 100% → 1.00x · Antrean maks ${ad.queueMax || 10}</span></div>
+        ${donePills}${queueHtml}
+        <div class="grid g2">
+          <div><h3>📌 Sedang Adaptasi (${(ad.active || []).length}/${ad.slots})</h3>${actCards}</div>
+          <div><h3>✨ Kandidat Adaptasi Terbaik</h3>${recCards}</div>
+        </div>
       </div>
-      ${donePills}${queueHtml}
-      <div class="grid g2">
-        <div><h3>📌 Sedang Adaptasi (${(ad.active || []).length}/${ad.slots})</h3>${actCards}</div>
-        <div><h3>✨ Kandidat Adaptasi Terbaik</h3>${recCards}</div>
-      </div>
-      ${skillHtml}
-    </div>`;
+    </details>${skillHtml ? `<details class="glossary-inline" ${isMobTrain ? '' : 'open'} style="margin-top:8px;padding:8px 10px"><summary style="font-size:12px;font-weight:800">⚡ Rekomendasi Latihan Skill <span class="c-muted mono">(Formasi &amp; Playstyle)</span></summary><div style="margin-top:8px">${skillHtml}</div></details>` : ''}`;
   })() : '';
 
   const gkStaffBadge = (D.staffAudit && D.staffAudit.hasSaveStaff)
@@ -627,7 +628,7 @@ function renderTrainingAudit() {
     : '';
 
   const eliteExcludedNote = (tr.eliteCap97Names && tr.eliteCap97Names.length)
-    ? `<div class="c-muted" style="font-size:11.5px;margin-top:6px">ℹ️ Plafon pertumbuhan <b>Force 97</b> (status bukti: terverifikasi pada #23630 weeklyEvolve skala 100, OTA e3de7030; jalur Special Training lain sedang diverifikasi): <b>${esc(tr.eliteCap97Names.join(', '))}</b> (PotCap save tetap ditampilkan di profil).</div>`
+    ? `<div class="c-muted" style="font-size:11.5px;margin-top:6px">ℹ️ Plafon pertumbuhan <b>Force 97</b> (status bukti: terverifikasi pada #23317 weeklyEvolve skala 100, OTA fac5fb1f; jalur Special Training lain sedang diverifikasi): <b>${esc(tr.eliteCap97Names.join(', '))}</b> (PotCap save tetap ditampilkan di profil).</div>`
     : '';
   const seasonCapRadarHtml = renderSeasonCapRadarHtml();
 

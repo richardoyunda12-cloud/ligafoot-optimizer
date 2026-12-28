@@ -611,7 +611,7 @@ function renderPlanHome() {
   if (eliteNames.length) {
     squadRows.push(pdMakeRowHtml({
       title: `Slot latihan Force ≥ 97 (${eliteNames.length})`,
-      sub: `${eliteNames.slice(0, 2).join(', ')} — terverifikasi #22459; jalur latihan lain sedang diverifikasi`,
+      sub: `${eliteNames.slice(0, 2).join(', ')} — terverifikasi #23317 OTA fac5fb1f; jalur latihan lain sedang diverifikasi`,
       meta: 'Cek',
       metaCls: 'c-amber',
       onClick: "goToView('t3','t3-train')",

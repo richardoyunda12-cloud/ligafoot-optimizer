@@ -1208,7 +1208,7 @@
 
     if (trainAudit.eliteCap97InSlotNames && trainAudit.eliteCap97InSlotNames.length) {
       add('MEDIUM', 'Training (Plafon 97)', `Di slot latihan walau Force ≥ 97: ${trainAudit.eliteCap97InSlotNames.join(', ')}.`,
-        'Pada skala 100 (#22459 OTA 01a273a4), pertumbuhan ke atas berhenti di 97 meski PotCap save 98/99; pindahkan slot ke pemain muda di bawah 97 (kecuali veteran usia regresi untuk menahan penurunan).');
+        'Pada skala 100 (#23317 OTA fac5fb1f), pertumbuhan ke atas berhenti di 97 meski PotCap save 98/99; pindahkan slot ke pemain muda di bawah 97 (kecuali veteran usia regresi untuk menahan penurunan).');
     } else if (trainAudit.wastedNames && trainAudit.wastedNames.length) {
       add('MEDIUM', 'Training', `Slot latihan terbuang di pemain mentok potCap: ${trainAudit.wastedNames.join(', ')}!`,
         'Pindahkan trainMode ke Manual dan isi slot dengan pemain muda ber-gap (potCap - force) terbesar.');

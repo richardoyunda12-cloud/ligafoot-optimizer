@@ -783,6 +783,22 @@ function toggleBpSkill(code) {
 function renderBpFootBar() {
   const el = document.getElementById('t7-bp-foot-bar');
   const skEl = document.getElementById('t7-bp-skill-bar');
+  const detEl = document.getElementById('t7-bp-filters-details');
+  const sumEl = document.getElementById('t7-bp-filters-summary');
+  if (detEl) {
+    detEl.style.display = scoutBlueprintTab === 'SELL' ? 'none' : '';
+    const hasActive = Boolean(bpFootFilter) || bpSkillSet.size > 0;
+    const isDesktop = typeof window !== 'undefined' && window.innerWidth > 768;
+    if (hasActive || (isDesktop && !detEl.dataset.userToggled)) detEl.open = true;
+    if (sumEl) {
+      const parts = [];
+      if (bpFootFilter) parts.push(`Kaki ${bpFootFilter === 'D' ? 'R' : (bpFootFilter === 'E' ? 'L' : 'Both')}`);
+      if (bpSkillSet.size > 0) parts.push(`Skill ${Array.from(bpSkillSet).join('+')}`);
+      sumEl.textContent = parts.length
+        ? `🎛️ Filter Kaki & Skill (Aktif: ${parts.join(' · ')})`
+        : '🎛️ Filter Kaki & Skill (Semua)';
+    }
+  }
   if (el) {
     if (scoutBlueprintTab === 'SELL') {
       el.style.display = 'none';

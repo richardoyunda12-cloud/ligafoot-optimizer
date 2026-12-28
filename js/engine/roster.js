@@ -795,7 +795,7 @@
       }
       const alt = p.isTop5Arab
         ? 'Alternatif: pertimbangkan jual jika ada tawaran jackpot Arab dan pengganti tersedia.'
-        : (p.atEliteCap100 ? 'Catatan: plafon pertumbuhan skala 100 di Force 97 (status bukti #22459; jalur lain sedang diverifikasi).' : null);
+        : (p.atEliteCap100 ? 'Catatan: plafon pertumbuhan skala 100 di Force 97 (status bukti #23317 OTA fac5fb1f; jalur lain sedang diverifikasi).' : null);
       return mk('Pertahankan', 'b-good', `Starter inti Best XI (F${force}→${potCap}, kontrak ${contractDays}h).`, alt);
     }
 

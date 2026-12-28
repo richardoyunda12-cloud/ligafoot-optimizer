@@ -551,7 +551,7 @@ main { padding-bottom: 86px; }
   .wrap { padding: 0 10px; }
   .topbar { padding: 8px 0; }
   .brand h1 { font-size: 14px; }
-  .brand .sub { font-size: 10px; }
+  .brand .sub { font-size: 10.5px; }
   #btn-density, #hdr-badge { display: none; }
   .g2, .g3, .g4 { grid-template-columns: 1fr; }
   #t1-kpis { grid-template-columns: repeat(2, 1fr); gap: 8px; }
@@ -561,8 +561,10 @@ main { padding-bottom: 86px; }
   .h2h-row { grid-template-columns: 34px 40px 1fr 44px 40px; gap: 5px; }
   .pitch { height: 375px; }
   .p-node { width: 84px; padding: 3px 4px; }
-  .p-node .pn { font-size: 10px; }
-  .p-node .ps { font-size: 9px; }
+  .p-node .pn { font-size: 10.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .p-node .ps { font-size: 10px; }
+  .badge { font-size: 10.5px; }
+  .qchip, .tl-pill { min-height: 34px; display: inline-flex; align-items: center; }
   .subtabs { overflow-x: auto; flex-wrap: nowrap; scrollbar-width: none; }
   .subtab { white-space: nowrap; flex-shrink: 0; font-size: 11px; padding: 6px 10px; }
   main { padding-bottom: 130px; }
@@ -572,10 +574,12 @@ main { padding-bottom: 86px; }
     padding: 8px 10px;
   }
   .toast {
-    bottom: calc(74px + env(safe-area-inset-bottom, 0px));
+    bottom: calc(82px + env(safe-area-inset-bottom, 0px));
     right: 12px;
     left: 12px;
     text-align: center;
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+    z-index: 9999;
   }
 }
 

@@ -742,8 +742,11 @@ function renderTab3Pitch() {
         ? ' +AP'
         : ((a.p.adaptingPos && a.p.adaptStage === 'mid' && a.p.adaptingPos === a.slot) ? ' ~AP' : '');
       const penTag = a.p.fineSlump > 0 ? ` -${a.p.fineSlumpPct}%` : (a.wf ? ' ⚠' : apTag);
+      const nameParts = String(a.p.name || '').trim().split(/\s+/);
+      const shortPitchName = nameParts.length > 1 ? nameParts[nameParts.length - 1] : nameParts[0];
+      d.title = `${a.p.name} (${fmtPos(a.p.pos)} • F${a.p.force})`;
       d.innerHTML = `
-        <div class="pn">${ico}${esc(a.p.name)}</div>
+        <div class="pn">${ico}${esc(shortPitchName)}</div>
         <div class="ps mono">${fmtPos(a.slot)} <b>${a.p.force}</b>${penTag} ${en}%</div>
         <div class="p-en-bar"><div class="p-en-fill" style="width:${Math.min(100, en)}%;background:${enCol}"></div></div>`;
       pitch.appendChild(d);
