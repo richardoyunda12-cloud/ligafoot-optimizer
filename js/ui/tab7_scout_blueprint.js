@@ -401,9 +401,10 @@ function renderScoutBlueprint() {
   }
 
   // v8.3: Saring target yang menolak pindah (#23840 refusesDistance / #23919 KEY_LOCK) dari Belanja Pintar!
+  const bp = (typeof getBoardPayrollStatus === 'function') ? getBoardPayrollStatus() : null;
   const cleanPool = D.scoutPool
     .filter(r => matchesFootFilter(r[3], bpFootFilter) && matchesSkillSet(r[8], r[9], bpSkillSet) && !(r[18] || '').includes('TRAP') && !(r[18] || '').includes('INJ') && !isBlockedTransfer(r))
-    .map(r => enrichScoutRow(r, cm));
+    .map(r => enrichScoutRow(r, cm, bp));
 
   let picks = [];
   let moneyballHtml = '';
@@ -726,6 +727,7 @@ function getWatchlistTriggers() {
   const ids = Object.keys(shortlistMap || {});
   if (!ids.length || !D || !Array.isArray(D.scoutPool)) return [];
   const cm = getCartMetrics();
+  const bp = (typeof getBoardPayrollStatus === 'function') ? getBoardPayrollStatus() : null;
   const poolById = new Map(D.scoutPool.map(r => [r[19], r]));
   const rosterById = new Map((D.roster || []).map(p => [p.id, p]));
   const out = [];
@@ -734,7 +736,7 @@ function getWatchlistTriggers() {
     const r = poolById.get(pid);
     const saved = shortlistMap[pid];
     if (!r || !saved) continue;
-    const it = enrichScoutRow(r, cm);
+    const it = enrichScoutRow(r, cm, bp);
     const diffP = saved.savedPrice ? (it.estBuy - saved.savedPrice) : 0;
     const diffF = saved.savedForce ? (r[5] - saved.savedForce) : 0;
     if (saved.wasBosman === false && it.isBosman) {
@@ -839,6 +841,7 @@ function renderShortlistTab() {
   const archivedRows = [];
   let totCashBuy = 0, totSal3y = 0, bosmanCnt = 0, activeCnt = 0;
 
+  const bp = (typeof getBoardPayrollStatus === 'function') ? getBoardPayrollStatus() : null;
   ids.forEach(pid => {
     const saved = shortlistMap[pid];
     if (rosterById.has(pid)) {
@@ -847,7 +850,7 @@ function renderShortlistTab() {
     } else if (poolById.has(pid)) {
       activeCnt++;
       const r = poolById.get(pid);
-      const it = enrichScoutRow(r, cm);
+      const it = enrichScoutRow(r, cm, bp);
       totSal3y += it.sal3y;
       if (it.isBosman) bosmanCnt++;
       else totCashBuy += it.estBuy;

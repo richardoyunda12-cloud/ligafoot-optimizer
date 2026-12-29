@@ -543,13 +543,11 @@ function getBoardPayrollStatus() {
     const estSal = Math.max(0, Math.round(Number(rawSalary || 0) * margin));
     const postNet = monthlyNet - estSal;
     const shortfall = Math.max(0, -postNet);
-    const chk = (eco && typeof eco.preContractBoardCheck === 'function')
-      ? eco.preContractBoardCheck(budget, shortfall)
-      : { allowed: budget >= Math.round(shortfall * months), requiredReserve: Math.round(shortfall * months) };
-    const reqCash = chk.requiredReserve || 0;
-    const extraNeedMonthly = chk.allowed ? 0 : Math.ceil(Math.max(0, reqCash - budget) / Math.max(1, months));
+    const reqCash = shortfall > 0 ? Math.round(shortfall * months) : 0;
+    const allowed = budget >= reqCash;
+    const extraNeedMonthly = allowed ? 0 : Math.ceil(Math.max(0, reqCash - budget) / Math.max(1, months));
     return {
-      allowed: Boolean(chk.allowed),
+      allowed,
       reqCash,
       shortfall,
       extraNeedMonthly,
@@ -609,7 +607,7 @@ function getBoardPayrollStatus() {
   };
 }
 
-function enrichScoutRow(r, cm) {
+function enrichScoutRow(r, cm, bp = null) {
   const flags = r[18] || '';
   const isBosman = isBosmanTarget(r);
   const estBuy = r[14];
@@ -674,8 +672,9 @@ function enrichScoutRow(r, cm) {
   if (affordCode === 'EXP') upgradeScore -= 18;
 
   const smartScore = +(upgradeScore * 0.65 + Math.min(45, Math.max(-20, roiPct * 0.12)) + r[17] * 0.35).toFixed(1);
-  const boardCheck = (typeof getBoardPayrollStatus === 'function')
-    ? getBoardPayrollStatus().checkSalary(isBosman ? (r[12] || sal3y) : sal3y, isBosman ? 1.2 : 1.0)
+  const bpObj = bp || ((typeof getBoardPayrollStatus === 'function') ? getBoardPayrollStatus() : null);
+  const boardCheck = bpObj
+    ? bpObj.checkSalary(isBosman ? (r[12] || sal3y) : sal3y, isBosman ? 1.2 : 1.0)
     : { allowed: true, reqCash: 0, extraNeedMonthly: 0, cashGap: 0, estSal: sal3y };
 
   return {

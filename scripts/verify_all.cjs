@@ -141,9 +141,15 @@ function testUiLogic() {
 
   const sSrc = fs.readFileSync(path.join(ROOT, 'js/ui/tab7_scout.js'), 'utf8');
   vm.runInThisContext(sSrc.slice(sSrc.indexOf('function cmpScoutKey'), sSrc.indexOf('\n  filtered.sort')));
-  const mk = (n, pot, price) => ({ n, r: [n, 'MA', 20, 'D', 'CO', 50, pot, pot, 'ARM', 'DRI', 5, 0, 0, price, price, 200], estBuy: price, isBosman: false, smartScore: 1, roiPct: 1, estProfit: 1, upgradeScore: 1 });
+  const mk = (n, pot, price, smart = 1, sal = 200) => ({ n, r: [n, 'MA', 20, 'D', 'CO', 50, pot, pot, 'ARM', 'DRI', 5, 0, sal, price, price, 200], estBuy: price, isBosman: false, smartScore: smart, roiPct: 1, estProfit: 1, upgradeScore: 1 });
   const sorted = [mk('A', 80, 900), mk('B', 80, 300), mk('C', 75, 100)].sort((a, b) => cmpScoutKey(a, b, 'POTCAP') || cmpScoutKey(a, b, 'CHEAP')).map(x => x.n);
   assert(sorted.join(',') === 'B,A,C', 'Dual Sort POTCAP -> CHEAP tepat');
+  const cheapPot = [mk('Low', 6, 25), mk('Gem', 85, 80000), mk('Mid', 70, 200000)].sort((a, b) => cmpScoutPrimaryBucket(a, b, 'CHEAP') || cmpScoutKey(a, b, 'POTCAP')).map(x => x.n);
+  assert(cheapPot.join(',') === 'Gem,Low,Mid', 'Dual Sort bucket CHEAP -> POTCAP tepat');
+  const smartCheap = [mk('Exp', 80, 900000, 84.2), mk('Val', 80, 150000, 81.0), mk('Top', 85, 500000, 90.0)].sort((a, b) => cmpScoutPrimaryBucket(a, b, 'SMART') || cmpScoutKey(a, b, 'CHEAP')).map(x => x.n);
+  assert(smartCheap.join(',') === 'Top,Val,Exp', 'Dual Sort bucket SMART -> CHEAP tepat');
+  const salSort = [mk('Hi', 75, 100000, 1, 90000), mk('Lo', 75, 100000, 1, 15000), mk('Md', 75, 100000, 1, 40000)].sort((a, b) => cmpScoutKey(a, b, 'SALARY_ASC')).map(x => x.n);
+  assert(salSort.join(',') === 'Lo,Md,Hi', 'Sort SALARY_ASC tepat');
 
   const ls = {};
   global.localStorage = { getItem: k => ls[k] ?? null, setItem: (k, v) => { ls[k] = String(v); } };

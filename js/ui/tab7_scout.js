@@ -181,6 +181,16 @@ function updateScoutFilterSummary() {
   if (boardEl && boardEl.checked) tags.push('Lolos Board');
   const hideBosEl = document.getElementById('s-hide-bosman');
   if (hideBosEl && hideBosEl.checked) tags.push('Non-Bosman');
+  const sortLabels = {
+    SMART: 'Pintar', POTCAP: 'PotCap', CHEAP: 'Termurah', SALARY_ASC: 'Gaji',
+    FORCE: 'Force', AGE_ASC: 'Termuda', STACK: 'Stack', CONTRACT: 'Kontrak',
+    UPGRADE: 'Upgrade', ROI: 'ROI', PROFIT: 'Profit', WINPCT: '+Win%', WINPERM: '+Win%/1M',
+  };
+  const s1v = (document.getElementById('s-sort') || {}).value || 'SMART';
+  const s2v = (document.getElementById('s-sort2') || {}).value || 'NONE';
+  const s1l = sortLabels[s1v] || s1v;
+  const s2l = (s2v && s2v !== 'NONE' && s2v !== s1v) ? (sortLabels[s2v] || s2v) : '';
+  tags.push(s2l ? `Sort: ${s1l} → ${s2l}` : `Sort: ${s1l}`);
   const badgeHtml = tags.length
     ? ` <span class="badge b-good" style="margin-left:4px">${esc(tags.join(' · '))}</span>`
     : '';
@@ -260,7 +270,9 @@ function getFilteredScout() {
   const hideInj = Boolean((document.getElementById('s-hide-inj') || {}).checked);
   const sortBy = (document.getElementById('s-sort') || {}).value || 'SMART';
   const sortBy2 = (document.getElementById('s-sort2') || {}).value || 'CHEAP';
+  const useDual = Boolean(sortBy2 && sortBy2 !== 'NONE' && sortBy2 !== sortBy);
   const holesSet = new Set(D.holePositions || []);
+  const bp = (typeof getBoardPayrollStatus === 'function') ? getBoardPayrollStatus() : null;
 
   const filtered = [];
   for (const r of D.scoutPool) {
@@ -292,7 +304,7 @@ function getFilteredScout() {
     if (scoutPreset === 'LOCAL' && !flags.includes('LOCAL')) continue;
     if (scoutPreset === 'SHORTLIST' && !isShortlisted(r[19])) continue;
 
-    const item = enrichScoutRow(r, cm);
+    const item = enrichScoutRow(r, cm, bp);
     if (onlyAfford && item.affordCode === 'EXP' && scoutPreset !== 'SHORTLIST') continue;
     if (onlyBoardOk && item.boardCheck && !item.boardCheck.allowed && scoutPreset !== 'SHORTLIST') continue;
     filtered.push(item);
@@ -305,7 +317,18 @@ function getFilteredScout() {
       const fastForms = Array.from(new Set([ctx.base.formation, '3-5-2', '4-2-3-1', '4-3-3']))
         .filter(fk => D.formations && (fk in D.formations));
       // Evaluasi Top 45 kandidat terbaik (atau seluruh hasil filter jika <=45) di Match Engine
-      filtered.sort((a, b) => b.upgradeScore - a.upgradeScore);
+      if (sortBy !== 'WINPCT' && sortBy !== 'WINPERM') {
+        filtered.sort((a, b) => (
+          sortBy === 'POTCAP' ? b.r[7] - a.r[7]
+            : (sortBy === 'FORCE' ? b.r[5] - a.r[5]
+              : (sortBy === 'CHEAP' ? (a.isBosman ? 0 : a.estBuy) - (b.isBosman ? 0 : b.estBuy)
+                : (sortBy === 'SALARY_ASC' ? (a.r[12] ?? 0) - (b.r[12] ?? 0)
+                  : (sortBy === 'AGE_ASC' ? (a.r[2] ?? 99) - (b.r[2] ?? 99)
+                    : b.upgradeScore - a.upgradeScore))))
+        ));
+      } else {
+        filtered.sort((a, b) => b.upgradeScore - a.upgradeScore);
+      }
       for (const it of filtered.slice(0, 45)) {
         it.winImpact = getScoutWinImpact(it, ctx, fastForms);
       }
@@ -320,6 +343,7 @@ function getFilteredScout() {
     if (key === 'ROI') return b.roiPct - a.roiPct;
     if (key === 'PROFIT') return b.estProfit - a.estProfit;
     if (key === 'CHEAP') return (a.isBosman ? 0 : a.estBuy) - (b.isBosman ? 0 : b.estBuy);
+    if (key === 'SALARY_ASC') return (a.r[12] ?? 0) - (b.r[12] ?? 0);
     if (key === 'FORCE') return b.r[5] - a.r[5];
     if (key === 'POTCAP') return b.r[7] - a.r[7];
     if (key === 'AGE_ASC') return (a.r[2] ?? 99) - (b.r[2] ?? 99);
@@ -328,13 +352,41 @@ function getFilteredScout() {
     return b.smartScore - a.smartScore;
   }
 
+  function cmpScoutPrimaryBucket(a, b, key) {
+    if (!key || key === 'NONE') return 0;
+    if (key === 'POTCAP' || key === 'FORCE' || key === 'AGE_ASC' || key === 'STACK' || key === 'CONTRACT') {
+      return cmpScoutKey(a, b, key);
+    }
+    if (key === 'CHEAP') {
+      const tier = (it) => {
+        const p = it.isBosman ? 0 : (it.estBuy || 0);
+        if (p <= 0) return 0;
+        if (p <= 100000) return 1;
+        if (p <= 250000) return 2;
+        if (p <= 500000) return 3;
+        return 3 + Math.ceil((p - 500000) / 500000);
+      };
+      return tier(a) - tier(b);
+    }
+    if (key === 'SALARY_ASC') return Math.floor((a.r[12] ?? 0) / 10000) - Math.floor((b.r[12] ?? 0) / 10000);
+    if (key === 'SMART') return Math.floor((b.smartScore || 0) / 5) - Math.floor((a.smartScore || 0) / 5);
+    if (key === 'UPGRADE') return Math.floor((b.upgradeScore || 0) / 5) - Math.floor((a.upgradeScore || 0) / 5);
+    if (key === 'ROI') return Math.floor((b.roiPct || 0) / 25) - Math.floor((a.roiPct || 0) / 25);
+    if (key === 'PROFIT') return Math.floor((b.estProfit || 0) / 250000) - Math.floor((a.estProfit || 0) / 250000);
+    if (key === 'WINPCT') return Math.floor((b.winImpact ? b.winImpact.dXPts : -999) * 20) - Math.floor((a.winImpact ? a.winImpact.dXPts : -999) * 20);
+    if (key === 'WINPERM') return Math.floor((b.winImpact ? b.winImpact.winPerM : -999) * 20) - Math.floor((a.winImpact ? a.winImpact.winPerM : -999) * 20);
+    return Math.floor((b.smartScore || 0) / 5) - Math.floor((a.smartScore || 0) / 5);
+  }
+
   filtered.sort((a, b) => {
-    const d1 = cmpScoutKey(a, b, sortBy);
-    if (d1 !== 0) return d1;
-    if (sortBy2 && sortBy2 !== 'NONE' && sortBy2 !== sortBy) {
+    if (useDual) {
+      const b1 = cmpScoutPrimaryBucket(a, b, sortBy);
+      if (b1 !== 0) return b1;
       const d2 = cmpScoutKey(a, b, sortBy2);
       if (d2 !== 0) return d2;
     }
+    const d1 = cmpScoutKey(a, b, sortBy);
+    if (d1 !== 0) return d1;
     return b.smartScore - a.smartScore;
   });
   return filtered;
