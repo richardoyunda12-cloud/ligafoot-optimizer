@@ -1,5 +1,6 @@
 // ==================== RENDER TAB 3B & 3C: AUDIT SKUAD, KONTRAK & TRAINING (v8.9.3) ====================
 function isRosterForeign(p) {
+  if (typeof isTargetForeign === 'function') return isTargetForeign(p);
   if (p && typeof p.isForeign === 'boolean') return p.isForeign;
   const uc = String((D && D.meta && D.meta.country) || '').toUpperCase();
   const nat = String((p && p.nationality) || '').toUpperCase();
@@ -11,8 +12,16 @@ function isRosterForeign(p) {
 function originNoteHtml(p) {
   const nat = String((p && p.nationality) || '').toUpperCase();
   const uc = String((D && D.meta && D.meta.country) || '').toUpperCase();
+  const frInfo = (typeof getForeignRuleInfo === 'function') ? getForeignRuleInfo() : { nonEU: false, country: uc };
+  const scFn = window.LFEngine && window.LFEngine.utils && window.LFEngine.utils.sameCountry;
+  const isDom = !uc || !nat || (scFn ? scFn(nat, uc) : nat === uc);
   if (isRosterForeign(p)) {
-    return `<span class="badge b-warn origin-note" title="Pemain Asing (${esc(nat || '-')}) — memakan kuota pemain asing tim utama">🌐 ASING${nat ? ' · ' + esc(nat) : ''}</span>`;
+    const lbl = frInfo.nonEU ? 'NON-EU' : 'ASING';
+    const tip = frInfo.nonEU ? `Non-EU (${esc(nat || '-')}) — memakan kuota Non-EU` : `Pemain Asing (${esc(nat || '-')}) — memakan kuota pemain asing tim utama`;
+    return `<span class="badge b-warn origin-note" title="${tip}">🌐 ${lbl}${nat ? ' · ' + esc(nat) : ''}</span>`;
+  }
+  if (frInfo.nonEU && !isDom) {
+    return `<span class="badge b-good origin-note" title="Warga EU (${esc(nat)}) — bebas kuota Non-EU">🇪🇺 EU · ${esc(nat)}</span>`;
   }
   return `<span class="badge b-info origin-note" title="Pemain Lokal (${esc(nat || uc || '-')}) — bebas kuota asing &amp; adaptasi 2x lebih cepat">🏠 LOKAL${nat ? ' · ' + esc(nat) : ''}</span>`;
 }
@@ -410,12 +419,20 @@ function renderRosterTable() {
   const fBadge = document.getElementById('t4-foreign-badge');
   if (fBadge) {
     const full = D.roster || [];
+    const frInfo = (typeof getForeignRuleInfo === 'function')
+      ? getForeignRuleInfo()
+      : { limitActive: true, cap: (D.meta && D.meta.foreignCap) || 7, max: (D.meta && D.meta.foreignMax) || 9, nonEU: false, foreignLabel: 'Asing', freeLabel: 'Lokal' };
     const fCnt = full.filter(isRosterForeign).length;
-    const fCap = (D.meta && D.meta.foreignCap) || 7;
-    const fMax = (D.meta && D.meta.foreignMax) || 9;
     const curFlt = ((document.getElementById('t4-filter') || {}).value) || 'ALL';
-    const bCls = fCnt > fMax ? 'b-crit' : (fCnt > fCap ? 'b-warn' : 'b-good');
-    fBadge.innerHTML = `<button type="button" class="badge ${bCls} mono" style="cursor:pointer" title="Klik untuk filter pemain asing skuad" onclick="setRosterQuickFilter('${curFlt === 'FOREIGN' ? 'ALL' : 'FOREIGN'}')">🌐 Asing ${fCnt}/${fCap} (Maks ${fMax}) · Lokal ${full.length - fCnt}</button>`;
+    if (!frInfo.limitActive) {
+      fBadge.innerHTML = `<button type="button" class="badge b-good mono" style="cursor:pointer" title="Liga ini tanpa batas kuota asing" onclick="setRosterQuickFilter('${curFlt === 'FOREIGN' ? 'ALL' : 'FOREIGN'}')">🌐 Bebas Kuota · ${fCnt} luar / ${full.length - fCnt} lokal</button>`;
+    } else {
+      const bCls = fCnt > frInfo.max ? 'b-crit' : (fCnt > frInfo.cap ? 'b-warn' : 'b-good');
+      const freeCnt = full.length - fCnt;
+      const freeTxt = frInfo.nonEU ? `Lokal/EU ${freeCnt}` : `Lokal ${freeCnt}`;
+      const maxTxt = frInfo.max !== frInfo.cap ? ` (Maks ${frInfo.max})` : '';
+      fBadge.innerHTML = `<button type="button" class="badge ${bCls} mono" style="cursor:pointer" title="Klik untuk filter pemain ${frInfo.foreignLabel} skuad (bebas: ${esc(frInfo.freeLabel)})" onclick="setRosterQuickFilter('${curFlt === 'FOREIGN' ? 'ALL' : 'FOREIGN'}')">🌐 ${frInfo.foreignLabel} ${fCnt}/${frInfo.cap}${maxTxt} · ${freeTxt}</button>`;
+    }
   }
 
   document.getElementById('t4-tbl').innerHTML = `<thead><tr>

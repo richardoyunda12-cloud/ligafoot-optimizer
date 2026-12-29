@@ -48,6 +48,8 @@ ok(`syntax check lulus (${jsFiles.length} file JS)`);
   });
   const C = global.LFEngine.config;
   const R = global.LFEngine.roster;
+  global.__ORIG_TACTICS = global.LFEngine.tactics;
+  global.__ORIG_UTILS = global.LFEngine.utils;
 
   assert(JSON.stringify(C.RED_MARK_MUL) === JSON.stringify({ light: 0.45, heavy: 0.5, veryHeavy: 1.2 }), 'RED_MARK_MUL OTA 4.0.0 eksak');
   assert(C.MAN_UP_BONUS === 0.35, 'MAN_UP_BONUS 0.35');
@@ -198,6 +200,24 @@ function testUiLogic() {
   global.D = { meta: { budget: 300000 }, cashflow: { monthlyNet: -10000, totalPayrollAll: 45000, adsMeta: { occPct: 80 } }, roster: [], bestXi: { xi: [] } };
   const bpCheap = getBoardPayrollStatus();
   assert(bpCheap.status === 'open' && bpCheap.headroom === 15000 && bpCheap.checkSalary(10000, 1.2).allowed, 'Board klub murah dinamis (headroom €15K > 12% payroll)');
+
+  // Dynamic foreign-player rule (ES Div 2/1, ID Div 1, AU Div 1)
+  const T = global.__ORIG_TACTICS;
+  const U = global.__ORIG_UTILS;
+  global.window = { LFEngine: { tactics: T, utils: U } };
+  global.LFEngine = global.window.LFEngine;
+  vm.runInThisContext(sDataSrc.slice(sDataSrc.indexOf('function getForeignRuleInfo()'), sDataSrc.indexOf('\nfunction getCartMetrics()')));
+  const esD2 = T.resolveForeignRule({ country: 'ES', tier: 2, euRules: true });
+  global.D = { meta: { country: 'ES', division: 2, xiForeignRule: esD2, xiForeignCap: esD2.max, foreignCap: esD2.max, foreignMax: esD2.max, foreignLimitActive: true } };
+  assert(getForeignRuleInfo().cap === 2 && !isTargetForeign({ nationality: 'FR' }) && isTargetForeign({ nationality: 'VE' }) && isTargetForeign({ nationality: 'EN' }), 'ES Div 2: cap 2, FR bebas EU, VE/EN Non-EU');
+  const esD1 = T.resolveForeignRule({ country: 'ES', tier: 1, euRules: true });
+  assert(esD1.max === 3, 'ES Div 1: cap 3');
+  const idD1 = T.resolveForeignRule({ country: 'ID', tier: 1 });
+  global.D = { meta: { country: 'ID', division: 1, xiForeignRule: idD1, xiForeignCap: idD1.field, foreignCap: idD1.field, foreignMax: idD1.max, foreignLimitActive: true } };
+  assert(getForeignRuleInfo().cap === 7 && !isTargetForeign({ nationality: 'ID' }) && isTargetForeign({ nationality: 'FR' }), 'ID Div 1: cap 7, ID lokal, FR asing');
+  const auD1 = T.resolveForeignRule({ country: 'AU', tier: 1 });
+  global.D = { meta: { country: 'AU', division: 1, xiForeignRule: auD1, xiForeignCap: auD1.max, foreignCap: auD1.max, foreignMax: auD1.max, foreignLimitActive: true } };
+  assert(!isTargetForeign({ nationality: 'NZ' }) && isTargetForeign({ nationality: 'BR' }), 'AU Div 1: NZ exempt bebas, BR asing');
 }
 
 // 6. CSS files existence & balanced braces check (mendukung styles.css maupun css/*.css)

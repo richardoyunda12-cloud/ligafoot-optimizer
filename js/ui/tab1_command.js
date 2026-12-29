@@ -484,11 +484,14 @@ function getTopPlanScoutTargets(holes, budget, mode = 'ready') {
   const cm = (typeof getCartMetrics === 'function') ? getCartMetrics() : { projBudget: budget, projForeign: 0 };
   const availCash = Math.max(0, Number(cm.projBudget ?? budget ?? 0));
   const bp = (typeof getBoardPayrollStatus === 'function') ? getBoardPayrollStatus() : null;
-  const hc = (D.meta && D.meta.country) || '';
-  const fCap = Number((D.meta && D.meta.foreignCap) ?? 7);
+  const frInfo = (typeof getForeignRuleInfo === 'function')
+    ? getForeignRuleInfo()
+    : { limitActive: true, cap: Number((D.meta && D.meta.foreignCap) ?? 7), country: (D.meta && D.meta.country) || '' };
   const scSame = window.LFEngine && window.LFEngine.utils && window.LFEngine.utils.sameCountry;
-  const isForeignRow = r => Boolean(hc && r[4] && (scSame ? !scSame(r[4], hc) : r[4] !== hc));
-  const foreignFull = Number(cm.projForeign || 0) >= fCap;
+  const isForeignRow = r => (typeof isTargetForeign === 'function')
+    ? isTargetForeign(r)
+    : Boolean(frInfo.country && r[4] && (scSame ? !scSame(r[4], frInfo.country) : r[4] !== frInfo.country));
+  const foreignFull = frInfo.limitActive && Number(cm.projForeign || 0) >= frInfo.cap;
 
   // Ambang Force & PotCap DINAMIS mengikuti kekuatan klub sendiri (aman untuk klub murah maupun elite!)
   const rosterForces = (Array.isArray(D.roster) ? D.roster : []).map(p => Number(p.force || 0)).filter(v => v > 0).sort((a, b) => a - b);

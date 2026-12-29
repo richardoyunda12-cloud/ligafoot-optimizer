@@ -134,6 +134,7 @@ function renderScoutPresetChips() {
   const el = document.getElementById('t4-preset-chips');
   if (!el) return;
   const reachOn = Boolean((document.getElementById('s-only-reach') || { checked: true }).checked);
+  const frInfo = (typeof getForeignRuleInfo === 'function') ? getForeignRuleInfo() : { nonEU: false };
   const defs = [
     ['ALL', 'Semua'],
     ['STAR', '⭐ Emas (Star)'],
@@ -146,7 +147,7 @@ function renderScoutPresetChips() {
     ['SGEM', '⭐ Super Gem'],
     ['GEM', '💎 Gems'],
     ['FREE', 'Free Agent'],
-    ['LOCAL', '🇮🇩 Lokal'],
+    ['LOCAL', frInfo.nonEU ? '🇪🇺 Lokal/EU' : '🏠 Bebas Kuota'],
     ['SHORTLIST', '⭐ Shortlist'],
   ];
   const chipsHtml = defs.map(([k, lbl]) =>
@@ -181,6 +182,8 @@ function updateScoutFilterSummary() {
   if (boardEl && boardEl.checked) tags.push('Lolos Board');
   const hideBosEl = document.getElementById('s-hide-bosman');
   if (hideBosEl && hideBosEl.checked) tags.push('Non-Bosman');
+  const noForEl = document.getElementById('s-no-foreign');
+  if (noForEl && noForEl.checked) tags.push('Bebas Kuota');
   const sortLabels = {
     SMART: 'Pintar', POTCAP: 'PotCap', CHEAP: 'Termurah', SALARY_ASC: 'Gaji',
     FORCE: 'Force', AGE_ASC: 'Termuda', STACK: 'Stack', CONTRACT: 'Kontrak',
@@ -265,6 +268,7 @@ function getFilteredScout() {
   const onlyAfford = Boolean((document.getElementById('s-afford') || {}).checked);
   const onlyBoardOk = Boolean((document.getElementById('s-board-ok') || {}).checked);
   const hideBosman = Boolean((document.getElementById('s-hide-bosman') || {}).checked);
+  const onlyFreeQuota = Boolean((document.getElementById('s-no-foreign') || {}).checked);
   const onlyStack = Boolean((document.getElementById('s-only-stack') || {}).checked);
   const hideTrap = Boolean((document.getElementById('s-hide-trap') || {}).checked);
   const hideInj = Boolean((document.getElementById('s-hide-inj') || {}).checked);
@@ -291,6 +295,7 @@ function getFilteredScout() {
     if (hideTrap && flags.includes('TRAP')) continue;
     if (hideInj && flags.includes('INJ')) continue;
     if (hideBosman && (isBosmanTarget(r) || flags.includes('BOSMAN'))) continue;
+    if (onlyFreeQuota && scoutPreset !== 'SHORTLIST' && isTargetForeign(r)) continue;
 
     if (scoutPreset === 'STAR' && r[20] !== 1) continue;
     if (scoutPreset === 'POT60' && (r[7] < 60 || r[2] > 23)) continue;
@@ -301,7 +306,7 @@ function getFilteredScout() {
     if (scoutPreset === 'SGEM' && !flags.includes('SGEM')) continue;
     if (scoutPreset === 'GEM' && !flags.includes('GEM')) continue;
     if (scoutPreset === 'FREE' && !flags.includes('FREE')) continue;
-    if (scoutPreset === 'LOCAL' && !flags.includes('LOCAL')) continue;
+    if (scoutPreset === 'LOCAL' && isTargetForeign(r)) continue;
     if (scoutPreset === 'SHORTLIST' && !isShortlisted(r[19])) continue;
 
     const item = enrichScoutRow(r, cm, bp);
@@ -404,6 +409,16 @@ function renderScout() {
   const budEl = document.getElementById('t7-budget-card');
   if (budEl) budEl.innerHTML = renderSpendableBudgetCardHtml();
 
+  const frInfo = (typeof getForeignRuleInfo === 'function')
+    ? getForeignRuleInfo()
+    : { limitActive: true, cap: (D.meta && D.meta.foreignCap) || 7, nonEU: false, euPlus: false, exempt: [], country: '', freeLabel: 'Lokal', foreignLabel: 'Asing' };
+  const noForLbl = document.getElementById('s-no-foreign-lbl');
+  if (noForLbl) {
+    noForLbl.textContent = frInfo.limitActive
+      ? `🛡️ Bebas Kuota (${frInfo.freeLabel})`
+      : `🛡️ Lokal (${frInfo.country || '-'})`;
+  }
+  const cmBanner = getCartMetrics();
   const bannerEl = document.getElementById('t7-scout-banner');
   if (bannerEl) {
     const ps = D.meta && D.meta.preContractStatus;
@@ -414,8 +429,12 @@ function renderScout() {
       ? Array.from(scoutPosSet)[0]
       : (((document.getElementById('s-pos') || {}).value) || (D.holePositions && D.holePositions[0]) || '');
     const bosHtml = scoutPreset === 'BOSMAN' ? renderBosmanWindowNotice(ps) : '';
+    const quotaPill = frInfo.limitActive
+      ? `<span class="badge ${cmBanner.projForeign > frInfo.cap ? 'b-warn' : 'b-good'}" title="Aturan aktif liga: bebas kuota untuk ${esc(frInfo.freeLabel)}">Kuota ${frInfo.foreignLabel}: ${cmBanner.projForeign}/${frInfo.cap} (${esc(frInfo.country)} Div ${(D.meta && D.meta.division) || '?'}${frInfo.nonEU ? (frInfo.euPlus ? ' · EU+ bebas' : ' · 27 negara EU bebas') : (frInfo.exempt.length ? ' · +' + esc(frInfo.exempt.join('/')) + ' bebas' : '')})</span>`
+      : `<span class="badge b-good">Tanpa Batas ${frInfo.foreignLabel}</span>`;
     const styleLine = `<div style="font-size:11px;margin-bottom:4px;display:flex;flex-wrap:wrap;gap:6px;align-items:center">
       <span class="badge b-info" title="Playstyle dari taktik aktif di save saat ini; rekomendasi War Room bisa berbeda tergantung lawan.">Playstyle save: ${esc(stLbl)}</span>
+      ${quotaPill}
       <span class="c-muted"><code>StyleFit</code> menilai kecocokan skill kandidat.</span>
     </div>`;
     const pathsHtml = focusPos ? renderPositionThreePathsBannerHtml(focusPos, items) : '';
@@ -484,7 +503,7 @@ function renderScout() {
     return `<tr>
       <td>
         <div><a class="clickable-name" onclick="openPlayerDrawer('scout','${pidJs}')"><b>${esc(r[0])}</b></a> ${stIcon} <span class="c-muted" style="font-size:10px">(${r[4]}·${esc(r[16])})</span></div>
-        <div style="margin-top:2px">${renderCompactScoutBadges(r[18], it.fillsHole)}</div>
+        <div style="margin-top:2px">${frInfo.limitActive ? (it.isEuExempt ? `<span class="badge b-good" title="Warga EU — bebas kuota ${frInfo.foreignLabel}">🇪🇺 EU</span> ` : (it.isForeign ? `<span class="badge ${cmBanner.projForeign >= frInfo.cap ? 'b-crit' : 'b-warn'}" title="${frInfo.foreignLabel} — memakan slot kuota (${cmBanner.projForeign}/${frInfo.cap})">${frInfo.foreignLabel}</span> ` : '')) : ''}${renderCompactScoutBadges(r[18], it.fillsHole)}</div>
         <div class="sticky-inline-acts">${buyBtnsHtml}</div>
       </td>
       <td class="mono"><b>${fmtPos(r[1])}</b> • ${r[2]}th • <b>${fmtFoot(r[3])}</b><div class="c-muted" style="font-size:10px">Kontrak ${r[15]}d</div></td>
@@ -657,6 +676,9 @@ function clearCart() {
 
 function renderCart() {
   const cm = getCartMetrics();
+  const frCartInfo = (typeof getForeignRuleInfo === 'function')
+    ? getForeignRuleInfo()
+    : { limitActive: true, cap: (D.meta && D.meta.foreignCap) || 7, foreignLabel: 'Asing' };
   const { cashIn, cashOut, salDelta, projBudget, projForeign, inList, bInList, outCount, inCount, scoutInCount, bInCount } = cm;
 
   document.getElementById('t7-cart-kpis').innerHTML = `
@@ -676,9 +698,9 @@ function renderCart() {
       <div class="kpi-sub">ΔGaji: <b class="mono">${salDelta >= 0 ? '+' : ''}${fmtM(salDelta)}</b></div>
     </div>
     <div style="background:var(--bg2);border:1px solid var(--border);border-radius:10px;padding:9px">
-      <div class="kpi-lbl">Kuota Asing</div>
-      <div class="mono kpi-val ${projForeign > D.meta.foreignCap ? 'c-amber' : 'c-sky'}">${projForeign}/${D.meta.foreignCap}</div>
-      <div class="kpi-sub">${projForeign > D.meta.foreignCap ? '⚠ Melebihi batas XI!' : '✓ Aman masuk XI'}</div>
+      <div class="kpi-lbl">Kuota ${frCartInfo.foreignLabel}</div>
+      <div class="mono kpi-val ${frCartInfo.limitActive && projForeign > frCartInfo.cap ? 'c-amber' : 'c-sky'}">${frCartInfo.limitActive ? `${projForeign}/${frCartInfo.cap}` : `${projForeign} (Bebas)`}</div>
+      <div class="kpi-sub">${frCartInfo.limitActive ? (projForeign > frCartInfo.cap ? '⚠ Melebihi batas XI!' : '✓ Aman masuk XI') : '✓ Tanpa batas kuota'}</div>
     </div>`;
 
   // Strip Proyeksi Dampak Skuad + What-If Transfer & Squad Simulator (Tier 2 #7)
@@ -686,9 +708,9 @@ function renderCart() {
   if (impEl) {
     const curSq = (D.roster || []).length;
     const projSq = curSq - outCount + inCount;
-    const extraForeignWarn = (projForeign > D.meta.foreignCap)
-      ? `<span class="badge b-warn">⚠ Kelebihan ${projForeign - D.meta.foreignCap} asing — pertimbangkan jual/rotasi ke Tim B</span>`
-      : `<span class="badge b-good">✓ Komposisi Asing &amp; Kas Sehat</span>`;
+    const extraForeignWarn = (frCartInfo.limitActive && projForeign > frCartInfo.cap)
+      ? `<span class="badge b-warn">⚠ Kelebihan ${projForeign - frCartInfo.cap} ${frCartInfo.foreignLabel} — pertimbangkan jual/rotasi ke Tim B</span>`
+      : `<span class="badge b-good">✓ Komposisi ${frCartInfo.foreignLabel} &amp; Kas Sehat</span>`;
     const ecoPlan = (window.LFEngine && window.LFEngine.economy && window.LFEngine.economy.computeInstallmentPlan);
     const p6 = ecoPlan ? ecoPlan(cashOut, 6) : { dp: Math.round(cashOut * 0.25), totalFinanced: Math.round(cashOut * 0.75 * 1.03), monthly: Math.ceil(cashOut * 0.75 * 1.03 / 6) };
     const p12 = ecoPlan ? ecoPlan(cashOut, 12) : { dp: Math.round(cashOut * 0.25), totalFinanced: Math.round(cashOut * 0.75 * 1.08), monthly: Math.ceil(cashOut * 0.75 * 1.08 / 12) };
@@ -814,7 +836,7 @@ function renderCart() {
       <div class="cart-impact-strip">
         <div class="mono">
           📊 Proyeksi Skuad: <b>${curSq} → ${projSq} pemain</b> ·
-          Asing: <b>${cm.curForeign} → ${projForeign}/${D.meta.foreignCap}</b> ·
+          ${frCartInfo.foreignLabel}: <b>${cm.curForeign} → ${frCartInfo.limitActive ? `${projForeign}/${frCartInfo.cap}` : `${projForeign} (Bebas)`}</b> ·
           Gaji/Bln: <b>${fmtM(D.meta.payroll + salDelta)}</b>
         </div>
         ${extraForeignWarn}

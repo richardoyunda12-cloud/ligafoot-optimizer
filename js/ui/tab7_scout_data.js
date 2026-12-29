@@ -398,15 +398,49 @@ function getScoutWinImpact(it, ctx, fastForms) {
   return res;
 }
 
+function getForeignRuleInfo() {
+  const m = (D && D.meta) || {};
+  const rule = m.xiForeignRule || null;
+  const hasRuleCap = Boolean(rule && (rule.max != null || rule.field != null || rule.squadMax != null));
+  const limitActive = Boolean(
+    !m.foreignLimitsOff && (m.foreignLimitActive !== undefined ? m.foreignLimitActive : (hasRuleCap || (m.foreignCap != null && m.foreignCap < 11)))
+  );
+  const cap = limitActive ? Number(m.xiForeignCap ?? m.foreignCap ?? (rule && (rule.field ?? rule.max)) ?? 11) : 11;
+  const max = limitActive ? Number(m.foreignMax ?? (rule && (rule.max ?? rule.field)) ?? cap) : 11;
+  const nonEU = Boolean(rule && rule.nonEU);
+  const euPlus = Boolean(rule && rule.euPlus);
+  const exempt = (rule && Array.isArray(rule.exempt)) ? rule.exempt : [];
+  const country = String(m.country || (rule && rule.country) || '').toUpperCase();
+  let freeLabel = `Lokal ${country || ''}`.trim();
+  if (nonEU) freeLabel = `${country ? country + ' + ' : ''}${euPlus ? 'EU+' : 'EU'}`;
+  else if (exempt.length) freeLabel = `${country} + ${exempt.join('/')}`;
+  const foreignLabel = nonEU ? 'Non-EU' : 'Asing';
+  return { rule, limitActive, cap, max, nonEU, euPlus, exempt, country, freeLabel, foreignLabel };
+}
+
+function isTargetForeign(playerOrRow) {
+  if (!playerOrRow) return false;
+  const nat = Array.isArray(playerOrRow) ? playerOrRow[4] : playerOrRow.nationality;
+  const id = Array.isArray(playerOrRow) ? playerOrRow[19] : playerOrRow.id;
+  if (!nat) return false;
+  const info = getForeignRuleInfo();
+  const rule = info.rule;
+  if (rule && (rule.max != null || rule.field != null || rule.squadMax != null || rule.nonEU)
+    && window.LFEngine && LFEngine.tactics && typeof LFEngine.tactics.isForeignForRule === 'function') {
+    return Boolean(LFEngine.tactics.isForeignForRule({ id, nationality: nat }, rule));
+  }
+  const sc = window.LFEngine && LFEngine.utils && LFEngine.utils.sameCountry;
+  return Boolean(info.country && (sc ? !sc(nat, info.country) : String(nat).toUpperCase() !== info.country));
+}
+
 function getCartMetrics() {
   let cashIn = 0, cashOut = 0, salDelta = 0, fDelta = 0;
-  const hc = D.meta.country;
   D.roster.forEach(p => {
     const sel = cartOut[p.id];
     if (!sel) return;
     cashIn += sel.arab ? p.estArabLow : p.estRealSale;
     salDelta -= p.salary;
-    if (hc && p.nationality && p.nationality !== hc) fDelta -= 1;
+    if (isTargetForeign(p)) fDelta -= 1;
   });
   const inList = Object.values(cartIn || {});
   const pendingBosman = inList.filter(r => cartInBosman[r[19]] && isBosmanTarget(r));
@@ -414,17 +448,14 @@ function getCartMetrics() {
   immediateIn.forEach(r => {
     cashOut += getEffectiveBuyCost(r);
     salDelta += Math.round(r[12] * 0.95);
-    const scFn = window.LFEngine && window.LFEngine.utils && window.LFEngine.utils.sameCountry;
-    if (hc && r[4] && (scFn ? !scFn(r[4], hc) : r[4] !== hc)) fDelta += 1;
+    if (isTargetForeign(r)) fDelta += 1;
   });
   const bInList = Object.values(cartBIn || {});
   bInList.forEach(p => {
     salDelta += (p.salary || 0);
-    const scFn = window.LFEngine && window.LFEngine.utils && window.LFEngine.utils.sameCountry;
-    if (hc && p.nationality && (scFn ? !scFn(p.nationality, hc) : p.nationality !== hc)) fDelta += 1;
+    if (isTargetForeign(p)) fDelta += 1;
   });
-  const scFnC = window.LFEngine && window.LFEngine.utils && window.LFEngine.utils.sameCountry;
-  const curForeign = D.roster.filter(p => hc && p.nationality && (scFnC ? !scFnC(p.nationality, hc) : p.nationality !== hc)).length;
+  const curForeign = D.roster.filter(p => isTargetForeign(p)).length;
   const projForeign = curForeign + fDelta;
   const projBudget = D.meta.budget + cashIn - cashOut;
   const buyingPower = D.meta.budget + cashIn;
@@ -458,10 +489,9 @@ function findBestReplacement(r, cm) {
   const tPos = r[1], tFoot = r[3], tNat = r[4];
   const tCat = EXACT_CAT[tPos] ?? 3;
   const tEff = r[5] * (1 + (r[10] || 0) / 100);
-  const hc = D.meta.country;
-  const scFnR = window.LFEngine && window.LFEngine.utils && window.LFEngine.utils.sameCountry;
-  const tIsForeign = Boolean(hc && tNat && (scFnR ? !scFnR(tNat, hc) : tNat !== hc));
-  const foreignTight = cm.projForeign >= D.meta.foreignCap;
+  const frInfo = getForeignRuleInfo();
+  const tIsForeign = isTargetForeign(r);
+  const foreignTight = frInfo.limitActive && cm.projForeign >= frInfo.cap;
   const prefFoot = SLOT_FOOT_PREF[tPos];
 
   let pool = _rosterByPosCache[tPos] || [];
@@ -476,7 +506,7 @@ function findBestReplacement(r, cm) {
   pool.forEach(p => {
     const pEff = (p.force || 0) * (1 + (p.stackPct || 0) / 100);
     const pWrongFoot = Boolean(prefFoot && p.foot && p.foot !== prefFoot && (p.foot === 'D' || p.foot === 'E'));
-    const pIsForeign = Boolean(hc && p.nationality && (scFnR ? !scFnR(p.nationality, hc) : p.nationality !== hc));
+    const pIsForeign = isTargetForeign(p);
     const effGain = tEff - (pWrongFoot ? pEff * 0.95 : pEff);
 
     let replaceScore = effGain * 3.0;
@@ -631,9 +661,11 @@ function enrichScoutRow(r, cm, bp = null) {
   const netProfit = netFlip ? netFlip.netProfit : (estProfit - sal3y * 12);
   const netRoiPct = netFlip ? netFlip.roiPct : roiPct;
   const fillsHole = (D.holePositions || []).includes(r[1]);
-  const hc = D.meta.country;
+  const frInfo = getForeignRuleInfo();
+  const hc = frInfo.country;
   const scFnE = window.LFEngine && window.LFEngine.utils && window.LFEngine.utils.sameCountry;
-  const isForeign = Boolean(hc && r[4] && (scFnE ? !scFnE(r[4], hc) : r[4] !== hc));
+  const isForeign = isTargetForeign(r);
+  const isEuExempt = Boolean(frInfo.nonEU && !isForeign && hc && r[4] && (scFnE ? !scFnE(r[4], hc) : String(r[4]).toUpperCase() !== hc));
   const swap = findBestReplacement(r, cm);
   const scMod = window.LFEngine && window.LFEngine.scout;
   const styleFit = (scMod && typeof scMod.evaluateScoutPlayStyleFit === 'function')
@@ -668,7 +700,7 @@ function enrichScoutRow(r, cm, bp = null) {
   if (flags.includes('TRAP')) upgradeScore -= 14;
   if (flags.includes('INJ')) upgradeScore -= 12;
   if (flags.includes('SCARCE')) upgradeScore -= 4;
-  if (isForeign && cm.projForeign >= D.meta.foreignCap && !(swap && hc && swap.p.nationality !== hc)) upgradeScore -= 10;
+  if (frInfo.limitActive && isForeign && cm.projForeign >= frInfo.cap && !(swap && isTargetForeign(swap.p))) upgradeScore -= 10;
   if (affordCode === 'EXP') upgradeScore -= 18;
 
   const smartScore = +(upgradeScore * 0.65 + Math.min(45, Math.max(-20, roiPct * 0.12)) + r[17] * 0.35).toFixed(1);
@@ -679,7 +711,7 @@ function enrichScoutRow(r, cm, bp = null) {
 
   return {
     r, flags, isBosman, estBuy, sal3y, estResale, projGain, estProfit, roiPct, netFlip, netProfit, netRoiPct,
-    fillsHole, isForeign, swap, styleFit, affordCode, netCostIfSwap, dp25, inst12, inst24, instCap,
+    fillsHole, isForeign, isEuExempt, swap, styleFit, affordCode, netCostIfSwap, dp25, inst12, inst24, instCap,
     boardCheck,
     upgradeScore: +upgradeScore.toFixed(1),
     smartScore,

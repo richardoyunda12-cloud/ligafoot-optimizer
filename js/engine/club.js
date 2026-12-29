@@ -89,9 +89,9 @@
 
     const foreignLims = U.getForeignLimit(userCountry);
     const foreignLimitsOff = Boolean((save.gameOptions && save.gameOptions.foreignLimitsOff) || uTeam.foreignLimitsOff);
-    const foreignCap = foreignLimitsOff ? 11 : (C.FOREIGN_FIELD_LIMITS[userCountry] ?? foreignLims.field ?? 7);
-    const foreignMax = foreignLims.max || 9;
-    const foreignSquadMax = foreignLims.squadMax || null;
+    let foreignCap = foreignLimitsOff ? 11 : (C.FOREIGN_FIELD_LIMITS[userCountry] ?? foreignLims.field ?? 7);
+    let foreignMax = foreignLims.max || 9;
+    let foreignSquadMax = foreignLims.squadMax || null;
     const compTier = Number(worldComps[leagueId]?.tier ?? worldComps[leagueId]?.division);
     // Custom editions need their own resolved activeRules.
     // Keep the explicit approximation for those rather than pretending parity.
@@ -101,6 +101,28 @@
           euRules: save.gameOptions?.foreignEuRules === true && !save.onlineHumans && !save.onlineLeagueId,
           foreignLimitsOff }) || { country: userCountry })
       : null;
+    const hasNativeForeignLimit = Boolean(
+      !foreignLimitsOff && xiForeignRule && (xiForeignRule.max != null || xiForeignRule.field != null || xiForeignRule.squadMax != null)
+    );
+    const foreignLimitActive = Boolean(
+      !foreignLimitsOff && (nativeXiRuleKnown ? hasNativeForeignLimit : (foreignCap < 11))
+    );
+    if (foreignLimitsOff) {
+      foreignCap = 11;
+      foreignMax = 11;
+      foreignSquadMax = null;
+    } else if (nativeXiRuleKnown) {
+      foreignCap = hasNativeForeignLimit ? (xiForeignRule.field ?? xiForeignRule.max ?? xiForeignRule.squadMax) : 11;
+      foreignMax = hasNativeForeignLimit ? (xiForeignRule.max ?? xiForeignRule.field ?? xiForeignRule.squadMax) : 11;
+      foreignSquadMax = xiForeignRule.squadMax ?? null;
+    }
+    const isForeignByRule = (p) => {
+      if (!p || !p.nationality) return false;
+      if (hasNativeForeignLimit && typeof T.isForeignForRule === 'function') {
+        return T.isForeignForRule(p, xiForeignRule);
+      }
+      return Boolean(userCountry && !U.sameCountry(p.nationality, userCountry));
+    };
 
 
     prog(25, `Membedah skuad ${userName} & menghitung Best XI (31 formasi)...`);
@@ -117,7 +139,7 @@
     // #21951/#21952 shop & #22076 ctUpgradeCost memakai PAYROLL_REF dasar (repLvl = 0), bukan PAYROLL_REF_BIG
     const shopBasePayrollRef = U.payrollRef(userCountry, userDiv, 0);
     const payrollRef = U.payrollRef(userCountry, userDiv, repLevel);
-    const foreignCountSquad = userRoster.filter(p => userCountry && p.nationality && !U.sameCountry(p.nationality, userCountry)).length;
+    const foreignCountSquad = userRoster.filter(p => isForeignByRule(p)).length;
 
     const { moods: moodsMap, unhappyCount: unhappyCnt, lockerHit, teamGames } = T.computeSquadMoodsV9(userRoster, false);
     for (const p of userRoster) {
@@ -161,7 +183,7 @@
       p.squadRank = rIdx + 1;
       p.rawIdx = rawIdx;
       p.isRawReserve = rawIdx >= 11;
-      p.isForeign = Boolean(userCountry && p.nationality && !U.sameCountry(p.nationality, userCountry));
+      p.isForeign = isForeignByRule(p);
       p.isTop5Arab = top5Ids.has(p.id) && p.age >= 26;
       const starterFloor = U.salaryCutFloorMul(false, p.age, p.salaryCuts, p.renewRefusals);
       const reserveFloor = U.salaryCutFloorMul(true, p.age, p.salaryCuts, p.renewRefusals);
@@ -1044,7 +1066,7 @@
         ? U.roundTo(rawBRoster.reduce((s, p) => s + (p.age || 0), 0) / rawBRoster.length, 1)
         : 0;
       bRosterExport = rawBRoster.map(p => {
-        const isF = Boolean(userCountry && p.nationality && !U.sameCountry(p.nationality, userCountry));
+        const isF = isForeignByRule(p);
         if (isF) bTeamForeignCount++;
         const gap = Math.max(0, (p.potCap || p.force) - (p.force || 0));
         const fillsHole = holePosSet.has(p.pos);
@@ -1759,10 +1781,11 @@
     const data = {
       cfg: C.getClientConfig(),
       meta: {
-        version: 'v8.38.6 Web PWA (Engine v1.3.0 • OTA 4.0.0 fac5fb1f)',
+        version: 'v8.38.7 Web PWA (Engine v1.3.0 • OTA 4.0.0 fac5fb1f)',
         realScale: isRealScale,
         fieldCurve: C._activeFieldCurve,
         foreignLimitsOff,
+        foreignLimitActive,
         xiForeignRule,
         xiForeignCap: bestXi.starterForeignCap,
         avgTop11Force: U.roundTo(avg11Senior, 2),
