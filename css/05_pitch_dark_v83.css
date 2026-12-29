@@ -837,3 +837,19 @@
   font-size: 11.5px;
 }
 .tq-row:first-of-type { border-top: none; }
+
+/* === v8.38.1 MOBILE LOADER & PC BRIDGE FIXES === */
+.pc-bridge-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+  gap: 6px;
+  margin-bottom: 6px;
+}
+.pc-bridge-grid .input {
+  width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+}
+@media (max-width: 480px) {
+  .loader-sub-mob { font-size: 11px; white-space: normal; line-height: 1.35; }
+}

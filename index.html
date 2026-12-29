@@ -7,7 +7,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes" />
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
 <meta name="apple-mobile-web-app-title" content="LigaFoot Opt" />
-<title>LigaFoot Optimizer v8.38.0 — Web App &amp; PWA</title>
+<title>LigaFoot Optimizer v8.38.1 — Web App &amp; PWA</title>
 <link rel="manifest" href="manifest.json" />
 <link rel="icon" type="image/png" href="icon-192.png" />
 <link rel="apple-touch-icon" href="icon-192.png" />
@@ -31,8 +31,8 @@
       <div class="brand">
         <div class="brand-ico">⚽</div>
         <div>
-          <h1>LigaFoot Optimizer <span class="c-green">v8.38.0 PWA</span></h1>
-          <div class="sub">100% Lokal di HP/Browser • Engine v1.3.0 (OTA 4.0.0 fac5fb1f) • Tanpa Upload</div>
+          <h1>LigaFoot Optimizer <span class="c-green">v8.38.1 PWA</span></h1>
+          <div class="sub loader-sub-mob">100% Lokal • Engine v1.3.0 • OTA fac5fb1f</div>
         </div>
       </div>
       <div style="display:flex;gap:6px;align-items:center">
@@ -137,7 +137,7 @@
         <div class="kpi-sub" style="margin:6px 0 8px">
           Hanya berjalan saat kamu klik <b>Tarik Sekarang</b> (PC tidak ekspor otomatis tiap 30 menit). Jalankan <code>5_NYALAKAN_TRIGGER.bat</code> di PC, lalu isi URL &amp; Token 1×.
         </div>
-        <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:6px">
+        <div class="pc-bridge-grid">
           <input id="pc-bridge-url" class="input mono" type="text" placeholder="http://127.0.0.1:8788" />
           <input id="pc-bridge-token" class="input mono" type="password" placeholder="Token dari trigger_server" />
         </div>
@@ -214,7 +214,7 @@
         <div class="brand">
           <div class="brand-ico">⚽</div>
           <div>
-            <h1 id="hdr-title">LigaFoot Optimizer v8.38.0</h1>
+            <h1 id="hdr-title">LigaFoot Optimizer v8.38.1</h1>
             <div class="sub" id="hdr-sub">Memuat data...</div>
           </div>
         </div>
@@ -227,7 +227,7 @@
             <div class="top-more-pop">
               <button type="button" class="btn btn-sm" style="width:100%;text-align:left" onclick="openGlossary();document.getElementById('top-more-menu').removeAttribute('open')">📖 Kamus Istilah</button>
               <button type="button" class="btn btn-sm" id="btn-density" style="width:100%;text-align:left" onclick="toggleDensity()">↕️ Mode: Lega</button>
-              <div class="top-more-ver"><span class="badge b-good" id="hdr-badge">v8.38.0 PWA</span></div>
+              <div class="top-more-ver"><span class="badge b-good" id="hdr-badge">v8.38.1 PWA</span></div>
             </div>
           </details>
         </div>
