@@ -354,7 +354,7 @@ async function renderPwaManager() {
   } catch (_) {}
 
   const shortCnt = (typeof shortlistMap === 'object' && shortlistMap) ? Object.keys(shortlistMap).length : 0;
-  const verTxt = (D.meta && D.meta.version) || 'v8.39.0 PWA';
+  const verTxt = (D.meta && D.meta.version) || 'v8.38.0 PWA';
   const gd = window.LFGDrive;
   const gdCfg = gd ? gd.loadConfig() : null;
   const gdReady = Boolean(gd && gd.isConfigured(gdCfg));
@@ -1277,100 +1277,20 @@ function downloadCsv(filename, content) {
   showToast('Berhasil export ' + filename);
 }
 
-function exportSummaryOneCard() {
-  const m = D.meta || {};
-  const st = (typeof resolvePlanHomeStrategy === 'function') ? resolvePlanHomeStrategy() : { mainForm: m.activeFormation || '-', mainStyle: m.playStyle || '-' };
-  const cf = D.cashflow || {};
-  const cash = Number(m.budget || 0);
-  const monthly = Math.max(0, Number(cf.monthlyPayroll || cf.estCurrentExpense || 0));
-  const spend = Math.max(0, Math.round(cash - monthly * 3));
-  const targets = (typeof getTopPlanScoutTargets === 'function') ? getTopPlanScoutTargets(D.holes || [], cash, 'potcap') : [];
-  const lines = [
-    `LigaFoot Ringkasan — ${m.teamName || 'Klub'} (${m.currentDate || '-'})`,
-    `Formasi Utama: ${fmtForm(st.mainForm)} · ${st.mainStyle}`,
-    `Kas: ${fmtM(cash)} · Anggaran Normal: ${fmtM(spend)}`,
-  ];
-  if (targets.length) {
-    lines.push('Top Target:');
-    targets.forEach((t, i) => lines.push(`  ${i + 1}. ${t.name} (${fmtPos(t.pos)} ${t.age}th) F${t.force}->${t.potCap} ${t.price === 0 ? 'Gratis' : fmtM(t.price)}`));
-  }
-  const txt = lines.join('\n');
-  if (navigator.clipboard && navigator.clipboard.writeText) {
-    navigator.clipboard.writeText(txt).then(() => showToast('📋 Ringkasan 1 kartu disalin!')).catch(() => showToast('Salin gagal — izinkan clipboard.'));
-  } else {
-    showToast(lines[1]);
-  }
-}
-
-function renderMoreHub() {
-  const el = document.getElementById('more-hub-body');
-  if (!el) return;
-  const wlCount = (typeof getWatchlistTriggers === 'function') ? getWatchlistTriggers().length : Object.keys(typeof shortlistMap !== 'undefined' ? shortlistMap : {}).length;
-  const gdOn = (window.LFGDrive && window.LFGDrive.isConfigured && window.LFGDrive.isConfigured());
-  el.innerHTML = `
-    <div class="mk-screen">
-      <div class="mk-sec-lbl"><span>Data &amp; Sinkronisasi</span></div>
-      <div class="mk-list">
-        <button type="button" class="mk-list-item" onclick="if(window.LFApp)LFApp.openSavePicker()">
-          <div class="mk-li-left"><div class="mk-li-ico">☁️</div><div><div class="mk-li-t">Google Drive Multi-Slot</div><div class="mk-li-s">Slot 1–5 · auto .json.gz / .ligafoot</div></div></div>
-          <div class="mk-li-r"><span class="badge ${gdOn ? 'b-good' : 'b-info'}">${gdOn ? 'Aktif' : 'Atur'}</span></div>
-        </button>
-        <button type="button" class="mk-list-item" onclick="goToView('t4','t4-short')">
-          <div class="mk-li-left"><div class="mk-li-ico">🔔</div><div><div class="mk-li-t">Pemicu Watchlist</div><div class="mk-li-s">Cek Bosman, diskon harga &amp; kontrak saat sync</div></div></div>
-          <div class="mk-li-r"><span class="badge b-sky">${wlCount} target</span></div>
-        </button>
-        <button type="button" class="mk-list-item" onclick="exportSummaryOneCard()">
-          <div class="mk-li-left"><div class="mk-li-ico">📤</div><div><div class="mk-li-t">Export Ringkasan 1 Kartu</div><div class="mk-li-s">Salin rencana formasi, kas &amp; top target</div></div></div>
-          <div class="mk-li-r"><span class="c-muted" style="font-size:18px">›</span></div>
-        </button>
-      </div>
-
-      <div class="mk-sec-lbl"><span>Alat Pendukung</span></div>
-      <div class="mk-list">
-        <button type="button" class="mk-list-item" onclick="goToView('t5','t5-ov')">
-          <div class="mk-li-left"><div class="mk-li-ico">💰</div><div><div class="mk-li-t">Keuangan, Tiket &amp; Stadion</div><div class="mk-li-s">Arus kas, toko jersey, ROI CT</div></div></div>
-          <div class="mk-li-r"><span class="c-muted" style="font-size:18px">›</span></div>
-        </button>
-        <button type="button" class="mk-list-item" onclick="goToView('t6','t6-lg')">
-          <div class="mk-li-left"><div class="mk-li-ico">🏆</div><div><div class="mk-li-t">Klasemen, Jadwal &amp; Timnas</div><div class="mk-li-s">Ringkasan tren &amp; proyeksi liga</div></div></div>
-          <div class="mk-li-r"><span class="c-muted" style="font-size:18px">›</span></div>
-        </button>
-        <button type="button" class="mk-list-item" onclick="goToView('t6','t6-calc')">
-          <div class="mk-li-left"><div class="mk-li-ico">🧮</div><div><div class="mk-li-t">Kalkulator What-If Transfer</div><div class="mk-li-s">Kontrak, counter tawaran &amp; ROI</div></div></div>
-          <div class="mk-li-r"><span class="c-muted" style="font-size:18px">›</span></div>
-        </button>
-        <button type="button" class="mk-list-item" onclick="goToView('t6','t6-tel')">
-          <div class="mk-li-left"><div class="mk-li-ico">📊</div><div><div class="mk-li-t">Forensik Laga</div><div class="mk-li-s">xG, efisiensi konversi &amp; tren taktik</div></div></div>
-          <div class="mk-li-r"><span class="c-muted" style="font-size:18px">›</span></div>
-        </button>
-        <button type="button" class="mk-list-item" onclick="openGlossary()">
-          <div class="mk-li-left"><div class="mk-li-ico">📘</div><div><div class="mk-li-t">Status Bukti Aturan Game &amp; Kamus</div><div class="mk-li-s">Penjelasan badge &amp; aturan OTA 4.0.0</div></div></div>
-          <div class="mk-li-r"><span class="c-muted" style="font-size:18px">›</span></div>
-        </button>
-      </div>
-    </div>`;
-}
-
 // ==================== INIT DASHBOARD (ERROR ISOLATED PER TAB) ====================
 window.LFInitDashboard = function () {
   if (typeof window.LFResetUIState === 'function') window.LFResetUIState();
   calcSelectedRenewPlayer = null;
   calcSelectedOfferPlayer = null;
 
-  document.title = `${D.meta.teamName} — LigaFoot Optimizer v8.39.0`;
-  const slotLbl = String(D.meta.fileName || '').match(/slot\s*(\d+)/i);
-  const slotBadge = slotLbl ? ` <span class="badge b-good hdr-slot-badge">Slot ${slotLbl[1]}</span>` : '';
-  const srcShort = D.meta.loadSource === 'gdrive' ? 'Google Drive' : (D.meta.loadSource === 'local' ? 'File lokal' : 'Cache lokal');
-  document.getElementById('hdr-title').innerHTML = `${esc(D.meta.teamName)}${slotBadge}`;
-  const rsTag = D.meta.realScale ? ' • Real 0–100' : '';
+  document.title = `${D.meta.teamName} — LigaFoot Optimizer v8.38.0`;
+  document.getElementById('hdr-title').innerHTML = `${esc(D.meta.teamName)} <span class="hdr-app-suffix">— LigaFoot Optimizer v8.38.0</span>`;
+  const rsTag = D.meta.realScale ? ' • 📏 Real 0–100' : '';
   document.getElementById('hdr-sub').innerHTML =
-    `<span class="hdr-sub-mob">Save ${esc(D.meta.currentDate)} · ${srcShort}</span>` +
-    `<span class="hdr-sub-desk">Save ${esc(D.meta.currentDate)} · ${srcShort} • Musim ${D.meta.season} P${D.meta.week} • Div ${D.meta.division} (${esc(D.meta.country)})${rsTag}</span>`;
-  document.getElementById('hdr-badge').textContent = `v8.39.0 • ${D.meta.parseSec}s • ${D.meta.scoutPoolCount} Scout`;
+    `<span class="hdr-sub-mob">${esc(D.meta.currentDate)} • M${D.meta.season} P${D.meta.week}${rsTag}</span>` +
+    `<span class="hdr-sub-desk">${esc(D.meta.currentDate)} • Musim ${D.meta.season} Pekan ${D.meta.week} • Div ${D.meta.division} (${esc(D.meta.country)})${rsTag} • ${esc(D.meta.version)}</span>`;
+  document.getElementById('hdr-badge').textContent = `v8.38.0 • ${D.meta.parseSec}s • ${D.meta.scoutPoolCount} Scout`;
 
-  if (typeof renderMoreHub === 'function') {
-    try { renderMoreHub(); } catch (err) { console.error('[LFInitDashboard] Gagal render MoreHub', err); }
-  }
   const _steps = [
     ['Tab1', renderTab1],
     ['Tab2', renderTab2],

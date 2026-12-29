@@ -7,7 +7,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes" />
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
 <meta name="apple-mobile-web-app-title" content="LigaFoot Opt" />
-<title>LigaFoot Optimizer v8.39.0 — Web App &amp; PWA</title>
+<title>LigaFoot Optimizer v8.38.0 — Web App &amp; PWA</title>
 <link rel="manifest" href="manifest.json" />
 <link rel="icon" type="image/png" href="icon-192.png" />
 <link rel="apple-touch-icon" href="icon-192.png" />
@@ -31,8 +31,8 @@
       <div class="brand">
         <div class="brand-ico">⚽</div>
         <div>
-          <h1>LigaFoot Optimizer <span class="c-green">v8.39.0 PWA</span></h1>
-          <div class="sub loader-sub-mob">100% Lokal • Engine v1.3.0 • OTA fac5fb1f</div>
+          <h1>LigaFoot Optimizer <span class="c-green">v8.38.0 PWA</span></h1>
+          <div class="sub">100% Lokal di HP/Browser • Engine v1.3.0 (OTA 4.0.0 fac5fb1f) • Tanpa Upload</div>
         </div>
       </div>
       <div style="display:flex;gap:6px;align-items:center">
@@ -137,7 +137,7 @@
         <div class="kpi-sub" style="margin:6px 0 8px">
           Hanya berjalan saat kamu klik <b>Tarik Sekarang</b> (PC tidak ekspor otomatis tiap 30 menit). Jalankan <code>5_NYALAKAN_TRIGGER.bat</code> di PC, lalu isi URL &amp; Token 1×.
         </div>
-        <div class="pc-bridge-grid">
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:6px">
           <input id="pc-bridge-url" class="input mono" type="text" placeholder="http://127.0.0.1:8788" />
           <input id="pc-bridge-token" class="input mono" type="password" placeholder="Token dari trigger_server" />
         </div>
@@ -214,30 +214,30 @@
         <div class="brand">
           <div class="brand-ico">⚽</div>
           <div>
-            <h1 id="hdr-title">LigaFoot Optimizer v8.39.0</h1>
+            <h1 id="hdr-title">LigaFoot Optimizer v8.38.0</h1>
             <div class="sub" id="hdr-sub">Memuat data...</div>
           </div>
         </div>
         <div class="top-actions">
-          <button type="button" id="btn-topbar-gdrive" class="btn btn-sky app-hidden" onclick="LFApp.syncGoogleDrive(true)" title="Cek &amp; tarik save terbaru dari Google Drive">↻<span class="btn-lbl-mob-hide"> Sync</span></button>
-          <button type="button" class="btn btn-green" onclick="LFApp.openSavePicker()" title="Muat file save .ligafoot terbaru atau atur Google Drive">📂 <span class="btn-lbl-long">Save</span></button>
+          <button type="button" id="btn-topbar-gdrive" class="btn btn-sky app-hidden" onclick="LFApp.syncGoogleDrive(true)" title="Cek &amp; tarik save terbaru dari Google Drive">☁️<span class="btn-lbl-mob-hide"> <span class="btn-lbl-long">Sync </span>Drive</span></button>
+          <button type="button" class="btn btn-green" onclick="LFApp.openSavePicker()" title="Muat file save .ligafoot terbaru atau atur Google Drive">📂 <span class="btn-lbl-long">Ganti </span>Save</button>
           <button type="button" class="btn" onclick="openSearch()" title="Cari Cepat (Ctrl+K)">🔍<span class="btn-lbl-mob-hide"> Cari</span></button>
           <details class="top-more-menu" id="top-more-menu">
             <summary class="btn" title="Kamus, Mode Tampilan &amp; Info Versi">⚙️</summary>
             <div class="top-more-pop">
               <button type="button" class="btn btn-sm" style="width:100%;text-align:left" onclick="openGlossary();document.getElementById('top-more-menu').removeAttribute('open')">📖 Kamus Istilah</button>
               <button type="button" class="btn btn-sm" id="btn-density" style="width:100%;text-align:left" onclick="toggleDensity()">↕️ Mode: Lega</button>
-              <div class="top-more-ver"><span class="badge b-good" id="hdr-badge">v8.39.0 PWA</span></div>
+              <div class="top-more-ver"><span class="badge b-good" id="hdr-badge">v8.38.0 PWA</span></div>
             </div>
           </details>
         </div>
       </div>
       <nav class="tabs" id="nav-tabs">
-        <button class="tab active" data-tab="t1" data-nav="home" onclick="goToView('t1')">🏠 Beranda</button>
-        <button class="tab" data-tab="t3" data-nav="form" onclick="goToView('t3','t3-xi')">⚽ Formasi</button>
-        <button class="tab" data-tab="t3" data-nav="squad" onclick="goToView('t3','t3-squad')">👥 Skuad</button>
-        <button class="tab" data-tab="t4" data-nav="market" onclick="goToView('t4','t4-exp')">🛒 Pasar</button>
-        <button class="tab" data-tab="more" data-nav="more" onclick="goToView('more')">☰ Lainnya</button>
+        <button class="tab active" data-tab="t1" data-nav="home" onclick="goToView('t1')">1. 🏠 Beranda</button>
+        <button class="tab" data-tab="t3" data-nav="form" onclick="goToView('t3','t3-xi')">2. ⚽ Formasi</button>
+        <button class="tab" data-tab="t3" data-nav="squad" onclick="goToView('t3','t3-squad')">3. 👥 Skuad</button>
+        <button class="tab" data-tab="t4" data-nav="market" onclick="goToView('t4','t4-exp')">4. 🛒 Pasar</button>
+        <button class="tab" data-tab="t6" data-nav="more" onclick="goToView('t5','t5-ov')">5. ☰ Lainnya</button>
       </nav>
     </div>
   </header>
@@ -247,11 +247,10 @@
   <!-- ==================== TAB 1: BERANDA (01 PITCH DARK + RENCANA TIM) ==================== -->
   <section id="panel-t1" class="panel active">
     <div id="t1-plan-home"></div>
+    <div id="t1-whats-new"></div>
     <details id="t1-classic-details" class="pd-classic-details">
-      <summary><span>📊 Ringkasan Lengkap, Jadwal, Auto-Guard &amp; Detail Laga</span><span class="c-muted" style="font-size:12px">Ketuk buka ▾</span></summary>
+      <summary><span>📊 Ringkasan Lengkap, Auto-Guard &amp; Detail Laga</span><span class="c-muted" style="font-size:12px">Ketuk buka ▾</span></summary>
       <div class="pd-classic-inner">
-        <div id="t1-whats-new"></div>
-        <div id="t1-plan-extra"></div>
         <div id="t1-hero"></div>
         <div class="grid g4" id="t1-kpis"></div>
         <div id="t1-club-strip"></div>
@@ -418,11 +417,7 @@
 
     <!-- Sub-tab 3B: Audit Skuad Senior -->
     <div id="sub-t3-squad" class="subpanel">
-      <div id="t4-compact-wrap"></div>
-      <details class="mk-det" id="t4-full-tbl-details" style="margin-top:10px">
-        <summary><span>Lihat tabel lengkap &amp; filter lanjutan</span><span class="c-muted">▼</span></summary>
-        <div class="mk-det-in">
-      <div class="card" style="border:none;padding:0;background:transparent">
+      <div class="card">
         <div class="flex-between mb-8">
           <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
             <h2 style="margin:0">🧾 Audit Skuad Senior &amp; Kontrak</h2>
@@ -463,8 +458,6 @@
         </details>
         <div class="tbl-wrap tbl-sticky"><table id="t4-tbl"></table></div>
       </div>
-        </div>
-      </details>
     </div>
 
     <!-- Sub-tab 3C: Special Training & Ruang Ganti -->
@@ -750,14 +743,8 @@
     </div>
   </section>
 
-  <!-- ==================== TAB 5: LAINNYA (HUB MENU MOCKUP v8.39.0) ==================== -->
-  <section id="panel-more" class="panel">
-    <div id="more-hub-body"></div>
-  </section>
-
-  <!-- ==================== TAB 5A: KEUANGAN & KLUB (4 SUB-TAB) ==================== -->
+  <!-- ==================== TAB 5: KEUANGAN & KLUB (4 SUB-TAB v8.2.4) ==================== -->
   <section id="panel-t5" class="panel">
-    <button type="button" class="mk-back-btn" onclick="goToView('more')">← Kembali ke Lainnya</button>
     <div class="v836-seg" role="tablist" aria-label="Menu lainnya">
       <button type="button" class="is-active" onclick="goToView('t5','t5-ov')">💰 Keuangan &amp; Tiket</button>
       <button type="button" onclick="goToView('t6','t6-lg')">🏆 Liga, Alat &amp; Drive</button>
@@ -873,7 +860,6 @@
 
   <!-- ==================== TAB 6: LIGA, HISTORI & ALAT (3 SUB-TAB v8.2.5) ==================== -->
   <section id="panel-t6" class="panel">
-    <button type="button" class="mk-back-btn" onclick="goToView('more')">← Kembali ke Lainnya</button>
     <div class="v836-seg" role="tablist" aria-label="Menu lainnya">
       <button type="button" onclick="goToView('t5','t5-ov')">💰 Keuangan &amp; Tiket</button>
       <button type="button" class="is-active" onclick="goToView('t6','t6-lg')">🏆 Liga, Alat &amp; Drive</button>
@@ -1185,7 +1171,7 @@
     <button class="bnav-item" data-tab="t3" data-nav="form" onclick="goToView('t3','t3-xi')"><span class="bnav-ico">⚽</span><span>Formasi</span></button>
     <button class="bnav-item" data-tab="t3" data-nav="squad" onclick="goToView('t3','t3-squad')"><span class="bnav-ico">👥</span><span>Skuad</span></button>
     <button class="bnav-item" data-tab="t4" data-nav="market" onclick="goToView('t4','t4-exp')"><span class="bnav-ico">🛒</span><span>Pasar</span></button>
-    <button class="bnav-item" data-tab="more" data-nav="more" onclick="goToView('more')"><span class="bnav-ico">☰</span><span>Lainnya</span></button>
+    <button class="bnav-item" data-tab="t6" data-nav="more" onclick="goToView('t5','t5-ov')"><span class="bnav-ico">☰</span><span>Lainnya</span></button>
   </nav>
 </div>
 

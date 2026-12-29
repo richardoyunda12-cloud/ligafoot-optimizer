@@ -736,205 +736,211 @@ function renderPlanHome() {
          <div class="pd-empty-note">Belum ada jadwal resmi — ideal untuk perpanjangan Golden Window, berburu Bosman, dan simulasi formasi musim depan.</div>
        </div>`;
 
-  // Build exact mockup Beranda (1-screen Pitch Dark) + move classic blocks into #t1-plan-extra inside <details>
-  const cashNow = Number(m.budget || 0);
-  const monthlyCost = Math.max(0, Number(cf.monthlyPayroll || cf.estCurrentExpense || estOut || 0));
-  const resMonths = planBudgetMode === 'conservative' ? 6 : (planBudgetMode === 'aggressive' ? 1 : 3);
-  const reserveAmt = Math.round(monthlyCost * resMonths);
-  const spendEst = Math.max(0, Math.round(cashNow - reserveAmt));
-  const modeDesc = planBudgetMode === 'conservative'
-    ? `Cadangan ${resMonths} bln gaji + cicilan aman (${fmtM(reserveAmt)})`
-    : (planBudgetMode === 'aggressive'
-      ? `Cadangan minimum ${resMonths} bln gaji (${fmtM(reserveAmt)})`
-      : `Cadangan ${resMonths} bln gaji + cicilan (${fmtM(reserveAmt)})`);
-
-  // Hero 3 KPIs from Stage-2 MC (or graceful fallback)
-  const heroWin = mcBest && mcBest.winPct !== undefined ? `${Math.round(Number(mcBest.winPct))}%` : (xiAvg ? `${xiAvg}` : '-');
-  const heroWinLbl = mcBest && mcBest.winPct !== undefined ? 'Menang' : 'Best XI';
-  const heroPts = mcBest && mcBest.xPts !== undefined ? Number(mcBest.xPts).toFixed(2) : `${xiForeign}/${xiCap}`;
-  const heroPtsLbl = mcBest && mcBest.xPts !== undefined ? 'Avg Poin' : 'Asing';
-  const heroEn = mcBest && mcBest.avgEndEnergy !== null && mcBest.avgEndEnergy !== undefined
-    ? `${Math.round(Number(mcBest.avgEndEnergy))}%`
-    : (titleSt ? `#${titleSt.userPos}` : '-');
-  const heroEnLbl = mcBest && mcBest.avgEndEnergy !== null && mcBest.avgEndEnergy !== undefined ? 'Energi' : 'Peringkat';
-  const ordCnt = mcBest && mcBest.ordersApplied ? mcBest.ordersApplied : 0;
-
-  // 3 Keputusan Utama (compact mockup rows)
-  const activeSk0 = (D.skillAudit && Array.isArray(D.skillAudit.active) && D.skillAudit.active[0]) || null;
-  const recSk0 = ((skPlan && skPlan.startable && skPlan.startable.primary) || [])[0] || null;
-  const qArr = (typeof getTrainQueue === 'function') ? getTrainQueue() : [];
-  const dec1Title = activeSk0
-    ? `Latihan: ${activeSk0.name}`
-    : (recSk0 ? `Latih Skill: ${recSk0.playerName}` : (qArr[0] ? `Antrean Latihan: ${qArr[0].name}` : 'Slot Latihan & Skill'));
-  const dec1Sub = activeSk0
-    ? `Target ${fmtSkill(activeSk0.targetSkill)}${qArr[0] ? ` · lalu ${qArr[0].name}` : ''}`
-    : (recSk0 ? `${fmtSkill(recSk0.oldSkill) || 'Kosong'} → ${fmtSkill(recSk0.newSkill)}` : (qArr[0] ? `${fmtPos(qArr[0].pos)} · siap saat slot kosong` : 'Semua slot terpantau aman'));
-  const dec1Badge = activeSk0 ? `~${activeSk0.weeksLeft ?? '?'} mgg` : (recSk0 && recSk0.timing ? `~${recSk0.timing.etaWeeks} mgg` : 'Cek');
-
-  const dec2Cnt = loopPlayers.length || goldPlayers.length;
-  const dec2Title = loopPlayers.length
-    ? `${loopPlayers.length} Kontrak Loophole 0%`
-    : (goldPlayers.length ? `${goldPlayers.length} Kontrak Golden Window` : 'Kontrak Skuad Aman');
-  const dec2Sub = loopPlayers.length
-    ? loopPlayers.slice(0, 2).map(p => `${p.name} (${p.contractDays}h)`).join(' · ')
-    : (goldPlayers.length ? goldPlayers.slice(0, 2).map(p => `${p.name} (${p.contractDays}h)`).join(' · ') : 'Tidak ada kontrak jatuh tempo ≤59 hari');
-  const dec2Badge = loopPlayers.length ? `${loopPlayers[0].contractDays}h` : (goldPlayers.length ? `${goldPlayers[0].contractDays}h` : 'Aman');
-  const dec2Cls = loopPlayers.length ? 'b-crit' : (goldPlayers.length ? 'b-amber' : 'b-good');
-  const dec2Act = loopPlayers.length ? "openSquadWithFilter('LOOPHOLE')" : (goldPlayers.length ? "openSquadWithFilter('GOLDEN')" : "goToView('t3','t3-squad')");
-
-  const tkt0 = targets[0] || null;
-  const dec3Title = topHolePos ? `Cari ${fmtPos(topHolePos)} / PotCap Tinggi` : (tkt0 ? `Target: ${tkt0.name}` : 'Pantau Pasar Global');
-  const dec3Sub = targets.length
-    ? `${targets.length} target cocok · ${tkt0 ? `${tkt0.name} (${tkt0.price === 0 ? 'Gratis' : fmtM(tkt0.price)})` : ''}`
-    : `Anggaran Normal ${fmtM(spendEst)}`;
-  const dec3Badge = targets.length ? `${targets.length} opsi` : 'Pasar';
-
-  // Timeline 1 Musim
-  const soonLoop = loopPlayers.length ? loopPlayers[0].contractDays : null;
-  const soonGold = goldPlayers.length ? goldPlayers[0].contractDays : null;
-  const contractNode = soonLoop !== null
-    ? `<button type="button" class="v836-tl-node is-soon" onclick="openSquadWithFilter('LOOPHOLE')"><div class="w">${soonLoop} Hari</div><div class="d c-red">Loophole (${loopPlayers.length})</div></button>`
-    : (soonGold !== null
-      ? `<button type="button" class="v836-tl-node is-soon" onclick="openSquadWithFilter('GOLDEN')"><div class="w">${soonGold} Hari</div><div class="d c-amber">Golden Window</div></button>`
-      : `<button type="button" class="v836-tl-node" onclick="goToView('t3','t3-squad')"><div class="w">Kontrak</div><div class="d c-green">Aman</div></button>`);
-  const trainNode = activeSk0
-    ? `<button type="button" class="v836-tl-node" onclick="goToView('t3','t3-train')"><div class="w">~${activeSk0.weeksLeft ?? '?'} Minggu</div><div class="d">Slot Latihan #1</div></button>`
-    : `<button type="button" class="v836-tl-node is-soon" onclick="goToView('t3','t3-train')"><div class="w">Sekarang</div><div class="d c-sky">Cek Latihan</div></button>`;
-  const ps = m.preContractStatus || null;
-  const bosNode = ps && ps.open
-    ? `<button type="button" class="v836-tl-node is-soon" onclick="goToView('t4','t4-exp');applyScoutPreset('BOSMAN')"><div class="w">Terbuka</div><div class="d c-green">Bursa Bosman</div></button>`
-    : `<button type="button" class="v836-tl-node" onclick="goToView('t4','t4-exp');applyScoutPreset('BOSMAN')"><div class="w">${ps && ps.daysLeft ? `${ps.daysLeft} Hari` : 'Pantau'}</div><div class="d">Bursa Bosman</div></button>`;
-  const vetCnt = roster.filter(p => p.age >= 31 && !p.loanedFrom).length;
-  const regNode = `<button type="button" class="v836-tl-node" onclick="openSquadWithFilter('DECLINE')"><div class="w">Akhir Musim</div><div class="d">Cek Regresi 31+ (${vetCnt})</div></button>`;
-
-  const wlHits = (typeof getWatchlistTriggers === 'function') ? getWatchlistTriggers() : [];
-  const wlHtml = wlHits.length
-    ? `<div class="wl-strip">
-        <div class="flex-between" style="gap:6px"><b style="font-size:11.5px">👁 Pemicu Watchlist (${wlHits.length} berubah)</b><button type="button" class="pd-card-cta" onclick="goToView('t4','t4-short')">Lihat →</button></div>
-        <div class="wl-pills">${wlHits.slice(0, 4).map(h => `<button type="button" class="btn btn-sm" style="padding:4px 8px;font-size:10.5px" onclick="openPlayerDrawer('scout','${escJs(h.id)}')"><b>${esc(h.name)}</b> <span class="badge ${h.cls}">${esc(h.msg)}</span></button>`).join('')}</div>
-      </div>`
-    : '';
-
   wrap.innerHTML = `
-    <div class="mk-screen">
-      <div class="mk-hero">
-        <div class="mk-row-between" style="margin-bottom:8px">
-          <span class="badge b-good">✓ STRATEGI UTAMA</span>
-          <span style="font-size:10.5px;color:#86a392">Semua Lawan${ordCnt ? ` · ${ordCnt} Order` : ''}</span>
+    <div class="pd-plan-wrap">
+      <div class="pd-head-row">
+        <div>
+          <div class="pd-title">Rencana Tim</div>
+          <div class="pd-save-meta">Data yang digunakan: Save <b>${esc(m.currentDate || '-')}</b> · ${esc(saveSrcLbl)}${m.teamName ? ` (${esc(m.teamName)})` : ''}${esc(twTxt)}</div>
         </div>
-        <div class="mk-row-between" style="align-items:center">
-          <div style="min-width:0">
-            <div class="mk-form-big mono">${esc(fmtForm(st.mainForm))}</div>
-            <div class="mk-hero-sub">${esc(st.mainStyle)}${mcBest && mcBest.bestMarking ? ` · ${esc(mcBest.bestMarking)}` : ''}</div>
-            <div style="font-size:10.5px;color:#86a392;margin-top:4px">Alt #2: <b class="mono" style="color:#f0fdf4">${esc(fmtForm(st.altForm))}</b>${st.altNote ? ` (${esc(st.altNote)})` : ''}</div>
-          </div>
-          <div class="mk-mini-pitch" title="Skema ${esc(fmtForm(st.mainForm))}">
-            ${renderMiniPitchSvg(st.mainForm)}
-          </div>
-        </div>
-        <div class="mk-kpi3 mono">
-          <div><b style="color:#4ade80">${esc(heroWin)}</b><span>${heroWinLbl}</span></div>
-          <div><b>${esc(heroPts)}</b><span>${heroPtsLbl}</span></div>
-          <div><b style="color:#38bdf8">${esc(heroEn)}</b><span>${heroEnLbl}</span></div>
-        </div>
-        <div class="mk-cta-grid">
-          <button type="button" class="btn btn-green" onclick="goToView('t3','t3-xi')">Lihat Formasi &amp; XI</button>
-          <button type="button" class="btn" onclick="openPlanWhyModal()">Kenapa?</button>
-        </div>
+        <button type="button" class="btn btn-sm" onclick="if(window.LFApp)LFApp.openSavePicker()">📂 Perbarui</button>
+      </div>
+      <div class="pd-save-hint">
+        Perbarui save bila ada transfer besar, cedera panjang, atau perubahan XI utama.
       </div>
 
-      <div class="v836-budget-box" style="margin:0">
-        <div class="flex-between" style="gap:8px;flex-wrap:wrap">
-          <div>
-            <div style="font-size:10.5px;color:#86a392">Perkiraan Anggaran Belanja</div>
-            <div class="mono ${spendEst > 0 ? 'c-green' : 'c-amber'}" style="font-size:19px;font-weight:900;margin-top:2px">${fmtM(spendEst)}</div>
-          </div>
-          <div class="v836-budget-modes" role="tablist" aria-label="Mode cadangan kas">
-            <button type="button" class="${planBudgetMode === 'conservative' ? 'is-active' : ''}" onclick="setPlanBudgetMode('conservative')">Konserv.</button>
-            <button type="button" class="${planBudgetMode === 'normal' ? 'is-active' : ''}" onclick="setPlanBudgetMode('normal')">Normal</button>
-            <button type="button" class="${planBudgetMode === 'aggressive' ? 'is-active' : ''}" onclick="setPlanBudgetMode('aggressive')">Agresif</button>
-          </div>
-        </div>
-        <div style="font-size:10px;color:#86a392;margin-top:4px">${modeDesc}</div>
-      </div>
-
-      ${wlHtml}
-
-      <div class="mk-sec-lbl"><span>3 Keputusan Utama</span><span>Save ${esc(m.currentDate || '-')} · ${esc(saveSrcLbl)}</span></div>
-      <div class="mk-list">
-        <button type="button" class="mk-list-item" onclick="goToView('t3','t3-train')">
-          <div class="mk-li-left"><div class="mk-li-ico">🏋️</div><div style="min-width:0"><div class="mk-li-t">${esc(dec1Title)}</div><div class="mk-li-s">${esc(dec1Sub)}</div></div></div>
-          <div class="mk-li-r"><span class="badge b-sky">${esc(dec1Badge)}</span></div>
+      <div class="pd-kpi-grid">
+        <button type="button" class="pd-kpi-box" onclick="goToView('t5','t5-ov')">
+          <span class="pd-kpi-lbl">Kas Klub</span>
+          <span class="pd-kpi-val mono ${(m.budget || 0) >= 0 ? 'c-green' : 'c-red'}">${fmtM(m.budget)}</span>
+          <span class="pd-kpi-sub">${esc(kasSub)}</span>
         </button>
-        <button type="button" class="mk-list-item" onclick="${dec2Act}">
-          <div class="mk-li-left"><div class="mk-li-ico">📝</div><div style="min-width:0"><div class="mk-li-t">${esc(dec2Title)}</div><div class="mk-li-s">${esc(dec2Sub)}</div></div></div>
-          <div class="mk-li-r"><span class="badge ${dec2Cls}">${esc(dec2Badge)}</span></div>
+        <button type="button" class="pd-kpi-box" onclick="goToView('t5','t5-ov')">
+          <span class="pd-kpi-lbl">Arus Kas / Bln</span>
+          <span class="pd-kpi-val mono ${estNet >= 0 ? 'c-green' : 'c-amber'}">${estNet >= 0 ? '+' : ''}${fmtM(estNet)}</span>
+          <span class="pd-kpi-sub">+${fmtM(estIn)} / -${fmtM(estOut)}</span>
         </button>
-        <button type="button" class="mk-list-item" onclick="goToView('t4','t4-exp')">
-          <div class="mk-li-left"><div class="mk-li-ico">🛒</div><div style="min-width:0"><div class="mk-li-t">${esc(dec3Title)}</div><div class="mk-li-s">${esc(dec3Sub)}</div></div></div>
-          <div class="mk-li-r"><span class="badge b-good">${esc(dec3Badge)}</span></div>
+        <button type="button" class="pd-kpi-box" onclick="goToView('t3','t3-xi')">
+          <span class="pd-kpi-lbl">Best XI</span>
+          <span class="pd-kpi-val mono c-sky">${xiAvg}</span>
+          <span class="pd-kpi-sub">${esc(fmtForm(bestXi.formation || st.mainForm))} · Asing ${xiForeign}/${xiCap}</span>
+        </button>
+        <button type="button" class="pd-kpi-box" onclick="goToView('t6','t6-lg')">
+          <span class="pd-kpi-lbl">Klasemen</span>
+          <span class="pd-kpi-val mono ${(titleSt && titleSt.userPos === 1) ? 'c-green' : 'c-purple'}">${esc(rankVal)}</span>
+          <span class="pd-kpi-sub">${esc(rankSub)}</span>
         </button>
       </div>
 
-      <div class="mk-sec-lbl"><span>Timeline 1 Musim</span></div>
-      <div class="v836-tl-bar" style="margin-bottom:0">${contractNode}${trainNode}${bosNode}${regNode}</div>
-    </div>`;
-
-  // Move detailed classic cards into #t1-plan-extra inside <details id="t1-classic-details">
-  const extraEl = document.getElementById('t1-plan-extra');
-  if (extraEl) {
-    extraEl.innerHTML = `
-      <div class="pd-plan-wrap" style="margin-bottom:14px">
-        <div class="pd-kpi-grid">
-          <button type="button" class="pd-kpi-box" onclick="goToView('t5','t5-ov')">
-            <span class="pd-kpi-lbl">Kas Klub</span>
-            <span class="pd-kpi-val mono ${(m.budget || 0) >= 0 ? 'c-green' : 'c-red'}">${fmtM(m.budget)}</span>
-            <span class="pd-kpi-sub">${esc(kasSub)}</span>
-          </button>
-          <button type="button" class="pd-kpi-box" onclick="goToView('t5','t5-ov')">
-            <span class="pd-kpi-lbl">Arus Kas / Bln</span>
-            <span class="pd-kpi-val mono ${estNet >= 0 ? 'c-green' : 'c-amber'}">${estNet >= 0 ? '+' : ''}${fmtM(estNet)}</span>
-            <span class="pd-kpi-sub">+${fmtM(estIn)} / -${fmtM(estOut)}</span>
-          </button>
-          <button type="button" class="pd-kpi-box" onclick="goToView('t3','t3-xi')">
-            <span class="pd-kpi-lbl">Best XI</span>
-            <span class="pd-kpi-val mono c-sky">${xiAvg}</span>
-            <span class="pd-kpi-sub">${esc(fmtForm(bestXi.formation || st.mainForm))} · Asing ${xiForeign}/${xiCap}</span>
-          </button>
-          <button type="button" class="pd-kpi-box" onclick="goToView('t6','t6-lg')">
-            <span class="pd-kpi-lbl">Klasemen</span>
-            <span class="pd-kpi-val mono ${(titleSt && titleSt.userPos === 1) ? 'c-green' : 'c-purple'}">${esc(rankVal)}</span>
-            <span class="pd-kpi-sub">${esc(rankSub)}</span>
-          </button>
-        </div>
-        <div style="display:flex;gap:8px;flex-wrap:wrap">
-          <button type="button" class="btn btn-sm" ${mcRunning ? 'disabled' : ''} onclick="runPlanHomeCrossScenarioMc()">
-            ${mcRunning ? '⏳ Menguji lintas lawan...' : (mcData ? '↻ Uji Ulang Lintas Lawan' : '⚡ Uji Lintas Lawan')}
-          </button>
-          <button type="button" class="btn btn-sm" onclick="if(window.LFApp)LFApp.openSavePicker()">📂 Ganti / Perbarui Save</button>
-        </div>
-        ${mcVerdict ? `<div class="pd-verdict-box">${esc(mcVerdict.label)} — ${esc(mcVerdict.reason)}</div>` : ''}
-        <div class="pd-cards-grid">
-          <div class="pd-info-card">
-            <div class="pd-card-head"><span class="pd-card-title">🏋️ Latihan &amp; Skill</span><button type="button" class="pd-card-cta" onclick="goToView('t3','t3-train')">Buka →</button></div>
-            <div class="pd-card-list">${trainRows.length ? trainRows.join('') : '<div class="pd-empty-note">Tidak ada latihan skill mendesak.</div>'}</div>
-          </div>
-          <div class="pd-info-card">
-            <div class="pd-card-head"><span class="pd-card-title">🧾 Skuad &amp; Kontrak</span><button type="button" class="pd-card-cta" onclick="goToView('t3','t3-squad')">Skuad →</button></div>
-            <div class="pd-card-list">${squadRows.length ? squadRows.join('') : '<div class="pd-empty-note">Kontrak dan kedalaman posisi aman.</div>'}</div>
-          </div>
-          <div class="pd-info-card">
-            <div class="pd-card-head"><span class="pd-card-title">🔎 Target Pasar${planMarketMode === 'need' && topHolePos ? ` (${esc(fmtPos(topHolePos))})` : ''}</span><button type="button" class="pd-card-cta" onclick="goToView('t4','t4-exp')">Pasar →</button></div>
-            <div class="pd-mode-switch" role="tablist" aria-label="Mode target pasar">
-              <button type="button" class="pd-mode-btn ${planMarketMode === 'potcap' ? 'is-active' : ''}" onclick="setPlanMarketMode('potcap')">PotCap Murah</button>
-              <button type="button" class="pd-mode-btn ${planMarketMode === 'need' ? 'is-active' : ''}" onclick="setPlanMarketMode('need')">Butuh XI</button>
+      ${(() => {
+        const cashNow = Number(m.budget || 0);
+        const monthlyCost = Math.max(0, Number(cf.monthlyPayroll || cf.estCurrentExpense || estOut || 0));
+        const resMonths = planBudgetMode === 'conservative' ? 6 : (planBudgetMode === 'aggressive' ? 1 : 3);
+        const reserveAmt = Math.round(monthlyCost * resMonths);
+        const spendEst = Math.max(0, Math.round(cashNow - reserveAmt));
+        const modeDesc = planBudgetMode === 'conservative'
+          ? `Cadangan ${resMonths} bln pengeluaran rutin (${fmtM(reserveAmt)})`
+          : (planBudgetMode === 'aggressive'
+            ? `Cadangan minimum ${resMonths} bln (${fmtM(reserveAmt)})`
+            : `Cadangan aman ${resMonths} bln (${fmtM(reserveAmt)})`);
+        return `<div class="v836-budget-box">
+          <div class="flex-between" style="gap:8px;flex-wrap:wrap">
+            <div>
+              <div style="font-size:10.5px;color:var(--muted)">Perkiraan Anggaran Belanja</div>
+              <div class="mono ${spendEst > 0 ? 'c-green' : 'c-amber'}" style="font-size:19px;font-weight:900;margin-top:2px">${fmtM(spendEst)}</div>
             </div>
-            <div class="pd-card-list">${marketRows.length ? marketRows.join('') : `<div class="pd-empty-note">Buka Pasar Global untuk memfilter target.</div>`}</div>
+            <div class="v836-budget-modes" role="tablist" aria-label="Mode cadangan kas">
+              <button type="button" class="${planBudgetMode === 'conservative' ? 'is-active' : ''}" onclick="setPlanBudgetMode('conservative')">Konserv.</button>
+              <button type="button" class="${planBudgetMode === 'normal' ? 'is-active' : ''}" onclick="setPlanBudgetMode('normal')">Normal</button>
+              <button type="button" class="${planBudgetMode === 'aggressive' ? 'is-active' : ''}" onclick="setPlanBudgetMode('aggressive')">Agresif</button>
+            </div>
+          </div>
+          <div style="font-size:10.5px;color:var(--muted);margin-top:4px">${modeDesc} · belum termasuk rencana transfer/kontrak baru.</div>
+        </div>`;
+      })()}
+
+      ${(() => {
+        const soonLoop = loopPlayers.length ? loopPlayers[0].contractDays : null;
+        const soonGold = goldPlayers.length ? goldPlayers[0].contractDays : null;
+        const contractNode = soonLoop !== null
+          ? `<button type="button" class="v836-tl-node is-soon" onclick="openSquadWithFilter('LOOPHOLE')"><div class="w">${soonLoop} Hari</div><div class="d c-red">Loophole (${loopPlayers.length})</div></button>`
+          : (soonGold !== null
+            ? `<button type="button" class="v836-tl-node is-soon" onclick="openSquadWithFilter('GOLDEN')"><div class="w">${soonGold} Hari</div><div class="d c-amber">Golden (${goldPlayers.length})</div></button>`
+            : `<button type="button" class="v836-tl-node" onclick="goToView('t3','t3-squad')"><div class="w">Kontrak</div><div class="d c-green">Aman</div></button>`);
+        const activeSkill = (D.skillAudit && Array.isArray(D.skillAudit.active) && D.skillAudit.active[0]) || null;
+        const trainNode = activeSkill
+          ? `<button type="button" class="v836-tl-node" onclick="goToView('t3','t3-train')"><div class="w">~${activeSkill.weeksLeft ?? '?'} Minggu</div><div class="d">Slot Latihan</div></button>`
+          : `<button type="button" class="v836-tl-node is-soon" onclick="goToView('t3','t3-train')"><div class="w">Sekarang</div><div class="d c-sky">Cek Latihan</div></button>`;
+        const ps = m.preContractStatus || null;
+        const bosNode = ps && ps.open
+          ? `<button type="button" class="v836-tl-node is-soon" onclick="goToView('t4','t4-exp');applyScoutPreset('BOSMAN')"><div class="w">Terbuka</div><div class="d c-green">Bursa Bosman</div></button>`
+          : `<button type="button" class="v836-tl-node" onclick="goToView('t4','t4-exp');applyScoutPreset('BOSMAN')"><div class="w">${ps && ps.daysLeft ? `${ps.daysLeft} Hari` : 'Pantau'}</div><div class="d">Bursa Bosman</div></button>`;
+        const vetCnt = roster.filter(p => p.age >= 31 && !p.loanedFrom).length;
+        const regNode = `<button type="button" class="v836-tl-node" onclick="openSquadWithFilter('DECLINE')"><div class="w">Akhir Musim</div><div class="d">Regresi (${vetCnt})</div></button>`;
+        return `<div class="pd-prio-head"><span>Timeline 1 Musim</span></div><div class="v836-tl-bar">${contractNode}${trainNode}${bosNode}${regNode}</div>`;
+      })()}
+
+      ${(() => {
+        const wlHits = (typeof getWatchlistTriggers === 'function') ? getWatchlistTriggers() : [];
+        if (!wlHits.length) return '';
+        return `<div class="wl-strip">
+          <div class="flex-between" style="gap:6px"><b style="font-size:11.5px">👁 Pemicu Watchlist (${wlHits.length} berubah)</b><button type="button" class="pd-card-cta" onclick="goToView('t4','t4-short')">Lihat →</button></div>
+          <div class="wl-pills">${wlHits.slice(0, 4).map(h => `<button type="button" class="btn btn-sm" style="padding:4px 8px;font-size:10.5px" onclick="openPlayerDrawer('scout','${escJs(h.id)}')"><b>${esc(h.name)}</b> <span class="badge ${h.cls}">${esc(h.msg)}</span></button>`).join('')}</div>
+        </div>`;
+      })()}
+
+      <div class="pd-hero-card">
+        <div style="min-width:0">
+          <div class="pd-hero-kicker">Strategi Utama</div>
+          <div class="pd-hero-form">${esc(fmtForm(st.mainForm))}</div>
+          <span class="pd-style-pill">${esc(st.mainStyle)}</span>
+          <div class="pd-source-line">${esc(st.sourceLabel)}</div>
+          ${mcVerdict ? `<div class="pd-verdict-box">${esc(mcVerdict.label)} — ${esc(mcVerdict.reason)}</div>` : ''}
+          <div class="pd-hero-actions">
+            <button type="button" class="pd-why-btn" onclick="openPlanWhyModal()">Kenapa ini?</button>
+            <button type="button" class="pd-why-btn" ${mcRunning ? 'disabled' : ''} onclick="runPlanHomeCrossScenarioMc()">
+              ${mcRunning ? '⏳ Menguji lintas lawan...' : (mcData ? '↻ Uji Ulang Lintas Lawan' : '⚡ Uji Lintas Lawan')}
+            </button>
           </div>
         </div>
-        ${schedHtml}
-      </div>`;
-  }
+        <div class="pd-pitch-box" title="Skema ${esc(fmtForm(st.mainForm))}">
+          ${renderMiniPitchSvg(st.mainForm)}
+        </div>
+        ${(mcBest || validSectors.length || weakXi.length) ? `
+          <div class="pd-hero-footer">
+            ${mcBest ? `
+              <div class="pd-scenario-strip">
+                <div class="pd-scenario-chip"><span>Kuat</span><b class="mono c-amber">${mcBest.vsStrongWin ?? '-'}%</b></div>
+                <div class="pd-scenario-chip"><span>Sepadan</span><b class="mono c-sky">${mcBest.vsEqualWin ?? '-'}%</b></div>
+                <div class="pd-scenario-chip"><span>Lemah</span><b class="mono c-green">${mcBest.vsWeakWin ?? '-'}%</b></div>
+                <div class="pd-scenario-chip"><span>Kdg / Tdg</span><b class="mono">${mcBest.homeWinPct ?? '-'}% / ${mcBest.awayWinPct ?? '-'}%</b></div>
+              </div>` : ''}
+            ${validSectors.length ? `
+              <div class="pd-sector-row">
+                ${sectorList.map(s => {
+                  const isWeak = minSecVal !== null && s.val > 0 && s.val === minSecVal;
+                  return `<div class="pd-sector-pill ${isWeak ? 'is-weak' : ''}">
+                    <span class="pd-sector-lbl">${s.key}</span>
+                    <span class="pd-sector-val mono">${s.val || '-'}</span>
+                  </div>`;
+                }).join('')}
+              </div>` : ''}
+            ${weakXi.length ? `
+              <div class="pd-weak-row">
+                <span class="pd-weak-label">Titik terlemah XI:</span>
+                ${weakXi.map(p => `
+                  <button type="button" class="pd-weak-chip" onclick="openPlayerDrawer('roster','${escJs(p.id)}')">
+                    <span>${esc(fmtPos(p.slot || p.pos))} · ${esc(p.name)}</span>
+                    <b class="mono">${p.effForce ?? p.force ?? '-'}</b>
+                  </button>`).join('')}
+              </div>` : ''}
+          </div>` : ''}
+      </div>
+
+      <button type="button" class="pd-alt-card" onclick="${mcData ? `openMcWhyModal('${escJs(st.altForm)}')` : "goToView('t3','t3-xi')"}">
+        <div class="pd-alt-left">
+          <div class="pd-alt-ico">◫</div>
+          <div style="min-width:0">
+            <div class="pd-alt-lbl">Formasi Alternatif · ${esc(st.altNote)}</div>
+            <div class="pd-alt-val">${esc(fmtForm(st.altForm))}</div>
+          </div>
+        </div>
+        <span class="pd-chev">›</span>
+      </button>
+
+      <div class="pd-cards-grid">
+        <div class="pd-info-card">
+          <div class="pd-card-head">
+            <span class="pd-card-title">🏋️ Latihan &amp; Skill</span>
+            <button type="button" class="pd-card-cta" onclick="goToView('t3','t3-train')">Buka →</button>
+          </div>
+          <div class="pd-card-list">
+            ${trainRows.length ? trainRows.join('') : '<div class="pd-empty-note">Tidak ada latihan skill mendesak — semua slot terpantau aman.</div>'}
+          </div>
+        </div>
+
+        <div class="pd-info-card">
+          <div class="pd-card-head">
+            <span class="pd-card-title">🧾 Skuad &amp; Kontrak</span>
+            <button type="button" class="pd-card-cta" onclick="goToView('t3','t3-squad')">Skuad →</button>
+          </div>
+          <div class="pd-card-list">
+            ${squadRows.length ? squadRows.join('') : '<div class="pd-empty-note">Kontrak, promosi akademi, dan kedalaman posisi dalam kondisi aman.</div>'}
+          </div>
+        </div>
+
+        <div class="pd-info-card">
+          <div class="pd-card-head">
+            <span class="pd-card-title">🔎 Target Pasar${planMarketMode === 'need' && topHolePos ? ` (${esc(fmtPos(topHolePos))})` : ''}</span>
+            <button type="button" class="pd-card-cta" onclick="goToView('t4','t4-exp')">Pasar →</button>
+          </div>
+          <div class="pd-mode-switch" role="tablist" aria-label="Mode target pasar">
+            <button type="button" class="pd-mode-btn ${planMarketMode === 'potcap' ? 'is-active' : ''}" onclick="setPlanMarketMode('potcap')">PotCap Murah</button>
+            <button type="button" class="pd-mode-btn ${planMarketMode === 'need' ? 'is-active' : ''}" onclick="setPlanMarketMode('need')">Butuh XI</button>
+          </div>
+          <div class="pd-card-list">
+            ${marketRows.length ? marketRows.join('') : `<div class="pd-empty-note">Buka Pasar Global untuk memfilter target · Kas ${fmtM(m.budget)}.</div>`}
+          </div>
+        </div>
+      </div>
+
+      ${schedHtml}
+
+      <div class="pd-quick-grid">
+        <button type="button" class="pd-quick-btn is-primary" onclick="goToView('t3','t3-xi')">
+          <span class="pd-quick-ico">◫</span>
+          <span>Formasi</span>
+        </button>
+        <button type="button" class="pd-quick-btn" onclick="goToView('t4','t4-exp')">
+          <span class="pd-quick-ico">🛒</span>
+          <span>Pasar</span>
+        </button>
+        <button type="button" class="pd-quick-btn" onclick="goToView('t3','t3-squad')">
+          <span class="pd-quick-ico">👥</span>
+          <span>Skuad</span>
+        </button>
+      </div>
+    </div>`;
 }
 
 function renderTab1() {

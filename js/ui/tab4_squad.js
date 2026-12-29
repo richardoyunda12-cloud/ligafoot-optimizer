@@ -401,83 +401,11 @@ function renderRosterActionRadar() {
   </details>`;
 }
 
-function renderCompactSquadView(rows) {
-  const wrap = document.getElementById('t4-compact-wrap');
-  if (!wrap) return;
-  const full = D.roster || [];
-  const curFlt = ((document.getElementById('t4-filter') || {}).value) || 'ALL';
-  const contractCnt = full.filter(p => p.contractDays <= 59 && !p.loanedFrom).length;
-  const qArr = (typeof getTrainQueue === 'function') ? getTrainQueue() : [];
-  const acadCnt = (D.youth || []).length;
-  const btCnt = (D.bTeamRoster || []).length;
-  const skPlan = (typeof getCurrentSkillPlan === 'function') ? getCurrentSkillPlan() : null;
-  const activeSk = (D.skillAudit && Array.isArray(D.skillAudit.active)) ? D.skillAudit.active : [];
-  const recSk = ((skPlan && skPlan.startable && skPlan.startable.primary) || [])[0] || null;
-
-  const trainRows = [];
-  if (activeSk[0]) {
-    trainRows.push(`<div class="mk-train-row"><div><b>1. ${esc(activeSk[0].name)}</b> <span class="c-muted">${fmtPos(activeSk[0].pos)}</span></div><span class="badge b-sky">Target ${esc(fmtSkill(activeSk[0].targetSkill))} · ~${activeSk[0].weeksLeft ?? '?'} mgg</span></div>`);
-  } else if (recSk) {
-    trainRows.push(`<div class="mk-train-row"><div><b>1. ${esc(recSk.playerName)}</b> <span class="c-muted">Slot ${recSk.slotNum}</span></div><span class="badge b-sky">${esc(fmtSkill(recSk.oldSkill) || 'Kosong')} → ${esc(fmtSkill(recSk.newSkill))}</span></div>`);
-  }
-  qArr.slice(0, 2).forEach((q, idx) => {
-    trainRows.push(`<div class="mk-train-row" style="color:var(--muted)"><div><b style="color:var(--text)">${trainRows.length + 1}. ${esc(q.name)}</b> <span class="c-muted">(antrean ${idx + 1})</span></div><span>${esc(fmtPos(q.pos || '-'))}</span></div>`);
-  });
-
-  const posTone = (p) => {
-    const dec = (p.decision && p.decision.label) || p.action || '';
-    if (/jual|evaluasi/i.test(dec) || p.contractDays <= 10) return 'var(--red)';
-    if (/perpanjang|golden/i.test(dec) || p.contractDays <= 59) return 'var(--amber)';
-    if (/inti|simpan|pertahankan/i.test(dec)) return 'var(--green)';
-    return 'var(--sky)';
-  };
-  const compactBadge = (p) => {
-    const dec = (p.decision && p.decision.label) || p.action || 'Pantau';
-    if (p.contractDays <= 59 && !p.loanedFrom) return { txt: 'Perpanjang', cls: 'b-amber' };
-    if (/jual/i.test(dec)) return { txt: 'Evaluasi Jual', cls: 'b-crit' };
-    if (/perpanjang/i.test(dec)) return { txt: 'Perpanjang', cls: 'b-amber' };
-    if (p.top || p.star) return { txt: 'Inti', cls: 'b-info' };
-    return { txt: dec.split(' ')[0].slice(0, 12) || 'Simpan', cls: (p.decision && p.decision.cls) || 'b-good' };
-  };
-
-  const listHtml = rows.slice(0, 25).map(p => {
-    const b = compactBadge(p);
-    const sk = [fmtSkill(p.s1), fmtSkill(p.s2)].filter(Boolean).join('/');
-    return `<button type="button" class="mk-list-item" onclick="openPlayerDrawer('roster','${escJs(p.id)}')">
-      <div class="mk-li-left">
-        <div class="mk-li-ico pos-ico mono" style="color:${posTone(p)}">${esc(fmtPos(p.pos))}</div>
-        <div style="min-width:0">
-          <div class="mk-li-t">${esc(p.name)}</div>
-          <div class="mk-li-s">${p.age}th · F${p.force} → Cap ${p.potCap}${sk ? ` · ${esc(sk)}` : ''}${p.contractDays <= 59 ? ` · ${p.contractDays}h` : ''}</div>
-        </div>
-      </div>
-      <div class="mk-li-r"><span class="badge ${b.cls}">${esc(b.txt)}</span></div>
-    </button>`;
-  }).join('');
-
-  wrap.innerHTML = `<div class="mk-screen">
-    <div class="mk-chips">
-      <button type="button" class="mk-chip ${curFlt === 'ALL' ? 'active' : ''}" onclick="setRosterQuickFilter('ALL')">Semua (${full.length})</button>
-      <button type="button" class="mk-chip ${curFlt === 'GOLDEN' ? 'active' : ''}" onclick="setRosterQuickFilter('GOLDEN')">Kontrak (${contractCnt})</button>
-      <button type="button" class="mk-chip" onclick="goToView('t3','t3-train')">Latihan (${activeSk.length + qArr.length})</button>
-      <button type="button" class="mk-chip" onclick="goToView('t3','t3-acad')">Akademi (${acadCnt})</button>
-      <button type="button" class="mk-chip" onclick="goToView('t3','t3-bteam')">Tim B (${btCnt})</button>
-    </div>
-
-    <div class="mk-sec-lbl"><span>Antrean Latihan Otomatis</span><button type="button" class="pd-card-cta" onclick="goToView('t3','t3-train')">Atur →</button></div>
-    <div class="mk-train-box">${trainRows.length ? trainRows.join('') : '<div class="c-muted" style="font-size:11.5px">Belum ada pemain di antrean — buka menu Latihan untuk menambah.</div>'}</div>
-
-    <div class="mk-sec-lbl"><span>Audit Skuad (Ringkas)</span><span>${rows.length} pemain</span></div>
-    <div class="mk-list">${listHtml || '<div class="c-muted" style="font-size:12px">Tidak ada pemain yang cocok dengan filter ini.</div>'}</div>
-  </div>`;
-}
-
 function renderRosterTable() {
   renderContractTimeline();
   renderRosterActionRadar();
   renderRosterQuickChips();
   const rows = getFilteredRoster();
-  renderCompactSquadView(rows);
 
   const fBadge = document.getElementById('t4-foreign-badge');
   if (fBadge) {
