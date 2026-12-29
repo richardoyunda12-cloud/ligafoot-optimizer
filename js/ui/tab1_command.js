@@ -248,9 +248,15 @@ function renderMiniPitchSvg(formationKey) {
 }
 
 let planMarketMode = 'potcap';
+let planBudgetMode = 'normal'; // 'conservative' | 'normal' | 'aggressive'
 
 function setPlanMarketMode(mode) {
   planMarketMode = mode === 'need' ? 'need' : 'potcap';
+  renderPlanHome();
+}
+
+function setPlanBudgetMode(mode) {
+  planBudgetMode = ['conservative', 'normal', 'aggressive'].includes(mode) ? mode : 'normal';
   renderPlanHome();
 }
 
@@ -753,6 +759,54 @@ function renderPlanHome() {
           <span class="pd-kpi-sub">${esc(rankSub)}</span>
         </button>
       </div>
+
+      ${(() => {
+        const cashNow = Number(m.budget || 0);
+        const monthlyCost = Math.max(0, Number(cf.monthlyPayroll || cf.estCurrentExpense || estOut || 0));
+        const resMonths = planBudgetMode === 'conservative' ? 6 : (planBudgetMode === 'aggressive' ? 1 : 3);
+        const reserveAmt = Math.round(monthlyCost * resMonths);
+        const spendEst = Math.max(0, Math.round(cashNow - reserveAmt));
+        const modeDesc = planBudgetMode === 'conservative'
+          ? `Cadangan ${resMonths} bln pengeluaran rutin (${fmtM(reserveAmt)})`
+          : (planBudgetMode === 'aggressive'
+            ? `Cadangan minimum ${resMonths} bln (${fmtM(reserveAmt)})`
+            : `Cadangan aman ${resMonths} bln (${fmtM(reserveAmt)})`);
+        return `<div class="v836-budget-box">
+          <div class="flex-between" style="gap:8px;flex-wrap:wrap">
+            <div>
+              <div style="font-size:10.5px;color:var(--muted)">Perkiraan Anggaran Belanja</div>
+              <div class="mono ${spendEst > 0 ? 'c-green' : 'c-amber'}" style="font-size:19px;font-weight:900;margin-top:2px">${fmtM(spendEst)}</div>
+            </div>
+            <div class="v836-budget-modes" role="tablist" aria-label="Mode cadangan kas">
+              <button type="button" class="${planBudgetMode === 'conservative' ? 'is-active' : ''}" onclick="setPlanBudgetMode('conservative')">Konserv.</button>
+              <button type="button" class="${planBudgetMode === 'normal' ? 'is-active' : ''}" onclick="setPlanBudgetMode('normal')">Normal</button>
+              <button type="button" class="${planBudgetMode === 'aggressive' ? 'is-active' : ''}" onclick="setPlanBudgetMode('aggressive')">Agresif</button>
+            </div>
+          </div>
+          <div style="font-size:10.5px;color:var(--muted);margin-top:4px">${modeDesc} · belum termasuk rencana transfer/kontrak baru.</div>
+        </div>`;
+      })()}
+
+      ${(() => {
+        const soonLoop = loopPlayers.length ? loopPlayers[0].contractDays : null;
+        const soonGold = goldPlayers.length ? goldPlayers[0].contractDays : null;
+        const contractNode = soonLoop !== null
+          ? `<button type="button" class="v836-tl-node is-soon" onclick="openSquadWithFilter('LOOPHOLE')"><div class="w">${soonLoop} Hari</div><div class="d c-red">Loophole (${loopPlayers.length})</div></button>`
+          : (soonGold !== null
+            ? `<button type="button" class="v836-tl-node is-soon" onclick="openSquadWithFilter('GOLDEN')"><div class="w">${soonGold} Hari</div><div class="d c-amber">Golden (${goldPlayers.length})</div></button>`
+            : `<button type="button" class="v836-tl-node" onclick="goToView('t3','t3-squad')"><div class="w">Kontrak</div><div class="d c-green">Aman</div></button>`);
+        const activeSkill = (D.skillAudit && Array.isArray(D.skillAudit.active) && D.skillAudit.active[0]) || null;
+        const trainNode = activeSkill
+          ? `<button type="button" class="v836-tl-node" onclick="goToView('t3','t3-train')"><div class="w">~${activeSkill.weeksLeft ?? '?'} Minggu</div><div class="d">Slot Latihan</div></button>`
+          : `<button type="button" class="v836-tl-node is-soon" onclick="goToView('t3','t3-train')"><div class="w">Sekarang</div><div class="d c-sky">Cek Latihan</div></button>`;
+        const ps = m.preContractStatus || null;
+        const bosNode = ps && ps.open
+          ? `<button type="button" class="v836-tl-node is-soon" onclick="goToView('t4','t4-exp');applyScoutPreset('BOSMAN')"><div class="w">Terbuka</div><div class="d c-green">Bursa Bosman</div></button>`
+          : `<button type="button" class="v836-tl-node" onclick="goToView('t4','t4-exp');applyScoutPreset('BOSMAN')"><div class="w">${ps && ps.daysLeft ? `${ps.daysLeft} Hari` : 'Pantau'}</div><div class="d">Bursa Bosman</div></button>`;
+        const vetCnt = roster.filter(p => p.age >= 31 && !p.loanedFrom).length;
+        const regNode = `<button type="button" class="v836-tl-node" onclick="openSquadWithFilter('DECLINE')"><div class="w">Akhir Musim</div><div class="d">Regresi (${vetCnt})</div></button>`;
+        return `<div class="pd-prio-head"><span>Timeline 1 Musim</span></div><div class="v836-tl-bar">${contractNode}${trainNode}${bosNode}${regNode}</div>`;
+      })()}
 
       <div class="pd-hero-card">
         <div style="min-width:0">

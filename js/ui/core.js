@@ -367,18 +367,27 @@ function closeGlossary() {
 }
 
 // ==================== NAVIGASI 6-TAB + SUB-TAB, DENSITY & CLIPBOARD (v8.0) ====================
-let activeSubTabs = { t3: 't3-xi', t4: 't4-bp', t5: 't5-ov', t6: 't6-lg' };
+let activeSubTabs = { t3: 't3-xi', t4: 't4-exp', t5: 't5-ov', t6: 't6-lg' };
 let activeMatchIdx = 0;
+
+function resolveNavGroup(tab, sub) {
+  if (tab === 't1') return 'home';
+  if (tab === 't2') return 'form';
+  if (tab === 't3') return (sub === 't3-xi' || !sub) ? 'form' : 'squad';
+  if (tab === 't4') return 'market';
+  return 'more';
+}
 
 function goToView(tab, sub) {
   const validTabs = ['t1', 't2', 't3', 't4', 't5', 't6'];
   const t = validTabs.includes(tab) ? tab : 't1';
   activeTab = t;
-  document.querySelectorAll('.panel').forEach(p => p.classList.toggle('active', p.id === 'panel-' + t));
-  document.querySelectorAll('.tab').forEach(b => b.classList.toggle('active', b.dataset.tab === t));
-  document.querySelectorAll('.bnav-item').forEach(b => b.classList.toggle('active', b.dataset.tab === t));
-
   const targetSub = sub || activeSubTabs[t];
+  const navGroup = resolveNavGroup(t, targetSub);
+  document.querySelectorAll('.panel').forEach(p => p.classList.toggle('active', p.id === 'panel-' + t));
+  document.querySelectorAll('.tab').forEach(b => b.classList.toggle('active', b.dataset.nav ? (b.dataset.nav === navGroup) : (b.dataset.tab === t)));
+  document.querySelectorAll('.bnav-item').forEach(b => b.classList.toggle('active', b.dataset.nav ? (b.dataset.nav === navGroup) : (b.dataset.tab === t)));
+
   if (targetSub) {
     activeSubTabs[t] = targetSub;
     const bar = document.querySelector(`.subtabs[data-group="${t}"]`);

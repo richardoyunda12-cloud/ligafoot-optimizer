@@ -1487,6 +1487,9 @@ function syncScoutQuick(kind, val, useDebounce = false) {
   } else if (kind === 'sort') {
     const el = document.getElementById('s-sort');
     if (el) el.value = val;
+  } else if (kind === 'sort2') {
+    const el = document.getElementById('s-sort2');
+    if (el) el.value = val;
   }
   scoutPageLimit = 30;
   renderScout();
@@ -1501,6 +1504,8 @@ function syncScoutDesktopToMob() {
   if (sf && sfm && sfm.value !== sf.value) sfm.value = sf.value;
   const ss = document.getElementById('s-sort'), ssm = document.getElementById('s-sort-mob');
   if (ss && ssm && ssm.value !== ss.value) ssm.value = ss.value;
+  const ss2 = document.getElementById('s-sort2'), ssm2 = document.getElementById('s-sort2-mob');
+  if (ss2 && ssm2 && ssm2.value !== ss2.value) ssm2.value = ss2.value;
 }
 
 function resetScoutLimitAndRender() {
@@ -1602,7 +1607,8 @@ function applyScoutPreset(preset) {
   setChk('s-only-stack', preset === 'FLIP');
   setChk('s-hide-trap', true);
   setChk('s-only-reach', preset !== 'BOSMAN');
-  setVal('s-sort', preset === 'MONEYBALL' ? 'WINPCT' : (preset === 'FLIP' ? 'ROI' : (preset === 'POT60' ? 'POTCAP' : (preset === 'HOLES' ? 'UPGRADE' : 'SMART'))));
+  setVal('s-sort', preset === 'MONEYBALL' ? 'WINPCT' : (preset === 'FLIP' ? 'ROI' : (preset === 'POT60' ? 'POTCAP' : (preset === 'HOLES' ? 'UPGRADE' : (preset === 'BOSMAN' ? 'POTCAP' : 'SMART')))));
+  setVal('s-sort2', preset === 'FLIP' ? 'PROFIT' : 'CHEAP');
   syncScoutDesktopToMob();
   renderScout();
   showToast('Preset Scout: ' + preset);
@@ -1630,6 +1636,7 @@ function getFilteredScout() {
   const hideTrap = Boolean((document.getElementById('s-hide-trap') || {}).checked);
   const hideInj = Boolean((document.getElementById('s-hide-inj') || {}).checked);
   const sortBy = (document.getElementById('s-sort') || {}).value || 'SMART';
+  const sortBy2 = (document.getElementById('s-sort2') || {}).value || 'CHEAP';
   const holesSet = new Set(D.holePositions || []);
 
   const filtered = [];
@@ -1666,7 +1673,8 @@ function getFilteredScout() {
     filtered.push(item);
   }
 
-  if (sortBy === 'WINPCT' || sortBy === 'WINPERM') {
+  const needWin = (sortBy === 'WINPCT' || sortBy === 'WINPERM' || sortBy2 === 'WINPCT' || sortBy2 === 'WINPERM');
+  if (needWin) {
     const ctx = getBenchmarkMatchContext();
     if (ctx && ctx.base) {
       const fastForms = Array.from(new Set([ctx.base.formation, '3-5-2', '4-2-3-1', '4-3-3']))
@@ -1677,21 +1685,31 @@ function getFilteredScout() {
         it.winImpact = getScoutWinImpact(it, ctx, fastForms);
       }
     }
-    filtered.sort((a, b) => {
-      const wa = a.winImpact ? (sortBy === 'WINPERM' ? a.winImpact.winPerM : a.winImpact.dXPts) : -999;
-      const wb = b.winImpact ? (sortBy === 'WINPERM' ? b.winImpact.winPerM : b.winImpact.dXPts) : -999;
-      return (wb - wa) || (b.upgradeScore - a.upgradeScore);
-    });
-    return filtered;
+  }
+
+  function cmpScoutKey(a, b, key) {
+    if (!key || key === 'NONE') return 0;
+    if (key === 'WINPCT') return (b.winImpact ? b.winImpact.dXPts : -999) - (a.winImpact ? a.winImpact.dXPts : -999);
+    if (key === 'WINPERM') return (b.winImpact ? b.winImpact.winPerM : -999) - (a.winImpact ? a.winImpact.winPerM : -999);
+    if (key === 'UPGRADE') return b.upgradeScore - a.upgradeScore;
+    if (key === 'ROI') return b.roiPct - a.roiPct;
+    if (key === 'PROFIT') return b.estProfit - a.estProfit;
+    if (key === 'CHEAP') return (a.isBosman ? 0 : a.estBuy) - (b.isBosman ? 0 : b.estBuy);
+    if (key === 'FORCE') return b.r[5] - a.r[5];
+    if (key === 'POTCAP') return b.r[7] - a.r[7];
+    if (key === 'AGE_ASC') return (a.r[2] ?? 99) - (b.r[2] ?? 99);
+    if (key === 'STACK') return (b.r[11] ? -1 : Number(b.r[10] || 0)) - (a.r[11] ? -1 : Number(a.r[10] || 0));
+    if (key === 'CONTRACT') return (a.r[15] ?? 9999) - (b.r[15] ?? 9999);
+    return b.smartScore - a.smartScore;
   }
 
   filtered.sort((a, b) => {
-    if (sortBy === 'UPGRADE') return b.upgradeScore - a.upgradeScore;
-    if (sortBy === 'ROI') return b.roiPct - a.roiPct || b.estProfit - a.estProfit;
-    if (sortBy === 'PROFIT') return b.estProfit - a.estProfit;
-    if (sortBy === 'CHEAP') return (a.isBosman ? 0 : a.estBuy) - (b.isBosman ? 0 : b.estBuy) || b.r[5] - a.r[5];
-    if (sortBy === 'FORCE') return b.r[5] - a.r[5] || b.r[7] - a.r[7];
-    if (sortBy === 'POTCAP') return b.r[7] - a.r[7] || b.r[5] - a.r[5];
+    const d1 = cmpScoutKey(a, b, sortBy);
+    if (d1 !== 0) return d1;
+    if (sortBy2 && sortBy2 !== 'NONE' && sortBy2 !== sortBy) {
+      const d2 = cmpScoutKey(a, b, sortBy2);
+      if (d2 !== 0) return d2;
+    }
     return b.smartScore - a.smartScore;
   });
   return filtered;

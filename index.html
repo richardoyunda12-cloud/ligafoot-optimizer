@@ -7,7 +7,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes" />
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
 <meta name="apple-mobile-web-app-title" content="LigaFoot Opt" />
-<title>LigaFoot Optimizer v8.35.2 — Web App &amp; PWA</title>
+<title>LigaFoot Optimizer v8.36.0 — Web App &amp; PWA</title>
 <link rel="manifest" href="manifest.json" />
 <link rel="icon" type="image/png" href="icon-192.png" />
 <link rel="apple-touch-icon" href="icon-192.png" />
@@ -27,7 +27,7 @@
       <div class="brand">
         <div class="brand-ico">⚽</div>
         <div>
-          <h1>LigaFoot Optimizer <span class="c-green">v8.35.2 PWA</span></h1>
+          <h1>LigaFoot Optimizer <span class="c-green">v8.36.0 PWA</span></h1>
           <div class="sub">100% Lokal di HP/Browser • Engine v1.3.0 (OTA 4.0.0 fac5fb1f) • Tanpa Upload</div>
         </div>
       </div>
@@ -210,7 +210,7 @@
         <div class="brand">
           <div class="brand-ico">⚽</div>
           <div>
-            <h1 id="hdr-title">LigaFoot Optimizer v8.35.2</h1>
+            <h1 id="hdr-title">LigaFoot Optimizer v8.36.0</h1>
             <div class="sub" id="hdr-sub">Memuat data...</div>
           </div>
         </div>
@@ -223,18 +223,17 @@
             <div class="top-more-pop">
               <button type="button" class="btn btn-sm" style="width:100%;text-align:left" onclick="openGlossary();document.getElementById('top-more-menu').removeAttribute('open')">📖 Kamus Istilah</button>
               <button type="button" class="btn btn-sm" id="btn-density" style="width:100%;text-align:left" onclick="toggleDensity()">↕️ Mode: Lega</button>
-              <div class="top-more-ver"><span class="badge b-good" id="hdr-badge">v8.35.2 PWA</span></div>
+              <div class="top-more-ver"><span class="badge b-good" id="hdr-badge">v8.36.0 PWA</span></div>
             </div>
           </details>
         </div>
       </div>
       <nav class="tabs" id="nav-tabs">
-        <button class="tab active" data-tab="t1" onclick="goToView('t1')">1. 🏠 Beranda</button>
-        <button class="tab" data-tab="t2" onclick="goToView('t2')">2. ⚔️ War Room</button>
-        <button class="tab" data-tab="t3" onclick="goToView('t3')">3. ⚽ Skuad &amp; Taktik</button>
-        <button class="tab" data-tab="t4" onclick="goToView('t4')">4. 🛒 Transfer &amp; Scout</button>
-        <button class="tab" data-tab="t5" onclick="goToView('t5')">5. 💰 Keuangan &amp; Klub</button>
-        <button class="tab" data-tab="t6" onclick="goToView('t6')">6. 🏆 Liga &amp; Alat</button>
+        <button class="tab active" data-tab="t1" data-nav="home" onclick="goToView('t1')">1. 🏠 Beranda</button>
+        <button class="tab" data-tab="t3" data-nav="form" onclick="goToView('t3','t3-xi')">2. ⚽ Formasi</button>
+        <button class="tab" data-tab="t3" data-nav="squad" onclick="goToView('t3','t3-squad')">3. 👥 Skuad</button>
+        <button class="tab" data-tab="t4" data-nav="market" onclick="goToView('t4','t4-exp')">4. 🛒 Pasar</button>
+        <button class="tab" data-tab="t6" data-nav="more" onclick="goToView('t5','t5-ov')">5. ☰ Lainnya</button>
       </nav>
     </div>
   </header>
@@ -284,6 +283,10 @@
 
   <!-- ==================== TAB 2: WAR ROOM (MATCHDAY FOKUS v8.2.1) ==================== -->
   <section id="panel-t2" class="panel">
+    <div class="v836-seg" role="tablist" aria-label="Mode simulasi formasi">
+      <button type="button" onclick="goToView('t3','t3-xi')">🌐 Semua Lawan</button>
+      <button type="button" class="is-active" onclick="goToView('t2')">⚔️ Lawan Spesifik (War Room)</button>
+    </div>
     <div class="card mb-8">
       <div class="wr-top-head">
         <div>
@@ -354,6 +357,10 @@
 
     <!-- Sub-tab 3A: Lapangan & Dual XI -->
     <div id="sub-t3-xi" class="subpanel active">
+      <div class="v836-seg" role="tablist" aria-label="Mode simulasi formasi">
+        <button type="button" class="is-active" onclick="goToView('t3','t3-xi')">🌐 Semua Lawan</button>
+        <button type="button" onclick="goToView('t2')">⚔️ Lawan Spesifik (War Room)</button>
+      </div>
       <div class="card mb-8">
         <div class="t3-ctrl-bar">
           <div class="t3-ctrl-left">
@@ -573,16 +580,34 @@
           <select id="s-foot-mob" onchange="syncScoutQuick('foot', this.value)">
             <option value="">Kaki: All</option><option value="D">R</option><option value="E">L</option><option value="A">Both</option>
           </select>
-          <select id="s-sort-mob" onchange="syncScoutQuick('sort', this.value)">
-            <option value="SMART">Urut: Pintar</option>
-            <option value="WINPCT">Urut: +Win% Engine</option>
-            <option value="WINPERM">Urut: +Win% / 1M</option>
-            <option value="UPGRADE">Upgrade XI</option>
-            <option value="ROI">Flip ROI %</option>
-            <option value="PROFIT">Profit Max</option>
-            <option value="CHEAP">Termurah</option>
-            <option value="FORCE">Force Max</option>
-            <option value="POTCAP">PotCap Max</option>
+          <select id="s-sort-mob" onchange="syncScoutQuick('sort', this.value)" title="Urutan Utama (Sort 1)">
+            <option value="SMART">1: Pintar</option>
+            <option value="POTCAP">1: PotCap Max</option>
+            <option value="CHEAP">1: Termurah</option>
+            <option value="FORCE">1: Force Max</option>
+            <option value="AGE_ASC">1: Termuda</option>
+            <option value="STACK">1: Stack %</option>
+            <option value="CONTRACT">1: Kontrak Pendek</option>
+            <option value="UPGRADE">1: Upgrade XI</option>
+            <option value="ROI">1: Flip ROI %</option>
+            <option value="PROFIT">1: Profit Max</option>
+            <option value="WINPCT">1: +Win% Engine</option>
+            <option value="WINPERM">1: +Win% / 1M</option>
+          </select>
+          <select id="s-sort2-mob" onchange="syncScoutQuick('sort2', this.value)" title="Urutan Kedua / Tie-Breaker (Sort 2)">
+            <option value="CHEAP">2: Termurah</option>
+            <option value="NONE">2: Tidak Ada</option>
+            <option value="POTCAP">2: PotCap Max</option>
+            <option value="FORCE">2: Force Max</option>
+            <option value="AGE_ASC">2: Termuda</option>
+            <option value="STACK">2: Stack %</option>
+            <option value="CONTRACT">2: Kontrak Pendek</option>
+            <option value="UPGRADE">2: Upgrade XI</option>
+            <option value="ROI">2: Flip ROI %</option>
+            <option value="PROFIT">2: Profit Max</option>
+            <option value="SMART">2: Pintar</option>
+            <option value="WINPCT">2: +Win% Engine</option>
+            <option value="WINPERM">2: +Win% / 1M</option>
           </select>
         </div>
 
@@ -609,16 +634,34 @@
               <select id="s-price-unit" onchange="resetScoutLimitAndRender()">
                 <option value="1000000">M (Juta)</option><option value="1000">K (Ribu)</option><option value="1">Penuh (€)</option>
               </select>
-              <select id="s-sort" onchange="syncScoutDesktopToMob();resetScoutLimitAndRender()">
-                <option value="SMART">Urut: Rekomendasi Pintar</option>
-                <option value="WINPCT">Urut: +Win% Tertinggi (Match Engine)</option>
-                <option value="WINPERM">Urut: +Win% / 1M Terbaik (Moneyball)</option>
-                <option value="UPGRADE">Urut: Upgrade XI (ΔEff)</option>
-                <option value="ROI">Urut: Flip ROI % Tertinggi</option>
-                <option value="PROFIT">Urut: Est. Profit Tertinggi</option>
-                <option value="CHEAP">Urut: Harga Termurah</option>
-                <option value="FORCE">Urut: Force Tertinggi</option>
-                <option value="POTCAP">Urut: PotCap Tertinggi</option>
+              <select id="s-sort" onchange="syncScoutDesktopToMob();resetScoutLimitAndRender()" title="Urutan Utama (Sort 1)">
+                <option value="SMART">Sort 1: Rekomendasi Pintar</option>
+                <option value="POTCAP">Sort 1: PotCap Tertinggi</option>
+                <option value="CHEAP">Sort 1: Harga Termurah</option>
+                <option value="FORCE">Sort 1: Force Tertinggi</option>
+                <option value="AGE_ASC">Sort 1: Usia Termuda</option>
+                <option value="STACK">Sort 1: Skill Stack %</option>
+                <option value="CONTRACT">Sort 1: Kontrak Terpendek</option>
+                <option value="UPGRADE">Sort 1: Upgrade XI (ΔEff)</option>
+                <option value="ROI">Sort 1: Flip ROI % Tertinggi</option>
+                <option value="PROFIT">Sort 1: Est. Profit Tertinggi</option>
+                <option value="WINPCT">Sort 1: +Win% Tertinggi (Engine)</option>
+                <option value="WINPERM">Sort 1: +Win% / 1M (Moneyball)</option>
+              </select>
+              <select id="s-sort2" onchange="syncScoutDesktopToMob();resetScoutLimitAndRender()" title="Urutan Kedua / Pemecah Seri (Sort 2)">
+                <option value="CHEAP">Sort 2: Harga Termurah</option>
+                <option value="NONE">Sort 2: Tidak Ada</option>
+                <option value="POTCAP">Sort 2: PotCap Tertinggi</option>
+                <option value="FORCE">Sort 2: Force Tertinggi</option>
+                <option value="AGE_ASC">Sort 2: Usia Termuda</option>
+                <option value="STACK">Sort 2: Skill Stack %</option>
+                <option value="CONTRACT">Sort 2: Kontrak Terpendek</option>
+                <option value="UPGRADE">Sort 2: Upgrade XI (ΔEff)</option>
+                <option value="ROI">Sort 2: Flip ROI % Tertinggi</option>
+                <option value="PROFIT">Sort 2: Est. Profit Tertinggi</option>
+                <option value="SMART">Sort 2: Rekomendasi Pintar</option>
+                <option value="WINPCT">Sort 2: +Win% Tertinggi (Engine)</option>
+                <option value="WINPERM">Sort 2: +Win% / 1M (Moneyball)</option>
               </select>
             </div>
             <div class="pill-row" style="margin-bottom:4px">
@@ -698,6 +741,10 @@
 
   <!-- ==================== TAB 5: KEUANGAN & KLUB (4 SUB-TAB v8.2.4) ==================== -->
   <section id="panel-t5" class="panel">
+    <div class="v836-seg" role="tablist" aria-label="Menu lainnya">
+      <button type="button" class="is-active" onclick="goToView('t5','t5-ov')">💰 Keuangan &amp; Tiket</button>
+      <button type="button" onclick="goToView('t6','t6-lg')">🏆 Liga, Alat &amp; Drive</button>
+    </div>
     <div class="subtabs" data-group="t5">
       <button type="button" class="subtab active" data-sub="t5-ov" onclick="goToView('t5','t5-ov')">💰 Arus Kas &amp; Komersial</button>
       <button type="button" class="subtab" data-sub="t5-tkt" onclick="goToView('t5','t5-tkt')">🎟️ Tiket &amp; 6 Fase</button>
@@ -809,6 +856,10 @@
 
   <!-- ==================== TAB 6: LIGA, HISTORI & ALAT (3 SUB-TAB v8.2.5) ==================== -->
   <section id="panel-t6" class="panel">
+    <div class="v836-seg" role="tablist" aria-label="Menu lainnya">
+      <button type="button" onclick="goToView('t5','t5-ov')">💰 Keuangan &amp; Tiket</button>
+      <button type="button" class="is-active" onclick="goToView('t6','t6-lg')">🏆 Liga, Alat &amp; Drive</button>
+    </div>
     <div class="subtabs" data-group="t6">
       <button type="button" class="subtab active" data-sub="t6-lg" onclick="goToView('t6','t6-lg')">🏆 Klasemen &amp; Histori</button>
       <button type="button" class="subtab" data-sub="t6-tel" onclick="goToView('t6','t6-tel')">📊 Forensik Laga</button>
@@ -1105,14 +1156,13 @@
 
 <div class="sticky-cart-bar" id="sticky-cart-bar"></div>
 
-  <!-- MOBILE BOTTOM NAVIGATION BAR (Aktif di layar HP <= 768px) -->
+  <!-- MOBILE BOTTOM NAVIGATION BAR (4 Tab Utama + Lainnya) -->
   <nav class="mobile-bnav" aria-label="Navigasi Mobile">
-    <button class="bnav-item active" data-tab="t1" onclick="goToView('t1')"><span class="bnav-ico">🏠</span><span>Beranda</span></button>
-    <button class="bnav-item" data-tab="t2" onclick="goToView('t2')"><span class="bnav-ico">⚔️</span><span>War Room</span></button>
-    <button class="bnav-item" data-tab="t3" onclick="goToView('t3')"><span class="bnav-ico">⚽</span><span>Skuad</span></button>
-    <button class="bnav-item" data-tab="t4" onclick="goToView('t4')"><span class="bnav-ico">🛒</span><span>Scout</span></button>
-    <button class="bnav-item" data-tab="t5" onclick="goToView('t5')"><span class="bnav-ico">💰</span><span>Keuangan</span></button>
-    <button class="bnav-item" data-tab="t6" onclick="goToView('t6')"><span class="bnav-ico">🏆</span><span>Liga</span></button>
+    <button class="bnav-item active" data-tab="t1" data-nav="home" onclick="goToView('t1')"><span class="bnav-ico">🏠</span><span>Beranda</span></button>
+    <button class="bnav-item" data-tab="t3" data-nav="form" onclick="goToView('t3','t3-xi')"><span class="bnav-ico">⚽</span><span>Formasi</span></button>
+    <button class="bnav-item" data-tab="t3" data-nav="squad" onclick="goToView('t3','t3-squad')"><span class="bnav-ico">👥</span><span>Skuad</span></button>
+    <button class="bnav-item" data-tab="t4" data-nav="market" onclick="goToView('t4','t4-exp')"><span class="bnav-ico">🛒</span><span>Pasar</span></button>
+    <button class="bnav-item" data-tab="t6" data-nav="more" onclick="goToView('t5','t5-ov')"><span class="bnav-ico">☰</span><span>Lainnya</span></button>
   </nav>
 </div>
 
