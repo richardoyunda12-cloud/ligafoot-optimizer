@@ -179,6 +179,8 @@ function updateScoutFilterSummary() {
   if (reachEl && !reachEl.checked) tags.push('Termasuk Refuse');
   const boardEl = document.getElementById('s-board-ok');
   if (boardEl && boardEl.checked) tags.push('Lolos Board');
+  const hideBosEl = document.getElementById('s-hide-bosman');
+  if (hideBosEl && hideBosEl.checked) tags.push('Non-Bosman');
   const badgeHtml = tags.length
     ? ` <span class="badge b-good" style="margin-left:4px">${esc(tags.join(' · '))}</span>`
     : '';
@@ -201,6 +203,7 @@ function applyScoutPreset(preset) {
   setChk('s-only-stack', preset === 'FLIP');
   setChk('s-hide-trap', true);
   setChk('s-only-reach', preset !== 'BOSMAN');
+  if (preset === 'BOSMAN') setChk('s-hide-bosman', false);
   setVal('s-sort', preset === 'MONEYBALL' ? 'WINPCT' : (preset === 'FLIP' ? 'ROI' : (preset === 'POT60' ? 'POTCAP' : (preset === 'HOLES' ? 'UPGRADE' : (preset === 'BOSMAN' ? 'POTCAP' : 'SMART')))));
   setVal('s-sort2', preset === 'FLIP' ? 'PROFIT' : 'CHEAP');
   syncScoutDesktopToMob();
@@ -244,6 +247,7 @@ function getFilteredScout() {
   const onlyReach = onlyReachEl ? Boolean(onlyReachEl.checked) : true;
   const onlyAfford = Boolean((document.getElementById('s-afford') || {}).checked);
   const onlyBoardOk = Boolean((document.getElementById('s-board-ok') || {}).checked);
+  const hideBosman = Boolean((document.getElementById('s-hide-bosman') || {}).checked);
   const onlyStack = Boolean((document.getElementById('s-only-stack') || {}).checked);
   const hideTrap = Boolean((document.getElementById('s-hide-trap') || {}).checked);
   const hideInj = Boolean((document.getElementById('s-hide-inj') || {}).checked);
@@ -267,6 +271,7 @@ function getFilteredScout() {
     if (onlyStack && (r[11] === 1 || r[10] < 3.0)) continue;
     if (hideTrap && flags.includes('TRAP')) continue;
     if (hideInj && flags.includes('INJ')) continue;
+    if (hideBosman && scoutPreset !== 'BOSMAN' && scoutPreset !== 'SHORTLIST' && isBosmanTarget(r)) continue;
 
     if (scoutPreset === 'STAR' && r[20] !== 1) continue;
     if (scoutPreset === 'POT60' && (r[7] < 60 || r[2] > 23)) continue;
