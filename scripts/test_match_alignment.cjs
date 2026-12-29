@@ -1,6 +1,6 @@
 ﻿'use strict';
 const assert=require('assert');global.window=global;
-for(const f of ['config','utils','conditions','economy','tactics','quant'])require('../js/engine/'+f+'.js');
+for(const f of ['config','utils','conditions','economy','tactics','tactics_matchup','tactics_training','quant','quant_lances'])require('../js/engine/'+f+'.js');
 const T=LFEngine.tactics,U=LFEngine.utils,C=LFEngine.config,Q=LFEngine.quant;
 const {execute}=require('./fixtures/ota-3.1.0/bytecode_vm.cjs');
 // The AI-fast path uses a separate xG and capped Poisson model.

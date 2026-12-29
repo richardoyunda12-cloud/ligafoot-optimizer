@@ -1,0 +1,420 @@
+/* LigaFoot Optimizer CSS 02 — PWA Shell, Loader, 5-Tab Bottom Nav & Mobile Base */
+/* === v8.0 WEB APP & PWA SHELL + MOBILE BOTTOM NAVIGATION === */
+.app-hidden { display: none !important; }
+.drive-progress {
+  position: fixed;
+  left: 12px;
+  right: 12px;
+  bottom: max(12px, env(safe-area-inset-bottom));
+  z-index: 100;
+  max-width: 520px;
+  margin: 0 auto;
+  padding: 12px 14px;
+  border: 1px solid rgba(16,185,129,.65);
+  border-radius: 12px;
+  background: #10231f;
+  box-shadow: 0 6px 24px rgba(0,0,0,.5);
+  color: #ecfdf5;
+  font-size: 12px;
+}
+.drive-progress .prog-bar-bg { margin-top: 8px; }
+
+/* Loader / Welcome Overlay */
+.loader-screen {
+  min-height: 100vh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px 14px 36px;
+  background:
+    radial-gradient(circle at 18% 12%, rgba(16,185,129,.16), transparent 44%),
+    radial-gradient(circle at 86% 80%, rgba(56,189,248,.12), transparent 44%),
+    var(--bg);
+}
+.loader-card {
+  width: min(560px, 100%);
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: 18px;
+  padding: 22px 20px;
+  box-shadow: 0 18px 48px rgba(0,0,0,.55);
+}
+.drop-zone {
+  position: relative;
+  border: 2px dashed rgba(16,185,129,.52);
+  background: linear-gradient(145deg, rgba(16,185,129,.10), rgba(14,22,33,.92));
+  border-radius: 14px;
+  padding: 22px 16px;
+  text-align: center;
+  cursor: pointer;
+  transition: .16s;
+  margin-top: 14px;
+}
+.drop-zone:hover, .drop-zone.dragover {
+  border-color: var(--sky);
+  background: rgba(56,189,248,.12);
+  transform: translateY(-1px);
+}
+.drop-zone-ico {
+  font-size: 34px;
+  line-height: 1;
+  margin-bottom: 8px;
+}
+.prog-wrap {
+  margin-top: 14px;
+  background: var(--bg2);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 12px;
+}
+.prog-bar-bg {
+  width: 100%;
+  height: 10px;
+  border-radius: 99px;
+  background: var(--card2);
+  overflow: hidden;
+  margin: 8px 0 6px;
+}
+.prog-bar-fill {
+  height: 100%;
+  width: 0%;
+  border-radius: 99px;
+  background: linear-gradient(90deg, #059669, #10b981, #38bdf8);
+  transition: width .18s ease-out;
+}
+.db-status-box {
+  margin-top: 14px;
+  background: var(--bg2);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 11px 12px;
+  font-size: 12px;
+}
+.loader-err {
+  margin-top: 12px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: var(--red-bg);
+  border: 1px solid rgba(239,68,68,.5);
+  color: #fecaca;
+  font-size: 12px;
+}
+
+/* Mobile Bottom Navigation Bar (muncul otomatis di layar <= 768px) */
+.mobile-bnav {
+  display: none;
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 55;
+  background: rgba(7,12,18,.97);
+  backdrop-filter: blur(14px);
+  border-top: 1px solid var(--border);
+  padding: 5px 4px calc(5px + env(safe-area-inset-bottom, 0px));
+  grid-template-columns: repeat(5, 1fr);
+  gap: 2px;
+}
+.bnav-item {
+  cursor: pointer;
+  border: none;
+  background: transparent;
+  color: var(--muted);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  padding: 5px 2px;
+  border-radius: 10px;
+  font-size: 10px;
+  font-weight: 700;
+  transition: .14s;
+  -webkit-tap-highlight-color: transparent;
+}
+.bnav-item .bnav-ico { font-size: 17px; line-height: 1.1; }
+.bnav-item.active {
+  color: #6ee7b7;
+  background: rgba(16,185,129,.14);
+}
+
+/* Penyesuaian Responsif Layar HP Android / iOS */
+@media (max-width: 768px) {
+  .tabs { display: none !important; }
+  .mobile-bnav { display: grid; }
+  .wrap { padding: 0 10px; }
+  .topbar { padding: 8px 0; }
+  .brand h1 { font-size: 14px; }
+  .brand .sub { font-size: 10.5px; }
+  #btn-density, #hdr-badge { display: none; }
+  .g2, .g3, .g4 { grid-template-columns: 1fr; }
+  #t1-kpis { grid-template-columns: repeat(2, 1fr); gap: 8px; }
+  #t1-kpis .kpi-val { font-size: 18px; }
+  .deal-grid { grid-template-columns: 1fr; }
+  .match-selector { grid-template-columns: repeat(2, 1fr); }
+  .h2h-row { grid-template-columns: 34px 40px 1fr 44px 40px; gap: 5px; }
+  .pitch { height: 375px; }
+  .p-node { width: 84px; padding: 3px 4px; }
+  .p-node .pn { font-size: 10.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .p-node .ps { font-size: 10px; }
+  .badge { font-size: 10.5px; }
+  .qchip, .tl-pill { min-height: 34px; display: inline-flex; align-items: center; }
+  .subtabs { overflow-x: auto; flex-wrap: nowrap; scrollbar-width: none; }
+  .subtab { white-space: nowrap; flex-shrink: 0; font-size: 11px; padding: 6px 10px; }
+  main { padding-bottom: 130px; }
+  .sticky-cart-bar {
+    bottom: calc(64px + env(safe-area-inset-bottom, 0px));
+    width: calc(100vw - 16px);
+    padding: 8px 10px;
+  }
+  .toast {
+    bottom: calc(82px + env(safe-area-inset-bottom, 0px));
+    right: 12px;
+    left: 12px;
+    text-align: center;
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+    z-index: 9999;
+  }
+}
+
+.cf-dual-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.drawer-close-btn {
+  width: 34px; height: 34px; min-height: 34px; padding: 0; border-radius: 50%;
+  display: inline-flex; align-items: center; justify-content: center; font-size: 15px; flex-shrink: 0;
+}
+.budget-compact-card {
+  background: var(--bg2); border: 1px solid var(--border); border-radius: 10px; padding: 8px 11px;
+}
+.budget-compact-row {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap;
+}
+.budget-seg { display: inline-flex; gap: 4px; }
+.budget-seg .btn-sm { padding: 4px 8px; font-size: 10.5px; min-height: 30px; }
+.pd-save-hint {
+  font-size: 11px; color: var(--muted); line-height: 1.35;
+  padding: 2px 0 6px !important; background: transparent !important; border: 0 !important; margin: 0 !important;
+}
+.roster-mob-meta { display: none; font-size: 10.5px; margin-top: 2px; line-height: 1.3; }
+.wr-clean-hero {
+  display: flex; align-items: baseline; justify-content: space-between; gap: 8px; flex-wrap: wrap;
+  margin: 6px 0 4px;
+}
+.wr-clean-line {
+  font-size: 11.5px; color: var(--muted); line-height: 1.4; margin-bottom: 6px;
+}
+.wr-clean-line b { color: #e2e8f0; }
+@media (max-width: 768px) {
+  .roster-desk-badges { display: none !important; }
+  .roster-mob-meta { display: block; }
+  #t4-tbl td { padding-top: 7px !important; padding-bottom: 7px !important; }
+  .cf-dual-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
+  .cf-dual-grid > div { padding: 7px 8px !important; font-size: 10.5px !important; line-height: 1.45; }
+}
+/* === v8.1 MOBILE-FIRST UX OVERHAUL (STRICT 360px, TOUCH >=34px, 0 OVERLAP) === */
+html, body {
+  max-width: 100%;
+  overflow-x: clip;
+}
+.card, .grid > *, .tbl-wrap, .hero-match, .deal-card, .alert-item, .aq-item {
+  min-width: 0;
+}
+
+/* Collapsible filter box: selalu terbuka seperti blok biasa di desktop, bisa dilipat di HP */
+.mobile-filter-box { margin-bottom: 10px; }
+.mobile-filter-box > summary {
+  display: none;
+  cursor: pointer;
+  list-style: none;
+  background: var(--bg2);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 8px 12px;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--sky);
+  align-items: center;
+  justify-content: space-between;
+}
+.mobile-filter-box > summary::-webkit-details-marker { display: none; }
+.scout-quick-bar { display: none; }
+
+@media (max-width: 768px) {
+  /* 1. Strict 360px Anti-Overflow di seluruh 17 tampilan */
+  .wrap { padding: 0 10px; max-width: 100vw; overflow-x: clip; }
+  .card { padding: 10px; border-radius: 12px; }
+  .card h2 { font-size: 13px; margin-bottom: 8px; }
+  .g2, .g3, .g4, .g-main-side, .timeline-grid, .shop-kpi-strip {
+    grid-template-columns: minmax(0, 1fr) !important;
+  }
+  #t1-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; gap: 8px; }
+  #t1-kpis .kpi-val { font-size: 17px; }
+  #t1-kpis .kpi-sub { font-size: 10px; }
+  .ticket-4grid, #t6-ticket-sim {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    gap: 8px !important;
+  }
+  .shop-kpi-strip {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    gap: 8px;
+  }
+  .shop-kpi-strip .kpi-val { font-size: 17px; }
+
+  /* Bar Pemilih Laga War Room: swipe horizontal 1 baris rapi (bukan 3 baris panjang!) */
+  .match-selector {
+    display: flex !important;
+    overflow-x: auto;
+    gap: 8px;
+    padding-bottom: 4px;
+    scroll-snap-type: x mandatory;
+    -webkit-overflow-scrolling: touch;
+  }
+  .match-pill {
+    flex: 0 0 170px;
+    min-height: 62px;
+    scroll-snap-align: start;
+  }
+
+  /* Header lebih hemat tinggi di HP */
+  .topbar { padding: 6px 0; gap: 6px; }
+  .brand-ico { width: 32px; height: 32px; font-size: 16px; }
+  .brand h1 { font-size: 13px; }
+  .brand .sub { font-size: 10px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 210px; }
+  .top-actions { width: 100%; justify-content: space-between; gap: 6px; }
+  .top-actions .btn { flex: 1; text-align: center; padding: 7px 8px; min-height: 34px; font-size: 11px; }
+
+  /* Input & select anti-clipping kanan */
+  .input, select {
+    max-width: 100%;
+    min-height: 34px;
+    font-size: 12px;
+  }
+  .pill-row { gap: 6px; margin-bottom: 8px; }
+  .tbl-wrap { max-width: 100%; -webkit-overflow-scrolling: touch; }
+  .hero-match { padding: 11px 12px; gap: 8px; }
+  .hero-match .btn { width: 100%; min-height: 36px; }
+
+  /* 2. Tap Target Ramah Ibu Jari (>= 34px tinggi & lebar!) */
+  .btn, .btn-sm, .star-btn, .subtab {
+    min-height: 34px;
+    min-width: 34px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    touch-action: manipulation;
+  }
+  .btn-sm { padding: 6px 10px; font-size: 11px; }
+  .star-btn { padding: 5px 8px; font-size: 14px; }
+  .subtab { padding: 7px 11px; font-size: 11px; }
+
+  /* 3. Batasi Lebar Kolom Sticky Pertama <= 38% Layar HP + Anti-Crushed 1-Huruf */
+  .tbl-sticky table th:first-child,
+  .tbl-sticky table td:first-child {
+    min-width: 128px;
+    max-width: 148px;
+    width: 136px;
+    white-space: normal;
+    word-break: normal;
+    overflow-wrap: break-word;
+    line-height: 1.25;
+  }
+  .tbl-sticky table td:first-child .badge,
+  .tbl-sticky table td:first-child .micro-tags {
+    font-size: 10px;
+    white-space: nowrap;
+  }
+
+  /* 4. Pitch v2 Dynamic Row-Band Anti-Tabrakan 15 Formasi di 360px (strict 1-line nowrap!) */
+  .pitch {
+    height: 460px;
+  }
+  .p-node {
+    width: 68px;
+    padding: 3px 2px;
+    border-radius: 8px;
+  }
+  .p-node .pn {
+    font-size: 10px;
+    line-height: 1.15;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .p-node .ps {
+    font-size: 10px;
+    line-height: 1.15;
+    letter-spacing: -0.04em;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  /* 5. Perapian Tab 5C Jersey Row agar strict 360px */
+  .jersey-row:not(.jersey-row-v2) {
+    grid-template-columns: 28px minmax(0, 1fr) 74px;
+    gap: 6px;
+    padding: 7px 8px;
+  }
+  .jersey-row .mini-bar-wrap {
+    display: none;
+  }
+
+  /* 6. Kompresi Budget Strip, Subtabs & Filter Scout Mobile -> Tabel Scout muncul di Y < 430px! */
+  main { padding-top: 10px; }
+  .subtabs {
+    margin-bottom: 6px;
+    padding: 4px 16px 4px 6px;
+    gap: 4px;
+    scroll-padding-inline: 16px;
+    -webkit-mask-image: linear-gradient(to right, #000 0, #000 calc(100% - 22px), transparent 100%);
+    mask-image: linear-gradient(to right, #000 0, #000 calc(100% - 22px), transparent 100%);
+  }
+  .budget-strip {
+    padding: 6px 8px;
+    gap: 5px;
+    margin-bottom: 6px;
+  }
+  .budget-strip > div:first-child {
+    display: grid !important;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 3px 6px !important;
+    width: 100%;
+  }
+  .budget-strip > div:first-child > div > div {
+    font-size: 12px !important;
+    line-height: 1.2;
+  }
+  .budget-strip .kpi-lbl { font-size: 10px; }
+  .budget-strip .pill-row {
+    width: 100%;
+    display: grid;
+    grid-template-columns: 1fr auto;
+    gap: 5px;
+  }
+  #sub-t4-exp .glossary-inline { display: none; }
+  .sticky-cart-bar {
+    left: 8px;
+    right: 8px;
+    width: auto;
+    transform: none;
+    bottom: calc(64px + env(safe-area-inset-bottom, 0px));
+    padding: 8px 10px;
+    font-size: 11px;
+  }
+  .mobile-filter-box { margin-bottom: 6px; }
+  .mobile-filter-box > summary { display: flex; padding: 5px 10px; min-height: 34px; }
+  .mobile-filter-box .mobile-filter-body { margin-top: 6px; }
+  .scout-quick-bar {
+    display: flex;
+    gap: 6px;
+    margin-bottom: 6px;
+  }
+  .scout-quick-bar .input { flex: 1; min-width: 0; }
+  .scout-quick-bar select { width: 112px; flex-shrink: 0; }
+
+  /* 7. Rapikan Player Drawer & Modal di 360px */
+  .drawer-panel { width: 95vw; padding: 13px 13px 28px; }
+  .drawer-kv { font-size: 11px; }
+  .aq-item .flex-between { flex-direction: column; align-items: flex-start; gap: 6px; }
+  .aq-item .flex-between .btn-sm { align-self: flex-end; }
+}
+

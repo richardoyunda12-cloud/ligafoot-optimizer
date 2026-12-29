@@ -10,7 +10,10 @@ importScripts(
   '../engine/conditions.js',
   '../engine/economy.js',
   '../engine/tactics.js',
-  '../engine/quant.js'
+  '../engine/tactics_matchup.js',
+  '../engine/tactics_training.js',
+  '../engine/quant.js',
+  '../engine/quant_lances.js'
 );
 
 self.onmessage = function (ev) {

@@ -11,7 +11,7 @@ async function main() {
   const ctx=vm.createContext({console,Worker:SlowWorker,location:{protocol:'https:'},
     setTimeout:(fn,ms)=>{const t={fn,ms};timers.push(t);return t;},clearTimeout:()=>{}});
   ctx.window=ctx;ctx.globalThis=ctx;
-  for(const f of ['config','utils','conditions','economy','tactics','quant'])
+  for(const f of ['config','utils','conditions','economy','tactics', 'tactics_matchup', 'tactics_training','quant', 'quant_lances'])
     vm.runInContext(fs.readFileSync(path.join(repo,'js/engine',f+'.js'),'utf8'),ctx,{filename:f});
   let syncCalls=0;
   ctx.LFEngine.quant.runUniversalFormationMonteCarlo=()=>{syncCalls++;return {source:'ui'};};

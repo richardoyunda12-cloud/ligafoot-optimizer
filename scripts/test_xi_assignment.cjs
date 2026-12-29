@@ -1,6 +1,6 @@
 'use strict';
 const assert=require('assert');global.window=global;
-for(const f of ['config','utils','conditions','tactics'])require('../js/engine/'+f+'.js');
+for(const f of ['config','utils','conditions','tactics','tactics_matchup','tactics_training'])require('../js/engine/'+f+'.js');
 const {tactics:T,config:C}=global.LFEngine;C._activeRealScale=false;
 const positions=['G','LD','ZD','ZE','LE','VOL','MC','MA','PD','ATA','PE'];
 const make=(pos,i)=>({id:'p'+i,pos,force:50,age:25,foot:'D',energy:100,nationality:'ID',s1:'',s2:''});

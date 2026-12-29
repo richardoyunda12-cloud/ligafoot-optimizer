@@ -1,6 +1,6 @@
 'use strict';
 const assert=require('assert'); global.window=global;
-for(const f of ['config','utils','conditions','economy','tactics','quant']) require('../js/engine/'+f+'.js');
+for(const f of ['config','utils','conditions','economy','tactics','tactics_matchup','tactics_training','quant','quant_lances']) require('../js/engine/'+f+'.js');
 const Q=LFEngine.quant,U=LFEngine.utils;
 const pow={GK:40,DEF:40,MID:40,ATK:40,shooterVal:40};
 const team=(id,strength,isUser=false)=>({id,name:id,isUser,fastStrength:strength,powH:pow,powA:pow,pts:0,w:0,gf:0,ga:0});

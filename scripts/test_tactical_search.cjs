@@ -1,6 +1,6 @@
 ﻿'use strict';
 const assert=require('assert'); global.window=global;
-for(const f of ['config','utils','conditions','economy','tactics','quant']) require('../js/engine/'+f+'.js');
+for(const f of ['config','utils','conditions','economy','tactics','tactics_matchup','tactics_training','quant','quant_lances']) require('../js/engine/'+f+'.js');
 const T=LFEngine.tactics,Q=LFEngine.quant,C=LFEngine.config;
 // Wilson bounds contain the observed rate and remain defined at the edges.
 for(const [wins,n] of [[0,100],[50,100],[100,100]]) {

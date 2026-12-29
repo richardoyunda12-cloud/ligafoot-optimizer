@@ -3,7 +3,7 @@ const assert=require('assert'),path=require('path');
 const root=path.join(__dirname,'fixtures/ota-3.1.0');
 const {execute,programs}=require(path.join(root,'bytecode_vm.cjs'));
 global.window=global;
-for(const f of ['config','utils','conditions','tactics','economy','roster','scout','club','quant'])require('../js/engine/'+f+'.js');
+for(const f of ['config','utils','conditions','tactics','tactics_matchup','tactics_training','economy','roster','scout','club_audits','club','quant','quant_lances'])require('../js/engine/'+f+'.js');
 const {utils:U,config:C,tactics:T}=global.LFEngine;
 const arr=(a,b)=>programs[1657].ops.filter(x=>x.address>=a&&x.address<b&&Array.isArray(x.literal)).map(x=>x.literal);
 const v1=arr(0x20c,0x2f6),v2=[...arr(0x302,0x37d),...v1.filter(p=>execute(18222,[p]))];
@@ -19,7 +19,9 @@ assert.strictEqual(score(90,'ZD','E','ZD',2),53);
 assert.strictEqual(score(90,'MC','E','PD',10),53);
 assert(Math.abs(score(90,'ZD','D','ZD',2,{s1:'DES',s2:'VEL'})-56.763)<1e-8);
 assert.strictEqual(score(94,'ZD','D','ZD',2),63);
-assert.strictEqual(score(90,'MC','D','MC',8,{top:true},true),57);
+assert.strictEqual(score(90,'MC','D','MC',8,{star:true},true),57);
+assert.strictEqual(score(90,'MC','D','MC',8,{top:true},true),59); // OTA 4.0.0 #24089: top 1.05 (rep<=3) / 1.10 (rep>3)
+assert.strictEqual(score(90,'MC','D','MC',8,{top:true,clubId:'ai',clubRep:80},true),61); // repLevel=4 -> 1.10
 assert.strictEqual(score(90,'MC','D','MC',8,{coachBond:'idol'},true),58);
 const constants=require(path.join(root,'match_constants.json'));
 // RES affects energy drain, not the current-energy multiplier (#21300).
@@ -45,7 +47,7 @@ for(const [raw,rule,slot,pos] of [[2,1,'LD','LD'],[9,5,'LE','LE'],[3,2,'ZD','ZD'
   }
 }
 for(const cv of [1,2])for(const force of [35,50,70,80,90,94])for(const human of [false,true])
-for(const extra of [{},{top:true},{star:true},{coachBond:'idol',cb:'i'},{fineSlump:.13},{mood:'unhappy'},{top:true,fineSlump:.13,mood:'unhappy',coachBond:'idol',cb:'i'}]) {
+for(const extra of [{},{star:true},{coachBond:'idol',cb:'i'},{fineSlump:.13},{mood:'unhappy'},{star:true,fineSlump:.13,mood:'unhappy',coachBond:'idol',cb:'i'}]) {
   C._activeFieldCurve=cv;
   imported[1][4].fieldForce=v=>U.fieldForce(v,true,cv);
   const player={id:'p',force,position:'MC',pos:'MC',foot:'D',clubId:'ai',clubRep:60,skill1:'',skill2:'',s1:'',s2:'',energy:100,...extra};

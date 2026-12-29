@@ -7,11 +7,15 @@
 <meta name="apple-mobile-web-app-capable" content="yes" />
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
 <meta name="apple-mobile-web-app-title" content="LigaFoot Opt" />
-<title>LigaFoot Optimizer v8.37.0 — Web App &amp; PWA</title>
+<title>LigaFoot Optimizer v8.38.0 — Web App &amp; PWA</title>
 <link rel="manifest" href="manifest.json" />
 <link rel="icon" type="image/png" href="icon-192.png" />
 <link rel="apple-touch-icon" href="icon-192.png" />
-<link rel="stylesheet" href="styles.css" />
+<link rel="stylesheet" href="css/01_base_components.css" />
+<link rel="stylesheet" href="css/02_shell_mobile.css" />
+<link rel="stylesheet" href="css/03_tabs_overview.css" />
+<link rel="stylesheet" href="css/04_tabs_data.css" />
+<link rel="stylesheet" href="css/05_pitch_dark_v83.css" />
 </head>
 <body>
 
@@ -27,7 +31,7 @@
       <div class="brand">
         <div class="brand-ico">⚽</div>
         <div>
-          <h1>LigaFoot Optimizer <span class="c-green">v8.37.0 PWA</span></h1>
+          <h1>LigaFoot Optimizer <span class="c-green">v8.38.0 PWA</span></h1>
           <div class="sub">100% Lokal di HP/Browser • Engine v1.3.0 (OTA 4.0.0 fac5fb1f) • Tanpa Upload</div>
         </div>
       </div>
@@ -210,7 +214,7 @@
         <div class="brand">
           <div class="brand-ico">⚽</div>
           <div>
-            <h1 id="hdr-title">LigaFoot Optimizer v8.37.0</h1>
+            <h1 id="hdr-title">LigaFoot Optimizer v8.38.0</h1>
             <div class="sub" id="hdr-sub">Memuat data...</div>
           </div>
         </div>
@@ -223,7 +227,7 @@
             <div class="top-more-pop">
               <button type="button" class="btn btn-sm" style="width:100%;text-align:left" onclick="openGlossary();document.getElementById('top-more-menu').removeAttribute('open')">📖 Kamus Istilah</button>
               <button type="button" class="btn btn-sm" id="btn-density" style="width:100%;text-align:left" onclick="toggleDensity()">↕️ Mode: Lega</button>
-              <div class="top-more-ver"><span class="badge b-good" id="hdr-badge">v8.37.0 PWA</span></div>
+              <div class="top-more-ver"><span class="badge b-good" id="hdr-badge">v8.38.0 PWA</span></div>
             </div>
           </details>
         </div>
@@ -1196,10 +1200,14 @@
 <script src="js/engine/conditions.js"></script>
 <script src="js/engine/economy.js"></script>
 <script src="js/engine/tactics.js"></script>
+<script src="js/engine/tactics_matchup.js"></script>
+<script src="js/engine/tactics_training.js"></script>
 <script src="js/engine/roster.js"></script>
 <script src="js/engine/scout.js"></script>
+<script src="js/engine/club_audits.js"></script>
 <script src="js/engine/club.js"></script>
 <script src="js/engine/quant.js"></script>
+<script src="js/engine/quant_lances.js"></script>
 <script src="js/storage.js"></script>
 
 <!-- 2. Bootstrap Awal Global `D` Sebelum Modul UI Dimuat -->
@@ -1219,6 +1227,8 @@
 <script src="js/ui/tab4_squad.js"></script>
 <script src="js/ui/tab5_academy.js"></script>
 <script src="js/ui/tab6_finance.js"></script>
+<script src="js/ui/tab7_scout_data.js"></script>
+<script src="js/ui/tab7_scout_blueprint.js"></script>
 <script src="js/ui/tab7_scout.js"></script>
 <script src="js/ui/tab8_tools.js"></script>
 

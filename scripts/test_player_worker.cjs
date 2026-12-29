@@ -2,7 +2,7 @@
 const assert=require('assert'),fs=require('fs'),path=require('path'),vm=require('vm');
 const repo=path.resolve(__dirname,'..');
 global.window=global;
-for(const f of ['config','utils','conditions','economy','tactics','quant'])require(path.join(repo,'js/engine',f+'.js'));
+for(const f of ['config','utils','conditions','economy','tactics','tactics_matchup','tactics_training','quant','quant_lances'])require(path.join(repo,'js/engine',f+'.js'));
 const positions=['G','LD','ZD','ZE','LE','VOL','MC','MA','PD','ATA','PE'];
 const roster=positions.map((pos,i)=>({id:'p'+i,name:'p'+i,pos,force:80,age:27,foot:'D',energy:100,nationality:'ID',s1:'',s2:'',potCap:80,ent:[40],rx:0}));
 const gem={id:'gem',name:'gem',pos:'ATA',force:60,potCap:85,age:18,foot:'D',energy:100,nationality:'ID',s1:'FIN',s2:'',marketValue:1000};

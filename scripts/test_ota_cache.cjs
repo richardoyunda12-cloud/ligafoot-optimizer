@@ -7,7 +7,7 @@ async function main() {
   const events = {}, calls = [], deleted = [];
   let failInstall = true;
   const cache = {
-    add: url => failInstall && url === './styles.css' ? Promise.reject(new Error('missing shell')) : Promise.resolve(),
+    add: url => failInstall && url === './css/01_base_components.css' ? Promise.reject(new Error('missing shell')) : Promise.resolve(),
     match: url => { calls.push(String(url)); return Promise.resolve(null); },
     put: () => Promise.resolve(),
   };

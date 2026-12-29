@@ -1,7 +1,7 @@
 'use strict';
 const assert = require('assert');
 global.window = global;
-for (const f of ['config', 'utils', 'conditions', 'economy', 'tactics', 'roster', 'scout']) {
+for (const f of ['config', 'utils', 'conditions', 'economy', 'tactics', 'tactics_matchup', 'tactics_training', 'roster', 'scout']) {
   require('../js/engine/' + f + '.js');
 }
 

@@ -1,6 +1,6 @@
 ﻿'use strict';
 const assert=require('assert');global.window=global;
-for(const f of ['config','utils','conditions','economy','tactics','roster','scout'])require('../js/engine/'+f+'.js');
+for(const f of ['config','utils','conditions','economy','tactics','tactics_matchup','tactics_training','roster','scout'])require('../js/engine/'+f+'.js');
 const S=LFEngine.scout;
 const forces=[90,89,88,87,86,85,84,84,84,83,82,80];
 const roster=forces.map((force,i)=>({id:'p'+String(i).padStart(2,'0'),force,age:i===10?24:23}));

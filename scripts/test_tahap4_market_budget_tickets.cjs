@@ -3,7 +3,7 @@ const assert = require('assert');
 const path = require('path');
 
 global.window = global;
-for (const f of ['config', 'utils', 'conditions', 'tactics', 'economy', 'roster', 'scout']) {
+for (const f of ['config', 'utils', 'conditions', 'tactics', 'tactics_matchup', 'tactics_training', 'economy', 'roster', 'scout']) {
   require(path.join(__dirname, '..', 'js', 'engine', f + '.js'));
 }
 

@@ -1,7 +1,7 @@
 'use strict';
 const assert = require('assert');
 global.window = global;
-for (const f of ['config', 'utils', 'conditions', 'economy', 'tactics', 'roster', 'scout']) require('../js/engine/' + f + '.js');
+for (const f of ['config', 'utils', 'conditions', 'economy', 'tactics','tactics_matchup','tactics_training', 'roster', 'scout']) require('../js/engine/' + f + '.js');
 const { execute } = require('./fixtures/ota-01a276dd-tickets/bytecode_vm.cjs');
 const { config: C, economy: E } = LFEngine;
 const keys = ['geral', 'arquibancada', 'cadeiras', 'camarotes'];

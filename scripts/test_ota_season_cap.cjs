@@ -1,7 +1,7 @@
 'use strict';
 const assert = require('assert');
 global.window = global;
-for (const f of ['config','utils','conditions','tactics','economy','roster']) require('../js/engine/' + f + '.js');
+for (const f of ['config','utils','conditions','tactics','tactics_matchup','tactics_training','economy','roster']) require('../js/engine/' + f + '.js');
 const calc = LFEngine.roster.projectSeasonPotCap;
 const base = { age: 23, force: 90, potCap: 96, gamesPlayed: 15, ratingByComp: { league: [105, 15] } };
 const p = x => calc({...base,...x}, true, 2);

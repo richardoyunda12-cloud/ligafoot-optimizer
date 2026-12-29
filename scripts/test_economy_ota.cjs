@@ -1,6 +1,6 @@
 'use strict';
 const assert=require('assert');global.window=global;
-for(const f of ['config','utils','conditions','economy','tactics','quant'])require('../js/engine/'+f+'.js');
+for(const f of ['config','utils','conditions','economy','tactics','tactics_matchup','tactics_training','quant','quant_lances'])require('../js/engine/'+f+'.js');
 const {execute}=require('./fixtures/ota-3.1.0/bytecode_vm.cjs');
 const U=LFEngine.utils,C=LFEngine.config;
 // Compare the complete OTA monthly salary path over positions, ages and clubs.
@@ -194,7 +194,7 @@ const vm=require('vm'),fs=require('fs'),path=require('path');
 const bos=scout('BOSMAN',1000001),direct=scout('',1000001);direct[19]='direct';
 const ui=vm.createContext({D:{meta:{country:'ID',budget:2000000},roster:[]},cartIn:{target:bos,direct},cartInBosman:{target:true},cartOut:{},cartBIn:{},LFEngine:global.LFEngine});
 ui.window=ui;ui.globalThis=ui;
-vm.runInContext(fs.readFileSync(path.join(__dirname,'../js/ui/tab7_scout.js'),'utf8'),ui);
+for (const sf of ['tab7_scout_data.js','tab7_scout_blueprint.js','tab7_scout.js']) vm.runInContext(fs.readFileSync(path.join(__dirname,'../js/ui',sf),'utf8'),ui);
 const cart=ui.getCartMetrics();
 assert.equal(cart.pendingBosman.length,1);assert.equal(cart.immediateIn.length,1);
 assert.equal(cart.inCount,1);assert.equal(cart.cashOut,1000001);

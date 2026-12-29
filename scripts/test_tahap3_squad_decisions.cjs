@@ -5,7 +5,7 @@ const path = require('path');
 const zlib = require('zlib');
 
 global.window = global;
-for (const f of ['config', 'utils', 'conditions', 'tactics', 'economy', 'roster', 'scout', 'club']) {
+for (const f of ['config', 'utils', 'conditions', 'tactics', 'tactics_matchup', 'tactics_training', 'economy', 'roster', 'scout', 'club_audits','club']) {
   require(path.join(__dirname, '..', 'js', 'engine', f + '.js'));
 }
 
