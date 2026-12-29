@@ -702,7 +702,7 @@
     prize: 'Hadiah Kompetisi',
     sales: 'Penjualan Pemain',
     shop: 'Club Shop (Jersey)',
-    members: 'Iuran Member (Sócio)',
+    members: 'Iuran Member (Membership)',
     naming: 'Naming Rights Stadion',
     ads: 'Papan Iklan Stadion (Ads)',
     fines: 'Denda Pemain',
@@ -715,7 +715,7 @@
     loanInterest: 'Bunga Pinjaman Bank',
     interest: 'Bunga & Cicilan Bank',
     youthCoach: 'Pelatih Akademi',
-    misc: 'Biaya Lain-lain (Olheiro / Akademi)',
+    misc: 'Biaya Lain-lain (Scout / Akademi)',
   };
 
   function parseStatementRow(row) {

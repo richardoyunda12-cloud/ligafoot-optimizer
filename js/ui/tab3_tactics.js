@@ -786,7 +786,7 @@ function renderTab3Pitch() {
     const foreignBanner = res.foreignRuleScope === 'nationality-cap-approximation'
       ? '<div class="alert-item mb-8"><span class="badge b-warn">ATURAN ASING PERLU DICEK</span><div>Kuota memakai pendekatan nasionalitas. Pengecualian kompetisi dan kewarganegaraan kedua belum dipastikan.</div></div>' : '';
     const validityBanner = res.valid === false
-      ? `<div class="alert-item CRITICAL mb-8"><span class="badge b-crit">XI BELUM LENGKAP</span><div>Slot kosong: ${esc((res.missingSlots || []).map(x => x.slot).join(', '))}. Periksa kiper, ketersediaan dan kuota.</div></div>`
+      ? `<div class="alert-item CRITICAL mb-8"><span class="badge b-crit">XI BELUM LENGKAP</span><div>Slot kosong: ${esc((res.missingSlots || []).map(x => fmtPos(x.slot)).join(', '))}. Periksa kiper, ketersediaan dan kuota.</div></div>`
       : '';
     const bugBanner = res.hasFormationBug && res.formationBugInfo
       ? `<div class="alert-item CRITICAL mb-8"><span class="badge b-crit">BUG 3-4-3 (#34992)</span><div style="font-size:11px"><b>${esc(res.formationBugInfo.title)}:</b> ${esc(res.formationBugInfo.desc)}</div></div>`

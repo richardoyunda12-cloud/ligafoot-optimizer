@@ -733,7 +733,7 @@
   const CT_MILESTONES = [
     { level: 1, slots: 3, perk: 'Dasar (3 slot latihan khusus)' },
     { level: 2, slots: 3, perk: 'Pertumbuhan Pemain Muda +1.5% (usia ≤23 thn)' },
-    { level: 3, slots: 4, perk: '+1 Slot Latihan (total 4) & Diskon Biaya Olheiro da Base 0.75x (-25%)' },
+    { level: 3, slots: 4, perk: '+1 Slot Latihan (total 4) & Diskon Biaya Scout Akademi 0.75x (-25%)' },
     { level: 4, slots: 4, perk: 'Pertumbuhan Seluruh Skuad +1.0%' },
     { level: 5, slots: 5, perk: '+1 Slot Latihan (total 5) & Regresi Veteran melambat 0.80x (-20%)' },
     { level: 6, slots: 5, perk: 'Junior Boost Akademi (+1 kualitas batch tahunan)' },

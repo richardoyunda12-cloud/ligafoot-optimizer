@@ -1156,7 +1156,7 @@
 
     const footHoles = holes.filter(h => h.kind === 'FOOT_HOLE');
     if (footHoles.length) {
-      add('HIGH', 'Lubang Fullback', `Lubang kaki dominan Fullback di: ${footHoles.map(h => h.pos).join(', ')}!`,
+      add('HIGH', 'Lubang Fullback', `Lubang kaki dominan Fullback di: ${footHoles.map(h => U.posEn(h.pos)).join(', ')}!`,
         'Penalti wrongFoot (-5%) aktif di RB/LB & Wingback. Cari pengganti di Akademi atau Auto-Scout.');
     }
 
@@ -3188,7 +3188,7 @@
     const data = {
       cfg: C.getClientConfig(),
       meta: {
-        version: 'v8.35.1 Web PWA (Engine v1.3.0 • OTA 4.0.0 fac5fb1f)',
+        version: 'v8.35.2 Web PWA (Engine v1.3.0 • OTA 4.0.0 fac5fb1f)',
         realScale: isRealScale,
         fieldCurve: C._activeFieldCurve,
         foreignLimitsOff,

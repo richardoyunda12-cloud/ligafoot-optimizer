@@ -3374,11 +3374,11 @@
           count: naturalPlayers.length,
           needed: minStarter,
           bestForce,
-          desc: `Natural ${U.posEn(posCode)} ${naturalPlayers.length}/${minStarter}, tertutup ${compatPlayers.length} pemain kompatibel (${Array.from(compatSet).join('/')})`,
+          desc: `Natural ${U.posEn(posCode)} ${naturalPlayers.length}/${minStarter}, tertutup ${compatPlayers.length} pemain kompatibel (${Array.from(compatSet).map(c => U.posEn(c)).join('/')})`,
         });
         holePositions.add(posCode);
       } else if ((posCode === 'LD' || posCode === 'LE') && footValid.length < minStarter) {
-        const reqFoot = posCode === 'LD' ? 'Kanan (D)' : 'Kiri (E)';
+        const reqFoot = posCode === 'LD' ? 'Kanan (R)' : 'Kiri (L)';
         holes.push({
           pos: posCode,
           posEn: U.posEn(posCode),

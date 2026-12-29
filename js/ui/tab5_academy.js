@@ -198,11 +198,11 @@ function renderTab5() {
     }).join('') : '<tr><td colspan="7" class="c-muted">Tidak ada kandidat.</td></tr>';
 
     const hdrTitle = isRivalAcad
-      ? '🎓 Radar Olheiro da Base — Bajak Akademi Junior Rival (#25335)'
+      ? '🎓 Radar Scout Akademi — Bajak Akademi Junior Rival (#25335)'
       : '🎓 Radar Prospek U-21 Rival (#25091)';
     const hdrSub = isRivalAcad
       ? `Pemain akademi <code>youthPlayers</code> klub rival ★≥6 (harga 3.5x–8.0x MV + floor divisi/bintang; bisa DP 25% + cicilan 6/12/24 bln; tanpa kuota musim &amp; tanpa diskon CT). ${instBadge}`
-      : `Pemain senior U-21 klub AI dengan margin tumbuh ≥10 (valuasi Olheiro ~2.0x MV; bisa tunai/cicil DP 25%). ${instBadge}`;
+      : `Pemain senior U-21 klub AI dengan margin tumbuh ≥10 (valuasi Scout ~2.0x MV; bisa tunai/cicil DP 25%). ${instBadge}`;
 
     ysBox.innerHTML = rawRival.length ? `
       <div style="border-top:1px solid var(--border);padding-top:12px">
