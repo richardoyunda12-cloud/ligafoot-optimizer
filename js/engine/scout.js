@@ -684,10 +684,21 @@
       return _scoreOut;
     }
 
+    const userIsWomen = /^fc-(fm|cbf)/i.test(String(userId || ''))
+      || (Array.isArray(uTeam.playerIds) && uTeam.playerIds.some(id => /^fp-/i.test(String(id || ''))));
+    const isUnresolvedRawId = (p) => {
+      if (!p) return true;
+      const nm = String(p.name || '').trim();
+      const pid = String(p.id || '').trim();
+      return !nm || (nm === pid && /^(fp|pl|jr)-/i.test(pid));
+    };
+
     // 1. Free Agents
     for (const fp of (save.freePlayers || [])) {
       if (!fp || typeof fp !== 'object') continue;
+      if (!userIsWomen && /^fp-/i.test(String(fp.id || ''))) continue;
       const p = R.buildPlayerRecord(fp, staticPlayers, false, 'FREE', 'Free Agent', '');
+      if (isUnresolvedRawId(p)) continue;
       if (p.force < Math.max(20, userAvgForce - 16)) continue;
 
       const pol = T.userBuyPolicy(p, p.nationality, userCountry, 0, userLevel, userRep, userDiv, null, 3, true, userExtra);
@@ -726,6 +737,7 @@
     // 2. AI Clubs
     for (const [cid, cobj] of Object.entries(compactTeams)) {
       if (cid === userId || cid === ownBId || !cobj || typeof cobj !== 'object') continue;
+      if (!userIsWomen && /^fc-(fm|cbf)/i.test(String(cid || ''))) continue;
       const rawCm = clubsMeta ? clubsMeta[cid] : null;
       const isArrCm = Array.isArray(rawCm);
       const cname = (isArrCm ? rawCm[0] : (rawCm && rawCm.name)) || cobj.name || cid;
@@ -780,6 +792,7 @@
       };
 
       for (const p of cRoster) {
+        if (isUnresolvedRawId(p)) continue;
         const isUnh = Boolean(cMoods[p.id] && cMoods[p.id].mood === 'unhappy');
         const isScarce = (posStock[p.pos] || 0) <= 2;
         const pRankInClub = cRankMap.get(p.id) || 99;
