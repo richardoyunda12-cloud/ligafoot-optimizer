@@ -211,6 +211,13 @@ function applyScoutPreset(preset) {
   showToast('Preset Scout: ' + preset);
 }
 
+function onToggleHideBosman(checked) {
+  if (checked && scoutPreset === 'BOSMAN') {
+    scoutPreset = 'ALL';
+  }
+  resetScoutLimitAndRender();
+}
+
 function openScoutBoardSafe() {
   scoutPreset = 'ALL';
   scoutPageLimit = 30;
@@ -271,7 +278,7 @@ function getFilteredScout() {
     if (onlyStack && (r[11] === 1 || r[10] < 3.0)) continue;
     if (hideTrap && flags.includes('TRAP')) continue;
     if (hideInj && flags.includes('INJ')) continue;
-    if (hideBosman && scoutPreset !== 'BOSMAN' && scoutPreset !== 'SHORTLIST' && isBosmanTarget(r)) continue;
+    if (hideBosman && (isBosmanTarget(r) || flags.includes('BOSMAN'))) continue;
 
     if (scoutPreset === 'STAR' && r[20] !== 1) continue;
     if (scoutPreset === 'POT60' && (r[7] < 60 || r[2] > 23)) continue;

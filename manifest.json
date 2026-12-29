@@ -1,7 +1,7 @@
 {
-  "name": "LigaFoot Optimizer v8.38.4",
+  "name": "LigaFoot Optimizer v8.38.5",
   "short_name": "LigaFoot Opt",
-  "description": "Optimizer 360° LigaFoot Manager v8.38.4 (War Room, Best XI, Auto-Scout Dual Sort, Dynamic Board Guard, & Ekonomi OTA 4.0.0) — 100% lokal & offline di HP.",
+  "description": "Optimizer 360° LigaFoot Manager v8.38.5 (War Room, Best XI, Auto-Scout Dual Sort, Dynamic Board Guard, & Ekonomi OTA 4.0.0) — 100% lokal & offline di HP.",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
