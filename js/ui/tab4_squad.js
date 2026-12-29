@@ -496,6 +496,45 @@ function renderRosterTable() {
   syncTableAllColsClass('t4-tbl');
 }
 
+function getTrainQueueKey() {
+  const uid = (D && D.meta && D.meta.userId) ? D.meta.userId : 'default';
+  return 'lf_train_queue_v1_' + uid;
+}
+function getTrainQueue() {
+  try {
+    const raw = JSON.parse(localStorage.getItem(getTrainQueueKey()) || '[]');
+    return Array.isArray(raw) ? raw : [];
+  } catch { return []; }
+}
+function saveTrainQueue(arr) {
+  try { localStorage.setItem(getTrainQueueKey(), JSON.stringify((arr || []).slice(0, 6))); } catch {}
+}
+function addToTrainQueue(pid, name, pos) {
+  if (!pid) return;
+  const q = getTrainQueue();
+  if (q.some(x => x.id === pid)) { showToast('Sudah ada di Antrean Latihan.'); return; }
+  if (q.length >= 6) { showToast('Antrean maksimal 6 pemain.'); return; }
+  q.push({ id: pid, name: name || 'Pemain', pos: pos || '' });
+  saveTrainQueue(q);
+  renderTrainingAudit();
+  if (typeof renderPlanHome === 'function') { try { renderPlanHome(); } catch (_) {} }
+  showToast(`📋 Masuk antrean #${q.length}: ${name || 'Pemain'}`);
+}
+function removeFromTrainQueue(pid) {
+  saveTrainQueue(getTrainQueue().filter(x => x.id !== pid));
+  renderTrainingAudit();
+  if (typeof renderPlanHome === 'function') { try { renderPlanHome(); } catch (_) {} }
+}
+function moveTrainQueue(idx, dir) {
+  const q = getTrainQueue();
+  const nxt = idx + dir;
+  if (idx < 0 || nxt < 0 || nxt >= q.length) return;
+  const tmp = q[idx]; q[idx] = q[nxt]; q[nxt] = tmp;
+  saveTrainQueue(q);
+  renderTrainingAudit();
+  if (typeof renderPlanHome === 'function') { try { renderPlanHome(); } catch (_) {} }
+}
+
 function renderTrainingAudit() {
   const tr = D.trainAudit;
   const el = document.getElementById('t4-training');
@@ -560,12 +599,14 @@ function renderTrainingAudit() {
       : (x.seasonPotCap && x.seasonPotCap.status === 'insufficient_data'
         ? ` · Rating ${x.seasonPotCap.games}/15 laga, ${x.seasonPotCap.ratingCount}/15 rtg`
         : (x.seasonPotCap && x.seasonPotCap.status === 'missing_data' ? ' · Data rating belum cukup' : ''));
+    const tqHas = Boolean(resolvedId && getTrainQueue().some(q => q.id === resolvedId));
     return `<div class="alert-item" style="cursor:pointer;margin-bottom:6px;border-color:${isAct ? 'rgba(16,185,129,.45)' : (isTopSlot ? 'rgba(56,189,248,.45)' : 'var(--border)')}" ${resolvedId ? `onclick="openPlayerDrawer('roster','${escJs(resolvedId)}')"` : ''}>
       <span class="badge ${badgeCls}">${badgeTxt}</span>
       <div style="flex:1;min-width:0">
         <b>${esc(x.name)}</b> <span class="c-muted">(${fmtPos(x.pos)} ${x.age}th)</span> · <span class="mono c-green"><b>${x.force}→${x.potCap} (+${x.gap})</b></span> ${stTag}
         <div class="c-muted" style="font-size:11px;margin-top:2px">Growth <b class="mono">${gf >= 0 ? '+' : ''}${Number(gf).toFixed(2)}</b>${reqGf > 1 ? `/${reqGf.toFixed(2)}` : ''}${isNearUp ? ' 🔥 sebentar lagi +1F!' : ''}${spProjLine}</div>
       </div>
+      ${(!isAct && resolvedId) ? `<button type="button" class="btn btn-sm ${tqHas ? 'btn-sky' : ''}" onclick="event.stopPropagation();${tqHas ? `removeFromTrainQueue('${escJs(resolvedId)}')` : `addToTrainQueue('${escJs(resolvedId)}','${escJs(x.name)}','${escJs(x.pos)}')`}">${tqHas ? '✓ Antre' : '+ Antre'}</button>` : ''}
     </div>`;
   }).join('');
 
@@ -640,7 +681,19 @@ function renderTrainingAudit() {
   const eliteExcludedNote = (tr.eliteCap97Names && tr.eliteCap97Names.length)
     ? `<div class="c-muted" style="font-size:11.5px;margin-top:6px">ℹ️ Plafon pertumbuhan <b>Force 97</b> (status bukti: terverifikasi pada #23317 weeklyEvolve skala 100, OTA fac5fb1f; jalur Special Training lain sedang diverifikasi): <b>${esc(tr.eliteCap97Names.join(', '))}</b> (PotCap save tetap ditampilkan di profil).</div>`
     : '';
-  const seasonCapRadarHtml = renderSeasonCapRadarHtml();
+    const seasonCapRadarHtml = renderSeasonCapRadarHtml();
+  const tqList = getTrainQueue();
+  const tqHtml = tqList.length ? `<div class="tq-box">
+      <div class="flex-between mb-8" style="gap:6px"><b style="font-size:12.5px">📋 Antrean Latihan Berikutnya (${tqList.length}/6)</b><span class="c-muted" style="font-size:10.5px">Tersimpan otomatis di HP</span></div>
+      ${tqList.map((it, idx) => `<div class="tq-row">
+        <div style="min-width:0;cursor:pointer" onclick="openPlayerDrawer('roster','${escJs(it.id)}')"><b>${idx + 1}. ${esc(it.name)}</b> <span class="c-muted">(${esc(fmtPos(it.pos))})</span></div>
+        <div style="display:flex;gap:4px;flex-shrink:0">
+          ${idx > 0 ? `<button type="button" class="btn btn-sm" onclick="moveTrainQueue(${idx},-1)">↑</button>` : ''}
+          ${idx < tqList.length - 1 ? `<button type="button" class="btn btn-sm" onclick="moveTrainQueue(${idx},1)">↓</button>` : ''}
+          <button type="button" class="btn btn-sm" onclick="removeFromTrainQueue('${escJs(it.id)}')">✕</button>
+        </div>
+      </div>`).join('')}
+    </div>` : '';
 
   el.innerHTML = `
     <div class="mb-8">Mode: <b class="${tr.mode === 'auto' ? 'c-red' : 'c-green'}">${tr.mode.toUpperCase()}</b> | Kapasitas CT Lv ${D.meta.ctLevel}: <b class="c-sky">${totalSlots} slot</b>${gkStaffBadge}</div>
@@ -649,6 +702,7 @@ function renderTrainingAudit() {
       <div><h3>📌 Slot Aktif Saat Ini (${curIds.length}/${totalSlots})</h3>${curCards}</div>
       <div><h3>✨ Rekomendasi Terbaik (Top ${totalSlots} + Alternatif)</h3>${idealCards || '<div class="c-muted">Tidak ada kandidat muda dengan gap > 0.</div>'}</div>
     </div>
+    ${tqHtml}
     ${eliteExcludedNote}
     ${seasonCapRadarHtml}
     ${renderFootRetrainCardHtml()}

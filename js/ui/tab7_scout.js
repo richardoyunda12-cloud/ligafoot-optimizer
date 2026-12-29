@@ -1340,6 +1340,102 @@ function addAllShortlistToCart() {
   showToast(added ? `${added} target Shortlist masuk ke Cart!` : 'Semua target Shortlist sudah ada di Cart');
 }
 
+function getWatchlistTriggers() {
+  const ids = Object.keys(shortlistMap || {});
+  if (!ids.length || !D || !Array.isArray(D.scoutPool)) return [];
+  const cm = getCartMetrics();
+  const poolById = new Map(D.scoutPool.map(r => [r[19], r]));
+  const rosterById = new Map((D.roster || []).map(p => [p.id, p]));
+  const out = [];
+  for (const pid of ids) {
+    if (rosterById.has(pid)) continue;
+    const r = poolById.get(pid);
+    const saved = shortlistMap[pid];
+    if (!r || !saved) continue;
+    const it = enrichScoutRow(r, cm);
+    const diffP = saved.savedPrice ? (it.estBuy - saved.savedPrice) : 0;
+    const diffF = saved.savedForce ? (r[5] - saved.savedForce) : 0;
+    if (saved.wasBosman === false && it.isBosman) {
+      out.push({ id: pid, name: r[0], pos: r[1], msg: 'Jadi Bosman 0€!', cls: 'b-good' });
+    } else if (saved.wasUnh === false && (it.flags || '').includes('UNH')) {
+      out.push({ id: pid, name: r[0], pos: r[1], msg: 'Baru Unhappy (−15%)', cls: 'b-good' });
+    } else if (diffP < -20000) {
+      out.push({ id: pid, name: r[0], pos: r[1], msg: `Turun ${fmtM(-diffP)}`, cls: 'b-good' });
+    } else if (diffF > 0) {
+      out.push({ id: pid, name: r[0], pos: r[1], msg: `Force +${diffF}`, cls: 'b-info' });
+    }
+  }
+  return out;
+}
+
+function openTryInXiSheet(pid) {
+  const bg = document.getElementById('coba-xi-bg');
+  const body = document.getElementById('coba-xi-body');
+  if (!bg || !body || !D || !Array.isArray(D.scoutPool)) return;
+  const r = D.scoutPool.find(x => x && x[19] === pid);
+  if (!r) return;
+  const cm = getCartMetrics();
+  const it = enrichScoutRow(r, cm);
+  const ctx = getBenchmarkMatchContext();
+  const fastForms = (ctx && ctx.base)
+    ? Array.from(new Set([ctx.base.formation, '3-5-2', '4-2-3-1', '4-3-3'])).filter(fk => D.formations && (fk in D.formations))
+    : [];
+  const wi = (ctx && ctx.base) ? getScoutWinImpact(it, ctx, fastForms) : null;
+  const sw = it.swap;
+  const isForeign = !(D.meta && D.meta.country && r[4] === D.meta.country);
+  const curFr = (cm.projForeign !== undefined ? cm.projForeign : ((D.bestXi && D.bestXi.foreignCount) || 0));
+  const nextFr = curFr + (isForeign && !cartIn[pid] ? 1 : 0);
+  const frCap = (D.meta && (D.meta.xiForeignCap ?? D.meta.foreignCap)) ?? 7;
+  const frCls = nextFr > frCap ? 'c-red' : (nextFr === frCap ? 'c-amber' : 'c-green');
+  const costVal = it.isBosman ? 0 : (it.affordCode === 'INST' ? it.dp25 : it.estBuy);
+  const cashAfter = Math.round(Number((cm.projBudget ?? (D.meta && D.meta.budget) ?? 0)) - (cartIn[pid] ? 0 : costVal));
+  const inC = !!cartIn[pid];
+  const pinned = isShortlisted(pid);
+  const pidJs = escJs(pid);
+
+  body.innerHTML = `
+    <div class="flex-between" style="gap:8px;align-items:flex-start">
+      <div>
+        <div style="font-size:15.5px;font-weight:900">${esc(r[0])} <span class="badge b-muted mono">${esc(fmtPos(r[1]))}</span></div>
+        <div class="c-muted" style="font-size:11px;margin-top:2px">${esc(r[16])} (${esc(r[4])}) · ${r[2]}th · Kaki ${fmtFoot(r[3])} · F${r[5]}→<b class="c-green">${r[7]}</b> · ${fmtSkills(r[8], r[9])} (+${r[10]}%)</div>
+      </div>
+      <button type="button" class="btn btn-sm" onclick="closeTryInXiSheet()">✕</button>
+    </div>
+    <div class="coba-delta-grid mono">
+      <div class="coba-delta-box">
+        <span>Dampak ke XI</span>
+        <b class="${sw && sw.deltaEff >= 0 ? 'c-green' : 'c-amber'}">${sw ? `${sw.deltaEff >= 0 ? '+' : ''}${sw.deltaEff} Eff` : 'Pelapis / Baru'}</b>
+        ${sw ? `<div class="c-muted" style="font-size:9.5px;margin-top:2px">Ganti ${esc(sw.p.name)}</div>` : ''}
+      </div>
+      <div class="coba-delta-box">
+        <span>Peluang Menang</span>
+        <b class="${wi ? (wi.dWin > 0 ? 'c-green' : (wi.dWin < 0 ? 'c-red' : 'c-muted')) : 'c-muted'}">${wi ? `${wi.dWin >= 0 ? '+' : ''}${wi.dWin}% Win` : 'Cek Formasi'}</b>
+        ${wi ? `<div class="c-muted" style="font-size:9.5px;margin-top:2px">${esc(fmtForm(wi.form))} · ${wi.winPct}% W</div>` : ''}
+      </div>
+      <div class="coba-delta-box">
+        <span>Kuota Asing</span>
+        <b class="${frCls}">${nextFr} / ${frCap}</b>
+        <div class="c-muted" style="font-size:9.5px;margin-top:2px">${isForeign ? (nextFr > frCap ? 'Melebihi batas!' : 'Pemain asing') : 'Lokal (aman)'}</div>
+      </div>
+      <div class="coba-delta-box">
+        <span>Dampak Kas</span>
+        <b class="${cashAfter >= 0 ? 'c-green' : 'c-red'}">${it.isBosman ? '0€*' : `−${fmtM(costVal)}`}</b>
+        <div class="c-muted" style="font-size:9.5px;margin-top:2px">Sisa ~${fmtM(cashAfter)}${it.affordCode === 'INST' ? ' (DP 25%)' : ''}</div>
+      </div>
+    </div>
+    <div style="display:grid;grid-template-columns:1fr auto auto;gap:6px">
+      <button type="button" class="btn ${inC ? 'btn-amber' : 'btn-green'}" onclick="toggleCartIn('${pidJs}', ${it.isBosman ? 'true' : 'false'});openTryInXiSheet('${pidJs}')">${inC ? '✓ Di Cart (Lepas)' : (it.isBosman ? '+ Tambah Bosman 0€' : '+ Tambah ke Cart')}</button>
+      <button type="button" class="btn" onclick="toggleShortlist('${pidJs}');openTryInXiSheet('${pidJs}')">${pinned ? '★ Disimpan' : '☆ Watch'}</button>
+      <button type="button" class="btn" onclick="closeTryInXiSheet()">Tutup</button>
+    </div>`;
+  bg.classList.add('open');
+}
+
+function closeTryInXiSheet() {
+  const bg = document.getElementById('coba-xi-bg');
+  if (bg) bg.classList.remove('open');
+}
+
 function renderShortlistTab() {
   const ids = Object.keys(shortlistMap || {});
   const cntBadge = document.getElementById('t4-short-cnt');
@@ -1800,6 +1896,7 @@ function renderScout() {
     const buyBtnLbl = inC ? (isBosFree ? '✓ 0€' : '✓') : (it.isBosman ? '+0€' : '+Beli');
     const buyBtnsHtml = `
       <button type="button" class="star-btn ${pinned ? 'pinned' : ''}" title="${pinned ? 'Hapus Shortlist' : 'Pin Shortlist'}" onclick="toggleShortlist('${pidJs}')">${pinned ? '★' : '☆'}</button>
+      <button type="button" class="btn btn-sm" title="Simulasi cepat dampak ke XI & kas" onclick="openTryInXiSheet('${pidJs}')">Coba XI</button>
       <button type="button" class="btn btn-sm ${inC ? 'btn-amber' : 'btn-green'}" onclick="toggleCartIn('${pidJs}', ${it.isBosman ? 'true' : 'false'})">${buyBtnLbl}</button>
       ${sw ? `<button type="button" class="btn btn-sm" title="Swap dgn ${esc(sw.p.name)}" onclick="swapToCart('${pidJs}','${repIdJs}', ${it.isBosman ? 'true' : 'false'})">⇄</button>` : ''}`;
 

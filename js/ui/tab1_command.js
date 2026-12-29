@@ -587,6 +587,18 @@ function renderPlanHome() {
       onClick: act.id ? `openPlayerDrawer('roster','${escJs(act.id)}')` : "goToView('t3','t3-train')",
     }));
   });
+  if (trainRows.length < 3 && typeof getTrainQueue === 'function') {
+    const q0 = getTrainQueue()[0];
+    if (q0) {
+      trainRows.push(pdMakeRowHtml({
+        title: `Antrean #1: ${q0.name}`,
+        sub: `${fmtPos(q0.pos)} · lanjut saat slot kosong`,
+        meta: 'Antre',
+        metaCls: 'c-sky',
+        onClick: "goToView('t3','t3-train')",
+      }));
+    }
+  }
   if (trainRows.length < 3 && D.trainAudit && Array.isArray(D.trainAudit.ideal)) {
     D.trainAudit.ideal.slice(0, 3 - trainRows.length).forEach(tp => {
       const capShow = tp.effectiveGrowthCap ?? tp.potCap ?? '-';
@@ -806,6 +818,15 @@ function renderPlanHome() {
         const vetCnt = roster.filter(p => p.age >= 31 && !p.loanedFrom).length;
         const regNode = `<button type="button" class="v836-tl-node" onclick="openSquadWithFilter('DECLINE')"><div class="w">Akhir Musim</div><div class="d">Regresi (${vetCnt})</div></button>`;
         return `<div class="pd-prio-head"><span>Timeline 1 Musim</span></div><div class="v836-tl-bar">${contractNode}${trainNode}${bosNode}${regNode}</div>`;
+      })()}
+
+      ${(() => {
+        const wlHits = (typeof getWatchlistTriggers === 'function') ? getWatchlistTriggers() : [];
+        if (!wlHits.length) return '';
+        return `<div class="wl-strip">
+          <div class="flex-between" style="gap:6px"><b style="font-size:11.5px">👁 Pemicu Watchlist (${wlHits.length} berubah)</b><button type="button" class="pd-card-cta" onclick="goToView('t4','t4-short')">Lihat →</button></div>
+          <div class="wl-pills">${wlHits.slice(0, 4).map(h => `<button type="button" class="btn btn-sm" style="padding:4px 8px;font-size:10.5px" onclick="openPlayerDrawer('scout','${escJs(h.id)}')"><b>${esc(h.name)}</b> <span class="badge ${h.cls}">${esc(h.msg)}</span></button>`).join('')}</div>
+        </div>`;
       })()}
 
       <div class="pd-hero-card">
