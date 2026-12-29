@@ -247,11 +247,11 @@ function renderMiniPitchSvg(formationKey) {
   </svg>`;
 }
 
-let planMarketMode = 'potcap';
+let planMarketMode = 'ready'; // 'ready' | 'potcap' | 'need'
 let planBudgetMode = 'normal'; // 'conservative' | 'normal' | 'aggressive'
 
 function setPlanMarketMode(mode) {
-  planMarketMode = mode === 'need' ? 'need' : 'potcap';
+  planMarketMode = ['ready', 'potcap', 'need'].includes(mode) ? mode : 'ready';
   renderPlanHome();
 }
 
@@ -424,7 +424,51 @@ function pdMakeRowHtml({ title, sub, meta, metaCls, onClick }) {
   </${tag}>`;
 }
 
-function getTopPlanScoutTargets(holes, budget, mode = 'potcap') {
+function renderBoardRoomPanelHtml(bp) {
+  if (!bp) return '';
+  const stCls = bp.status === 'open' ? 'is-open' : (bp.status === 'tight' ? 'is-tight' : 'is-blocked');
+  const badgeCls = bp.status === 'open' ? 'b-good' : (bp.status === 'tight' ? 'b-warn' : 'b-crit');
+  const badgeTxt = bp.status === 'open' ? 'Lega' : (bp.status === 'tight' ? 'Mepet' : 'Terkunci');
+  const headroomTxt = `${bp.headroom >= 0 ? '+' : ''}${fmtM(bp.headroom)}/bln`;
+  const headroomCls = bp.headroom >= bp.comfortableMin ? 'c-green' : (bp.headroom > 0 ? 'c-amber' : 'c-red');
+  const tips = [];
+  if (bp.wageCuts && bp.wageCuts.players.length && bp.wageCuts.totalMonthly > 0) {
+    const names = bp.wageCuts.players.map(p => `${esc(p.name)} (${fmtM(p.salary)})`).join(' + ');
+    tips.push(`<div class="board-tip-row">
+      <div>✂️ <b>Pangkas gaji:</b> ${names} → buka <b class="c-green">+${fmtM(bp.wageCuts.totalMonthly)}/bln</b> (setara <b>+${fmtM(bp.wageCuts.boardRoomAdded)}</b> batas Board)</div>
+      <button type="button" class="btn btn-sm" onclick="openSquadWithFilter('DEC_SELL')">Skuad →</button>
+    </div>`);
+  }
+  if (bp.tickets && bp.tickets.needBoost) {
+    tips.push(`<div class="board-tip-row">
+      <div>🎟️ <b>Okupansi stadion ${bp.tickets.occPct.toFixed(1)}%</b> (&lt;70,5%) — optimasi harga tiket${bp.tickets.estGainMonthly > 0 ? ` (~<b class="c-green">+${fmtM(bp.tickets.estGainMonthly)}/bln</b>)` : ''} untuk perkecil defisit rutin</div>
+      <button type="button" class="btn btn-sm" onclick="goToView('t5','t5-tkt')">Tiket →</button>
+    </div>`);
+  }
+  if (bp.golden && bp.golden.count > 0 && bp.golden.monthlySave > 0) {
+    tips.push(`<div class="board-tip-row">
+      <div>📝 <b>Golden Window (−12%):</b> ${bp.golden.count} pemain sisa 11–59h → hemat <b class="c-green">+${fmtM(bp.golden.monthlySave)}/bln</b> (+${fmtM(bp.golden.boardRoomAdded)} batas Board)</div>
+      <button type="button" class="btn btn-sm" onclick="openSquadWithFilter('GOLDEN')">Cek →</button>
+    </div>`);
+  }
+  return `<div class="board-room-box ${stCls}">
+    <div class="flex-between" style="gap:8px;flex-wrap:wrap">
+      <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">
+        <b style="font-size:12.5px">🚦 Ruang Belanja Board (OTA 4.0.0)</b>
+        <span class="badge ${badgeCls}">${badgeTxt}</span>
+      </div>
+      <button type="button" class="btn btn-sm btn-green" onclick="openScoutBoardSafe()">🔎 Cari Lolos Board</button>
+    </div>
+    <div class="board-kpis mono">
+      <div class="board-kpi"><span>Kas vs Syarat ${bp.months}×</span><b>${fmtM(bp.budget)} / ${fmtM(bp.requiredReserve)}</b></div>
+      <div class="board-kpi"><span>Ruang Gaji Aman</span><b class="${headroomCls}">${headroomTxt}</b></div>
+      <div class="board-kpi"><span>Arus Kas Rutin</span><b class="${bp.monthlyNet >= 0 ? 'c-green' : 'c-amber'}">${bp.monthlyNet >= 0 ? '+' : ''}${fmtM(bp.monthlyNet)}/bln</b></div>
+    </div>
+    ${tips.length ? `<div class="board-tips">${tips.join('')}</div>` : ''}
+  </div>`;
+}
+
+function getTopPlanScoutTargets(holes, budget, mode = 'ready') {
   const pool = Array.isArray(D.scoutPool) ? D.scoutPool : [];
   if (!pool.length) return [];
   const holeSet = new Set((holes || []).map(h => h.pos || h.position).filter(Boolean));
@@ -439,20 +483,65 @@ function getTopPlanScoutTargets(holes, budget, mode = 'potcap') {
   const needPosSet = new Set([...holeSet, ...weakXiSet]);
   const cm = (typeof getCartMetrics === 'function') ? getCartMetrics() : { projBudget: budget, projForeign: 0 };
   const availCash = Math.max(0, Number(cm.projBudget ?? budget ?? 0));
+  const bp = (typeof getBoardPayrollStatus === 'function') ? getBoardPayrollStatus() : null;
+  const hc = (D.meta && D.meta.country) || '';
+  const fCap = Number((D.meta && D.meta.foreignCap) ?? 7);
+  const scSame = window.LFEngine && window.LFEngine.utils && window.LFEngine.utils.sameCountry;
+  const isForeignRow = r => Boolean(hc && r[4] && (scSame ? !scSame(r[4], hc) : r[4] !== hc));
+  const foreignFull = Number(cm.projForeign || 0) >= fCap;
+
+  // Ambang Force & PotCap DINAMIS mengikuti kekuatan klub sendiri (aman untuk klub murah maupun elite!)
+  const rosterForces = (Array.isArray(D.roster) ? D.roster : []).map(p => Number(p.force || 0)).filter(v => v > 0).sort((a, b) => a - b);
+  const medForce = rosterForces.length ? rosterForces[Math.floor(rosterForces.length / 2)] : 50;
+  const xiAvg = Number((D.bestXi && D.bestXi.avgScore) || 0) || medForce;
+  const tier1F = Math.max(15, Math.round(xiAvg - 8));
+  const tier1P = Math.max(30, Math.round(xiAvg + 6));
+  const tier2F = Math.max(10, Math.round(xiAvg - 16));
+  const tier2P = Math.max(25, Math.round(xiAvg + 1));
 
   const hardBlocked = fl => /TRAP|REFUSE_POLICY|LAST_POS|INJ|YSCOUT/.test(fl);
-  const collect = (minForce, minPot) => pool.filter(r => {
+  const isRowReady = r => {
+    const fl = String(r[18] || '');
+    const isBos = Number(r[15] || 999) <= 180 || fl.includes('BOSMAN') || fl.includes('FREE');
+    const effPrice = isBos ? 0 : Number(r[14] || 0);
+    if (effPrice > availCash) return false;
+    if (foreignFull && isForeignRow(r)) return false;
+    if (bp && !bp.checkSalary(Number(r[12] || 0), isBos ? 1.2 : 1.0).allowed) return false;
+    return true;
+  };
+  const collect = (minForce, minPot, requireReady = false) => pool.filter(r => {
     const fl = String(r[18] || '');
     if (hardBlocked(fl)) return false;
     const maxAge = r[1] === 'G' ? 28 : 26;
-    return Number(r[5] || 0) >= minForce && Number(r[7] || 0) >= minPot && Number(r[2] || 99) <= maxAge;
+    if (Number(r[5] || 0) < minForce || Number(r[7] || 0) < minPot || Number(r[2] || 99) > maxAge) return false;
+    if (requireReady && !isRowReady(r)) return false;
+    return true;
   });
 
-  let candidates = collect(72, 90);
-  if (candidates.length < 3) candidates = collect(62, 84);
+  const requireReady = mode === 'ready';
+  let candidates = collect(tier1F, tier1P, requireReady);
+  if (candidates.length < 3) candidates = collect(tier2F, tier2P, requireReady);
+  if (candidates.length < 3 && requireReady) candidates = pool.filter(r => !hardBlocked(String(r[18] || '')) && isRowReady(r));
   if (!candidates.length) candidates = pool.filter(r => !hardBlocked(String(r[18] || '')));
 
+  const scoreReady = r => {
+    const fl = String(r[18] || '');
+    const isBos = Number(r[15] || 999) <= 180 || fl.includes('BOSMAN') || fl.includes('FREE');
+    const price = isBos ? 0 : Number(r[14] || 0);
+    const sal = Number(r[12] || 0);
+    const costRef = Math.max(10000, bp && bp.budget > 0 ? bp.budget : 500000);
+    const upg = (Number(r[5] || 0) - xiAvg) * 1.4 + (Number(r[7] || 0) - xiAvg) * 1.1;
+    const needBonus = needPosSet.has(r[1]) ? 6 : 0;
+    const stackBonus = r[11] ? -6 : Math.min(8, Number(r[10] || 0));
+    const costPen = ((price + sal * 12) / costRef) * 10;
+    return upg + needBonus + stackBonus - costPen;
+  };
+
   const sortPotCapFirst = (a, b) => {
+    if (mode === 'ready') {
+      const ds = scoreReady(b) - scoreReady(a);
+      if (ds !== 0) return ds;
+    }
     const capDiff = Number(b[7] || 0) - Number(a[7] || 0);
     if (capDiff !== 0) return capDiff;
     const affA = Number(a[14] || 0) <= availCash ? 1 : 0;
@@ -482,7 +571,7 @@ function getTopPlanScoutTargets(holes, budget, mode = 'potcap') {
 
   return picked.map(r => {
     const it = (typeof enrichScoutRow === 'function') ? enrichScoutRow(r, cm) : null;
-    const price = it && it.buyPrice !== undefined ? it.buyPrice : Number(r[14] || 0);
+    const price = it && it.estBuy !== undefined ? it.estBuy : Number(r[14] || 0);
     const fl = String(r[18] || '');
     const isFree = fl.includes('FREE') || price === 0;
     const isBosman = Number(r[15] || 999) <= 180 || fl.includes('BOSMAN') || isFree;
@@ -496,6 +585,7 @@ function getTopPlanScoutTargets(holes, budget, mode = 'potcap') {
     const skillBase = [s1, s2].filter(Boolean).join('/');
     const stackLabel = r[11] ? 'Non-Stack' : (Number(r[10] || 0) > 0 ? `+${r[10]}%` : '');
     const skillsTxt = skillBase ? `${skillBase}${stackLabel ? ' ' + stackLabel : ''}` : stackLabel;
+    const bc = (it && it.boardCheck) ? it.boardCheck : (bp ? bp.checkSalary(Number(r[12] || 0), isBosman ? 1.2 : 1.0) : { allowed: true, extraNeedMonthly: 0 });
     return {
       id: r[19],
       name: r[0],
@@ -504,8 +594,11 @@ function getTopPlanScoutTargets(holes, budget, mode = 'potcap') {
       force: r[5],
       potCap: r[7],
       club: r[16],
-      price,
+      salary: Number(r[12] || 0),
+      price: isBosman ? 0 : price,
       isBosman,
+      boardOk: Boolean(bc.allowed),
+      boardNeedMonthly: bc.extraNeedMonthly || 0,
       fillsNeed: needPosSet.has(r[1]),
       skillsTxt,
       statusTag,
@@ -693,17 +786,21 @@ function renderPlanHome() {
     }));
   }
 
-  // Card C: Peta Belanja & Top 3 Target Pasar Global (Opsi 3: PotCap Murah + Butuh XI)
+  // Card C: Peta Belanja & Top 3 Target Pasar Global (Dinamis: Siap Beli / PotCap Murah / Butuh XI)
+  const bpStatus = (typeof getBoardPayrollStatus === 'function') ? getBoardPayrollStatus() : null;
   const topHole = holes[0];
   const topHolePos = topHole ? (topHole.pos || topHole.position || '') : '';
   const targets = getTopPlanScoutTargets(holes, m.budget, planMarketMode);
-  const marketRows = targets.map(t => pdMakeRowHtml({
-    title: `${t.name} (${fmtPos(t.pos)} · ${t.age}th)`,
-    sub: `F${t.force} → Cap ${t.potCap}${t.skillsTxt ? ` · ${t.skillsTxt}` : ''}${t.statusTag ? ` · ${t.statusTag}` : ''}`,
-    meta: `${t.isBosman && t.price === 0 ? 'Gratis' : fmtM(t.price)}`,
-    metaCls: t.price <= (m.budget || 0) ? 'c-green' : 'c-amber',
-    onClick: t.id ? `openPlayerDrawer('scout','${escJs(t.id)}')` : "goToView('t4','t4-exp')",
-  }));
+  const marketRows = targets.map(t => {
+    const boardTag = t.boardOk ? 'Board ✓' : `Tahan (+${fmtM(t.boardNeedMonthly)}/b)`;
+    return pdMakeRowHtml({
+      title: `${t.name} (${fmtPos(t.pos)} · ${t.age}th)`,
+      sub: `F${t.force} → Cap ${t.potCap}${t.skillsTxt ? ` · ${t.skillsTxt}` : ''} · ${boardTag}${t.statusTag ? ` · ${t.statusTag}` : ''}`,
+      meta: `${t.isBosman && t.price === 0 ? 'Gratis' : fmtM(t.price)}`,
+      metaCls: t.boardOk && t.price <= (m.budget || 0) ? 'c-green' : (t.boardOk ? 'c-amber' : 'c-red'),
+      onClick: t.id ? `openPlayerDrawer('scout','${escJs(t.id)}')` : "goToView('t4','t4-exp')",
+    });
+  });
   const mcRunning = (typeof isTab3McRunning === 'function') ? isTab3McRunning() : false;
   const mcData = st.mcData || null;
   const mcBest = mcData && mcData.best;
@@ -798,6 +895,8 @@ function renderPlanHome() {
           <div style="font-size:10.5px;color:var(--muted);margin-top:4px">${modeDesc} · belum termasuk rencana transfer/kontrak baru.</div>
         </div>`;
       })()}
+
+      ${renderBoardRoomPanelHtml(bpStatus)}
 
       ${(() => {
         const soonLoop = loopPlayers.length ? loopPlayers[0].contractDays : null;
@@ -915,6 +1014,7 @@ function renderPlanHome() {
             <button type="button" class="pd-card-cta" onclick="goToView('t4','t4-exp')">Pasar →</button>
           </div>
           <div class="pd-mode-switch" role="tablist" aria-label="Mode target pasar">
+            <button type="button" class="pd-mode-btn ${planMarketMode === 'ready' ? 'is-active' : ''}" onclick="setPlanMarketMode('ready')">✅ Siap Beli</button>
             <button type="button" class="pd-mode-btn ${planMarketMode === 'potcap' ? 'is-active' : ''}" onclick="setPlanMarketMode('potcap')">PotCap Murah</button>
             <button type="button" class="pd-mode-btn ${planMarketMode === 'need' ? 'is-active' : ''}" onclick="setPlanMarketMode('need')">Butuh XI</button>
           </div>

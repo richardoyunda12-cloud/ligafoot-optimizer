@@ -177,6 +177,8 @@ function updateScoutFilterSummary() {
   if (!af) tags.push('Semua Harga');
   const reachEl = document.getElementById('s-only-reach');
   if (reachEl && !reachEl.checked) tags.push('Termasuk Refuse');
+  const boardEl = document.getElementById('s-board-ok');
+  if (boardEl && boardEl.checked) tags.push('Lolos Board');
   const badgeHtml = tags.length
     ? ` <span class="badge b-good" style="margin-left:4px">${esc(tags.join(' · '))}</span>`
     : '';
@@ -206,6 +208,23 @@ function applyScoutPreset(preset) {
   showToast('Preset Scout: ' + preset);
 }
 
+function openScoutBoardSafe() {
+  scoutPreset = 'ALL';
+  scoutPageLimit = 30;
+  const setVal = (id, v) => { const e = document.getElementById(id); if (e) e.value = v; };
+  const setChk = (id, v) => { const e = document.getElementById(id); if (e) e.checked = v; };
+  setChk('s-only-reach', true);
+  setChk('s-afford', true);
+  setChk('s-board-ok', true);
+  setChk('s-hide-trap', true);
+  setVal('s-sort', 'POTCAP');
+  setVal('s-sort2', 'CHEAP');
+  syncScoutDesktopToMob();
+  goToView('t4', 't4-exp');
+  renderScout();
+  showToast('🚦 Menampilkan target yang lolos syarat Board');
+}
+
 function foldSearchText(s) {
   const str = String(s || '');
   return (typeof str.normalize === 'function' ? str.normalize('NFD').replace(/[\u0300-\u036f]/g, '') : str).toLowerCase();
@@ -224,6 +243,7 @@ function getFilteredScout() {
   const onlyReachEl = document.getElementById('s-only-reach');
   const onlyReach = onlyReachEl ? Boolean(onlyReachEl.checked) : true;
   const onlyAfford = Boolean((document.getElementById('s-afford') || {}).checked);
+  const onlyBoardOk = Boolean((document.getElementById('s-board-ok') || {}).checked);
   const onlyStack = Boolean((document.getElementById('s-only-stack') || {}).checked);
   const hideTrap = Boolean((document.getElementById('s-hide-trap') || {}).checked);
   const hideInj = Boolean((document.getElementById('s-hide-inj') || {}).checked);
@@ -262,6 +282,7 @@ function getFilteredScout() {
 
     const item = enrichScoutRow(r, cm);
     if (onlyAfford && item.affordCode === 'EXP' && scoutPreset !== 'SHORTLIST') continue;
+    if (onlyBoardOk && item.boardCheck && !item.boardCheck.allowed && scoutPreset !== 'SHORTLIST') continue;
     filtered.push(item);
   }
 
@@ -418,7 +439,7 @@ function renderScout() {
         <div><span class="badge ${r[11] ? 'b-crit' : 'b-muted'}" title="${r[10] === 0 ? 'Bonus sektor dasar +0% untuk posisi ini (CRU/PAS tidak masuk rumus sektor DEF; hanya DES/MAR/CAB/VEL yang memberi +%). Tetap berguna untuk crossing/korner/assist.' : 'Bonus stacking sektor pada posisi alami'}">${fmtSkills(r[8], r[9])} (+${r[10]}%)</span>${(it.styleFit && it.styleFit.badgeText) ? ` <span class="badge ${it.styleFit.tone === 'good' ? 'b-good' : (it.styleFit.tone === 'warn' ? 'b-warn' : 'b-info')}" title="Playstyle ${esc(it.styleFit.styleLabel)}: Fit ${Number(it.styleFit.beforeFit || 1).toFixed(2)}× → ${Number(it.styleFit.afterFit || 1).toFixed(2)}×">${esc(it.styleFit.badgeText)}</span>` : ''}</div>
       </td>
       <td class="mono">
-        <b title="${(it.flags || '').includes('EXP6') ? 'EXP6: sisa kontrak ≤180d tapi pra-kontrak belum buka/menolak pindah, sehingga Est. Beli tetap harga tebus normal.' : ''}">${it.isBosman ? '<span class="c-green">0€*</span>' : fmtM(it.estBuy)}</b> ${fitBadge}
+        <b title="${(it.flags || '').includes('EXP6') ? 'EXP6: sisa kontrak ≤180d tapi pra-kontrak belum buka/menolak pindah, sehingga Est. Beli tetap harga tebus normal.' : ''}">${it.isBosman ? '<span class="c-green">0€*</span>' : fmtM(it.estBuy)}</b> ${fitBadge}${it.boardCheck ? (it.boardCheck.allowed ? (it.isBosman ? ' <span class="badge b-good" title="Gaji + margin 20% lolos aturan 12× defisit Board">Board ✓</span>' : '') : ` <span class="badge b-crit" title="Ditolak Board OTA 4.0.0 (#26665): butuh kas ${fmtM(it.boardCheck.reqCash)} atau pangkas gaji ${fmtM(it.boardCheck.extraNeedMonthly)}/bln">Board ✗</span>`) : ''}
         <div class="c-muted" style="font-size:10px">${it.isBosman ? 'Tebus ' + fmtM(it.estBuy) + ' · ' : (it.affordCode === 'INST' ? `DP ${fmtM(it.dp25)} (${fmtM(it.inst24)}/b) · ` : '')}Gaji ${fmtM(it.sal3y)}</div>
       </td>
       <td class="col-hide-mob">${swCell}</td>

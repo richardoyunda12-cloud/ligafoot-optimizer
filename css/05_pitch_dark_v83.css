@@ -853,3 +853,50 @@
 @media (max-width: 480px) {
   .loader-sub-mob { font-size: 11px; white-space: normal; line-height: 1.35; }
 }
+
+/* === v8.38.2 BOARD PAYROLL ROOM PANEL === */
+.board-room-box {
+  background: var(--card, #0f1712);
+  border: 1px solid var(--border, #1d2b22);
+  border-radius: 14px;
+  padding: 11px 13px;
+}
+.board-room-box.is-open { border-color: rgba(74, 222, 128, .38); }
+.board-room-box.is-tight { border-color: rgba(251, 191, 36, .45); }
+.board-room-box.is-blocked { border-color: rgba(248, 113, 113, .48); }
+.board-kpis {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  margin-top: 8px;
+}
+.board-kpi {
+  background: var(--bg2, #121c16);
+  border: 1px solid var(--border, #1d2b22);
+  border-radius: 10px;
+  padding: 7px 9px;
+  min-width: 0;
+}
+.board-kpi span { display: block; font-size: 10px; color: var(--muted, #86a392); }
+.board-kpi b { display: block; font-size: 13.5px; margin-top: 2px; }
+.board-tips {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  margin-top: 9px;
+  font-size: 11.5px;
+  line-height: 1.38;
+}
+.board-tip-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 9px;
+  border-radius: 9px;
+  background: rgba(255, 255, 255, .025);
+  border: 1px solid var(--border, #1d2b22);
+}
+@media (max-width: 480px) {
+  .board-kpis { grid-template-columns: 1fr 1fr; }
+}

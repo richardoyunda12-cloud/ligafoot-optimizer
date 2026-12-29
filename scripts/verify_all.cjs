@@ -180,6 +180,18 @@ function testUiLogic() {
   vm.runInThisContext(t1Src.slice(t1Src.indexOf('function resolvePlanHomeStrategy()'), t1Src.indexOf('\nfunction openPlanWhyModal()')));
   const plan = resolvePlanHomeStrategy();
   assert(plan.mainForm === '3-4-1-2' && plan.altForm === '3-5-2', 'Beranda sinkron Stage-2 #1 & #2');
+
+  // Dynamic Board Payroll Status (cheap club vs Zaragoza-scale deficit club)
+  const sDataSrc = fs.readFileSync(path.join(ROOT, 'js/ui/tab7_scout_data.js'), 'utf8');
+  global.window = { LFEngine: { config: { PRECONTRACT_BOARD_MONTHS: 12 }, economy: { preContractBoardCheck: (b, s) => ({ allowed: b >= Math.round(s * 12), requiredReserve: Math.round(s * 12), shortfall: s, months: 12 }) } } };
+  global.LFEngine = global.window.LFEngine;
+  vm.runInThisContext(sDataSrc.slice(sDataSrc.indexOf('function getBoardPayrollStatus()'), sDataSrc.indexOf('\nfunction enrichScoutRow(')));
+  global.D = { meta: { budget: 8587534 }, cashflow: { monthlyNet: -672307, totalPayrollAll: 1124711, adsMeta: { occPct: 49.3 }, estTickets: 388910 }, roster: [{ id: 'r1', name: 'Bench', pos: 'ATA', salary: 90000, age: 32, declineAge: 32, contractDays: 40, decision: { label: 'Evaluasi Jual' } }], bestXi: { xi: [] } };
+  const bpZ = getBoardPayrollStatus();
+  assert(bpZ.status === 'tight' && bpZ.headroom > 0 && !bpZ.checkSalary(70400, 1.0).allowed, 'Board Zaragoza blokir Esvin €70.4K');
+  global.D = { meta: { budget: 300000 }, cashflow: { monthlyNet: -10000, totalPayrollAll: 45000, adsMeta: { occPct: 80 } }, roster: [], bestXi: { xi: [] } };
+  const bpCheap = getBoardPayrollStatus();
+  assert(bpCheap.status === 'open' && bpCheap.headroom === 15000 && bpCheap.checkSalary(10000, 1.2).allowed, 'Board klub murah dinamis (headroom €15K > 12% payroll)');
 }
 
 // 6. CSS files existence & balanced braces check (mendukung styles.css maupun css/*.css)

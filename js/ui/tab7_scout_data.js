@@ -107,13 +107,12 @@ function renderPositionThreePathsBannerHtml(focusPos, items) {
   const boardNote = (() => {
     if (!eco || typeof eco.preContractBoardCheck !== 'function') return '';
     const refSal = topBos ? (topBos.r[12] || 0) : (topBuy ? (topBuy.r[12] || 0) : 0);
-    const cfNet = (D && D.cashflow && Number(D.cashflow.netMonthly)) || 0;
-    const shortfall = cfNet < 0 ? Math.abs(cfNet) + refSal : Math.max(0, refSal - cfNet);
-    const chk = eco.preContractBoardCheck((D && D.meta && D.meta.budget) || 0, shortfall);
+    const bp = getBoardPayrollStatus();
+    const chk = bp.checkSalary(refSal, 1.0);
     if (!chk.shortfall) return ' · Board pra-kontrak: <b class="c-green">Surplus aman</b>';
     return chk.allowed
-      ? ` · Board pra-kontrak: <b class="c-green">Lolos</b> (cadangan 12× defisit ${fmtM(chk.requiredReserve)})`
-      : ` · Board pra-kontrak: <b class="c-red">Tahan!</b> Butuh kas <b>${fmtM(chk.requiredReserve)}</b> (12× defisit)`;
+      ? ` · Board pra-kontrak: <b class="c-green">Lolos</b> (cadangan ${bp.months}× defisit ${fmtM(chk.reqCash)})`
+      : ` · Board pra-kontrak: <b class="c-red">Tahan!</b> Butuh kas <b>${fmtM(chk.reqCash)}</b> (${bp.months}× defisit)`;
   })();
   const scoutLadder = (() => {
     const step = (window.LFEngine && LFEngine.CFG && LFEngine.CFG.SCOUT_USE_STEP) || 0.15;
@@ -517,6 +516,99 @@ function findBestReplacement(r, cm) {
   return best;
 }
 
+function getBoardPayrollStatus() {
+  const m = (D && D.meta) || {};
+  const cf = (D && D.cashflow) || {};
+  const eco = (window.LFEngine && LFEngine.economy) || null;
+  const cfg = (window.LFEngine && LFEngine.config) || null;
+  const months = (cfg && cfg.PRECONTRACT_BOARD_MONTHS !== undefined) ? cfg.PRECONTRACT_BOARD_MONTHS : 12;
+  const budget = Number(m.budget || 0);
+  const monthlyNet = Number(
+    cf.monthlyNet !== undefined ? cf.monthlyNet
+      : (cf.estCurrentNet !== undefined ? cf.estCurrentNet
+        : (cf.netMonthly !== undefined ? cf.netMonthly : 0))
+  );
+  const deficit = Math.max(0, -monthlyNet);
+  const monthlyRef = Math.max(1000, Number(cf.totalPayrollAll || cf.seniorPayroll || cf.estMonthlyExp || cf.monthlyExpense || 1000));
+  const baseChk = (eco && typeof eco.preContractBoardCheck === 'function')
+    ? eco.preContractBoardCheck(budget, deficit)
+    : { allowed: budget >= deficit * months, requiredReserve: Math.round(deficit * months), shortfall: deficit, months };
+  const requiredReserve = baseChk.requiredReserve || 0;
+  // Ruang gaji tambahan maksimal per bulan sebelum kas < months * defisit
+  const headroom = Math.floor(budget / Math.max(1, months)) + monthlyNet;
+  const comfortableMin = Math.max(5000, Math.round(monthlyRef * 0.12));
+  const status = headroom >= comfortableMin ? 'open' : (headroom > 0 ? 'tight' : 'blocked');
+
+  const checkSalary = (rawSalary, margin = 1.2) => {
+    const estSal = Math.max(0, Math.round(Number(rawSalary || 0) * margin));
+    const postNet = monthlyNet - estSal;
+    const shortfall = Math.max(0, -postNet);
+    const chk = (eco && typeof eco.preContractBoardCheck === 'function')
+      ? eco.preContractBoardCheck(budget, shortfall)
+      : { allowed: budget >= Math.round(shortfall * months), requiredReserve: Math.round(shortfall * months) };
+    const reqCash = chk.requiredReserve || 0;
+    const extraNeedMonthly = chk.allowed ? 0 : Math.ceil(Math.max(0, reqCash - budget) / Math.max(1, months));
+    return {
+      allowed: Boolean(chk.allowed),
+      reqCash,
+      shortfall,
+      extraNeedMonthly,
+      cashGap: Math.max(0, reqCash - budget),
+      estSal,
+    };
+  };
+
+  // Rekomendasi dinamis pangkas gaji (pemain non-inti / jual / usia regresi dengan gaji tertinggi)
+  const roster = Array.isArray(D && D.roster) ? D.roster : [];
+  const xiIds = new Set(((D && D.bestXi && D.bestXi.xi) || []).map(x => x.id || (x.player && x.player.id)).filter(Boolean));
+  const gkCount = roster.filter(p => p && p.pos === 'G' && !p.loanedFrom).length;
+  const cutPool = roster
+    .filter(p => {
+      if (!p || p.loanedFrom || Number(p.salary || 0) <= 0) return false;
+      if (p.pos === 'G' && gkCount <= 1) return false;
+      const decLbl = String((p.decision && p.decision.label) || p.action || '');
+      const isSell = /jual|evaluasi|lepas/i.test(decLbl);
+      const isDecline = p.age >= (p.declineAge || 32);
+      const isBench = !xiIds.has(p.id);
+      return isSell || isDecline || isBench;
+    })
+    .sort((a, b) => {
+      const sA = /jual|evaluasi|lepas/i.test(String((a.decision && a.decision.label) || a.action || '')) ? 1 : 0;
+      const sB = /jual|evaluasi|lepas/i.test(String((b.decision && b.decision.label) || b.action || '')) ? 1 : 0;
+      if (sB !== sA) return sB - sA;
+      return Number(b.salary || 0) - Number(a.salary || 0);
+    })
+    .slice(0, 3);
+  const cutTotalMonthly = cutPool.reduce((s, p) => s + Number(p.salary || 0), 0);
+
+  // Potensi hemat kontrak Golden Window (11-59 hari: -12% gaji)
+  const goldenPool = roster.filter(p => p && !p.loanedFrom && p.contractDays >= 11 && p.contractDays <= 59 && Number(p.salary || 0) > 0);
+  const goldenSaveMonthly = Math.round(goldenPool.reduce((s, p) => s + Number(p.salary || 0) * 0.12, 0));
+
+  // Potensi kenaikan tiket bila okupansi stadion < 70.5%
+  const occPct = (cf.adsMeta && typeof cf.adsMeta.occPct === 'number') ? cf.adsMeta.occPct : null;
+  const estTickets = Number(cf.estTickets || 0);
+  const ticketNeedBoost = occPct !== null && occPct < 70.5;
+  const ticketEstGain = ticketNeedBoost && estTickets > 0
+    ? Math.round(estTickets * Math.min(0.45, Math.max(0.08, (70.5 - occPct) / Math.max(25, occPct) * 0.35)))
+    : 0;
+
+  return {
+    months,
+    budget,
+    monthlyNet,
+    deficit,
+    requiredReserve,
+    headroom,
+    comfortableMin,
+    status,
+    checkSalary,
+    wageCuts: { players: cutPool, totalMonthly: cutTotalMonthly, boardRoomAdded: Math.round(cutTotalMonthly * months) },
+    golden: { count: goldenPool.length, monthlySave: goldenSaveMonthly, boardRoomAdded: Math.round(goldenSaveMonthly * months) },
+    tickets: { occPct, needBoost: ticketNeedBoost, estGainMonthly: ticketEstGain },
+  };
+}
+
 function enrichScoutRow(r, cm) {
   const flags = r[18] || '';
   const isBosman = isBosmanTarget(r);
@@ -582,10 +674,14 @@ function enrichScoutRow(r, cm) {
   if (affordCode === 'EXP') upgradeScore -= 18;
 
   const smartScore = +(upgradeScore * 0.65 + Math.min(45, Math.max(-20, roiPct * 0.12)) + r[17] * 0.35).toFixed(1);
+  const boardCheck = (typeof getBoardPayrollStatus === 'function')
+    ? getBoardPayrollStatus().checkSalary(isBosman ? (r[12] || sal3y) : sal3y, isBosman ? 1.2 : 1.0)
+    : { allowed: true, reqCash: 0, extraNeedMonthly: 0, cashGap: 0, estSal: sal3y };
 
   return {
     r, flags, isBosman, estBuy, sal3y, estResale, projGain, estProfit, roiPct, netFlip, netProfit, netRoiPct,
     fillsHole, isForeign, swap, styleFit, affordCode, netCostIfSwap, dp25, inst12, inst24, instCap,
+    boardCheck,
     upgradeScore: +upgradeScore.toFixed(1),
     smartScore,
   };
