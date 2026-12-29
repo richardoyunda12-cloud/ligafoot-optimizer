@@ -379,7 +379,7 @@ function resolveNavGroup(tab, sub) {
 }
 
 function goToView(tab, sub) {
-  const validTabs = ['t1', 't2', 't3', 't4', 't5', 't6'];
+  const validTabs = ['t1', 't2', 't3', 't4', 't5', 't6', 'more'];
   const t = validTabs.includes(tab) ? tab : 't1';
   activeTab = t;
   const targetSub = sub || activeSubTabs[t];
@@ -387,6 +387,9 @@ function goToView(tab, sub) {
   document.querySelectorAll('.panel').forEach(p => p.classList.toggle('active', p.id === 'panel-' + t));
   document.querySelectorAll('.tab').forEach(b => b.classList.toggle('active', b.dataset.nav ? (b.dataset.nav === navGroup) : (b.dataset.tab === t)));
   document.querySelectorAll('.bnav-item').forEach(b => b.classList.toggle('active', b.dataset.nav ? (b.dataset.nav === navGroup) : (b.dataset.tab === t)));
+  if (t === 'more' && typeof renderMoreHub === 'function') {
+    try { renderMoreHub(); } catch (e) { console.error(e); }
+  }
 
   if (targetSub) {
     activeSubTabs[t] = targetSub;
