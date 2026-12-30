@@ -50,6 +50,7 @@ ok(`syntax check lulus (${jsFiles.length} file JS)`);
   const R = global.LFEngine.roster;
   global.__ORIG_TACTICS = global.LFEngine.tactics;
   global.__ORIG_UTILS = global.LFEngine.utils;
+  global.__ORIG_CONFIG = global.LFEngine.config;
 
   assert(JSON.stringify(C.RED_MARK_MUL) === JSON.stringify({ light: 0.45, heavy: 0.5, veryHeavy: 1.2 }), 'RED_MARK_MUL OTA 4.0.0 eksak');
   assert(C.MAN_UP_BONUS === 0.35, 'MAN_UP_BONUS 0.35');
@@ -260,6 +261,63 @@ function testUiLogic() {
   assert(sNo.smartScore < sOk.smartScore - 20, 'Smart v2 penalti berat Board ✗');
   assert(sOk.smartScore === sNe.smartScore, 'Smart v2 tanpa penalti kuota asing (EU === Non-EU)');
   assert(sOk.smartScore > sVt.smartScore + 20, 'Smart v2 utamakan muda ETA cepat vs veteran 33th');
+
+  // Pitch layout parity across ALL 31 official formations (#61615 slotCoords 300x450)
+  const t3Src = fs.readFileSync(path.join(ROOT, 'js/ui/tab3_tactics.js'), 'utf8');
+  const C0 = global.__ORIG_CONFIG;
+  global.fmtPos = p => C0.POS_EN[p] || p;
+  vm.runInThisContext(t3Src.slice(t3Src.indexOf('function computeOfficialPitchLayout('), t3Src.indexOf('\nfunction renderTab3Pitch()')));
+  const allForms = Object.keys(C0.FORMATIONS);
+  assert(allForms.length === 31, '31 formasi resmi tersedia di config.js');
+  let overlapCnt = 0, oobCnt = 0;
+  for (const fk of allForms) {
+    const slots = C0.FORMATIONS[fk];
+    const rids = C0.FORMATION_RULE_SLOTS[fk];
+    const xi = slots.map((slot, i) => {
+      const rid = rids[i];
+      const ri = C0.RULE_SLOT_INFO[rid] || {};
+      return { slot, ruleId: rid, sectorCode: ri.sec || 'M', wildcard: Boolean(ri.wildcard) };
+    });
+    const pl = computeOfficialPitchLayout(fk, xi);
+    if (pl.length !== 11) oobCnt++;
+    for (const item of pl) {
+      if (item.xPct < 12 || item.xPct > 88 || item.yPct < 8.5 || item.yPct > 92) oobCnt++;
+    }
+    for (let i = 0; i < pl.length; i++) {
+      for (let j = i + 1; j < pl.length; j++) {
+        if (Math.abs(pl[i].xPct - pl[j].xPct) < 15 && Math.abs(pl[i].yPct - pl[j].yPct) < 9.5) overlapCnt++;
+      }
+    }
+  }
+  assert(oobCnt === 0 && overlapCnt === 0, `Semua 31 formasi valid & 0 overlap (oob=${oobCnt}, ov=${overlapCnt})`);
+
+  const buildPl = fk => computeOfficialPitchLayout(fk, C0.FORMATIONS[fk].map((slot, i) => {
+    const rid = C0.FORMATION_RULE_SLOTS[fk][i];
+    const ri = C0.RULE_SLOT_INFO[rid] || {};
+    return { slot, ruleId: rid, sectorCode: ri.sec || 'M', wildcard: Boolean(ri.wildcard) };
+  }));
+  const p352 = buildPl('3-5-2');
+  const byL = (arr, l) => arr.find(x => x.slotLabel === l);
+  assert(byL(p352, 'CAM').yPct < byL(p352, 'LWB').yPct && byL(p352, 'LWB').yPct < byL(p352, 'CDM').yPct && byL(p352, 'CB').xPct === 50, '3-5-2: CAM < LWB/RWB < CDM & CB tengah');
+  const p433 = buildPl('4-3-3');
+  assert(byL(p433, 'LW').yPct > byL(p433, 'ST').yPct && byL(p433, 'RW').yPct > byL(p433, 'ST').yPct, '4-3-3: LW/RW melengkung di belakang ST');
+  const p3421 = buildPl('3-4-2-1');
+  assert(Math.abs(byL(p3421, 'CAM').yPct - byL(p3421, 'SS').yPct) < 1 && byL(p3421, 'ST').yPct < byL(p3421, 'CAM').yPct && Math.abs(byL(p3421, 'CDM').xPct - byL(p3421, 'CM').xPct) > 15, '3-4-2-1: CAM+SS sejajar & CDM+CM berdampingan');
+  const p4312 = buildPl('4-3-1-2');
+  assert(byL(p4312, 'SS').yPct > byL(p4312, 'ST').yPct, '4-3-1-2: SS di belakang duet ST');
+  const p532 = buildPl('5-3-2');
+  assert(byL(p532, 'LWB').yPct < byL(p532, 'CB').yPct && byL(p532, 'RWB').yPct < byL(p532, 'CB').yPct, '5-3-2: LWB/RWB maju di depan 3 CB');
+  const pAlas = buildPl('4-2-3-1 Alas');
+  assert(Boolean(byL(pAlas, 'LM')) && Boolean(byL(pAlas, 'RM')), '4-2-3-1 Alas: label LM/RM');
+  // All 2-CB formations must split CBs left & right (never stacked vertically at x=35%)
+  let cbSplitBad = 0;
+  for (const fk of allForms) {
+    const pl = buildPl(fk);
+    const cbs = pl.filter(x => x.pos === 'ZD' || x.pos === 'ZE');
+    if (cbs.length === 2 && Math.abs(cbs[0].xPct - cbs[1].xPct) < 20) cbSplitBad++;
+    if (cbs.length === 3 && (cbs.some(x => x.xPct < 35) === false || cbs.some(x => x.xPct > 65) === false)) cbSplitBad++;
+  }
+  assert(cbSplitBad === 0, `Semua 31 formasi CB terpisah kiri/kanan (bad=${cbSplitBad})`);
 }
 
 // 6. CSS files existence & balanced braces check (mendukung styles.css maupun css/*.css)

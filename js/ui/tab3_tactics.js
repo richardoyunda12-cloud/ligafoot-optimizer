@@ -763,6 +763,178 @@ function renderMoodTable() {
   }
 }
 
+function computeOfficialPitchLayout(fkStr, xi) {
+  const fk = String(fkStr || '').split('~')[0];
+  const ATK_WING_FORMS = new Set([
+    '4-3-3', '4-3-3 def.', '4-3-3 ofe.', '4-2-4',
+    '4-3-3 Tiki', '4-3-3 Total', '4-2-1-3 Gegen',
+    '4-2-4 Joga', '4-3-3 Tridente', '3-2-2-3 WM',
+    '3-3-4', '5-2-3',
+  ]);
+  const MA_SA_Y_MAP = { '3-4-2-1': 165, '3-2-4-1': 170 };
+  const norm = s => (s === 'V' ? 'VOL' : (s === 'MO' ? 'MA' : (s === 'A' ? 'ATA' : ((s === 'Z' || s === 'ZAG') ? 'ZD' : s))));
+
+  const list = Array.isArray(xi) ? xi : [];
+  let defCnt = 0, cbCnt = 0, volCnt = 0, mcCnt = 0, maCnt = 0, saCnt = 0, ataCnt = 0;
+  for (const a of list) {
+    const p = norm(a.slot);
+    if (p === 'ZD' || p === 'ZE' || p === 'LD' || p === 'LE' || p === 'LAT') defCnt++;
+    if (p === 'ZD' || p === 'ZE') cbCnt++;
+    if (p === 'VOL') volCnt++;
+    if (p === 'MC') mcCnt++;
+    if (p === 'MA') maCnt++;
+    if (p === 'SA') saCnt++;
+    if (p === 'ATA') ataCnt++;
+  }
+  const maSaY = (maCnt === 1 && saCnt === 1 && MA_SA_Y_MAP[fk]) ? MA_SA_Y_MAP[fk] : null;
+  const seen = {};
+  let cbIdx = 0;
+
+  const placed = list.map(a => {
+    const pos = norm(a.slot);
+    seen[pos] = (seen[pos] || 0) + 1;
+    const k = seen[pos];
+    let side = null;
+    if (pos === 'ZD' || pos === 'ZE') {
+      cbIdx++;
+      if (a.ruleId === 4) side = null;
+      else if (a.ruleId === 3) side = 'E';
+      else if (a.ruleId === 2) side = 'D';
+      else if (pos === 'ZE') side = 'E';
+      else if (pos === 'ZD') side = 'D';
+      else side = null;
+    }
+
+    let x = 150, y = 250;
+    if (pos === 'G') {
+      x = 150; y = 415;
+    } else if (pos === 'LE') {
+      x = 25; y = defCnt >= 5 ? 295 : 350;
+    } else if (pos === 'LD') {
+      x = 275; y = defCnt >= 5 ? 295 : 350;
+    } else if (pos === 'ZD' || pos === 'ZE') {
+      if (cbCnt <= 2) {
+        y = 355;
+        if (side === 'E') x = 105;
+        else if (side === 'D') x = 195;
+        else x = cbIdx === 1 ? 105 : 195;
+      } else if (side === 'D') {
+        x = fk === '3-6-1' ? 234 : (defCnt >= 5 ? 230 : 215);
+        y = defCnt >= 5 ? 360 : 345;
+      } else if (side === 'E') {
+        x = fk === '3-6-1' ? 66 : (defCnt >= 5 ? 70 : 85);
+        y = defCnt >= 5 ? 360 : 345;
+      } else {
+        x = 150;
+        y = defCnt >= 5 ? 360 : 355;
+      }
+    } else if (pos === 'VOL') {
+      if (volCnt === 1) {
+        x = (fk === '3-4-2-1' && mcCnt === 1) ? 110 : 150;
+        y = fk === '4-3-1-2' ? 278 : 280;
+      } else if (volCnt === 2) {
+        x = k === 1 ? 110 : 190;
+        y = fk.startsWith('3-2-') ? 262 : (fk === '3-6-1' ? 272 : 285);
+      } else {
+        x = k === 1 ? 75 : (k === 2 ? 150 : 225);
+        y = 280;
+      }
+    } else if (pos === 'MC') {
+      if (mcCnt === 1) {
+        x = fk === '3-4-2-1' ? 190 : 150;
+        y = fk === '3-4-2-1' ? 270 : 220;
+      } else if (mcCnt === 2) {
+        x = k === 1 ? 105 : 195;
+        y = fk === '4-3-1-2' ? 205 : 225;
+      } else {
+        x = k === 1 ? 75 : (k === 2 ? 150 : 225);
+        y = 225;
+      }
+    } else if (pos === 'MA') {
+      if (maSaY) {
+        x = 100; y = maSaY;
+      } else if (maCnt === 1) {
+        x = 150; y = 185;
+      } else if (maCnt === 2) {
+        x = k === 1 ? 100 : 200;
+        y = fk === '3-6-1' ? 122 : 190;
+      } else {
+        x = k === 1 ? 75 : (k === 2 ? 150 : 225);
+        y = 185;
+      }
+    } else if (pos === 'PE' || pos === 'PD') {
+      x = pos === 'PE' ? (fk === '3-6-1' ? 62 : 30) : (fk === '3-6-1' ? 240 : 270);
+      const isAtkWing = (a.sectorCode === 'A') || ATK_WING_FORMS.has(fk);
+      if (isAtkWing) y = 135;
+      else if (fk === '3-2-4-1') y = 200;
+      else if (fk === '3-6-1') y = 196;
+      else if (defCnt <= 3) y = 255;
+      else y = 205;
+    } else if (pos === 'ME' || pos === 'MD') {
+      x = pos === 'ME' ? 30 : 270;
+      y = 215;
+    } else if (pos === 'SA') {
+      if (maSaY) {
+        x = 200; y = maSaY;
+      } else {
+        x = saCnt >= 2 ? (k === 1 ? 110 : 190) : (ataCnt === 1 ? 120 : 150);
+        y = (saCnt === 1 && ataCnt === 1) ? 126 : (fk === '4-3-1-2' ? 128 : 130);
+      }
+    } else if (pos === 'ATA') {
+      if (ataCnt === 1) {
+        x = (saCnt === 1 && !maSaY) ? 180 : 150;
+        y = saCnt === 1 ? 80 : (fk === '3-6-1' ? 50 : 85);
+      } else if (ataCnt === 2) {
+        if (fk === '4-3-1-2') { x = k === 1 ? 100 : 200; y = 55; }
+        else { x = k === 1 ? 110 : 190; y = 90; }
+      } else {
+        x = k === 1 ? 75 : (k === 2 ? 150 : 225);
+        y = 85;
+      }
+    }
+
+    const isWildcard = Boolean(a.wildcard || ((a.ruleId === 10 || a.ruleId === 17) && a.sectorCode === 'M'));
+    let slotLabel;
+    if (pos === 'PE' || pos === 'PD') {
+      slotLabel = y >= 245 ? (pos === 'PE' ? 'LWB' : 'RWB') : (y >= 180 ? (pos === 'PE' ? 'LM' : 'RM') : (pos === 'PE' ? 'LW' : 'RW'));
+    } else if (pos === 'LE' || pos === 'LD') {
+      slotLabel = defCnt >= 5 ? (pos === 'LE' ? 'LWB' : 'RWB') : (pos === 'LE' ? 'LB' : 'RB');
+    } else if (pos === 'ZD' || pos === 'ZE') {
+      if (cbCnt >= 3 && side === null) slotLabel = 'CB';
+      else if (side === 'E') slotLabel = 'LCB';
+      else if (side === 'D') slotLabel = 'RCB';
+      else slotLabel = (typeof fmtPos === 'function') ? fmtPos(a.slot) : a.slot;
+    } else {
+      slotLabel = (typeof fmtPos === 'function') ? fmtPos(a.slot) : a.slot;
+    }
+
+    const xPct = Math.max(12, Math.min(88, +((x / 300) * 100).toFixed(1)));
+    const yPct = Math.max(8.5, Math.min(92, +((y / 450) * 100).toFixed(1)));
+    return { a, pos, xPct, yPct, slotLabel, isWildcard };
+  });
+
+  // Gentle anti-overlap pass so no cards collide on narrow mobile screens
+  for (let pass = 0; pass < 3; pass++) {
+    for (let i = 0; i < placed.length; i++) {
+      for (let j = i + 1; j < placed.length; j++) {
+        const p1 = placed[i], p2 = placed[j];
+        const dx = Math.abs(p1.xPct - p2.xPct);
+        const dy = Math.abs(p1.yPct - p2.yPct);
+        if (dx < 16 && dy < 10.5) {
+          const shift = (10.5 - dy) / 2;
+          const top = p1.yPct <= p2.yPct ? p1 : p2;
+          const bot = p1.yPct <= p2.yPct ? p2 : p1;
+          top.yPct = Math.max(8.5, +(top.yPct - shift).toFixed(1));
+          bot.yPct = Math.min(92, +(bot.yPct + shift).toFixed(1));
+          if (top.pos === 'G') top.yPct = Math.max(90, top.yPct);
+          if (bot.pos === 'G') bot.yPct = Math.max(90, bot.yPct);
+        }
+      }
+    }
+  }
+  return placed;
+}
+
 function renderTab3Pitch() {
   const sel = document.getElementById('t3-form-select');
   const clubActiveFk = (D.meta && D.meta.isCustomFormation && D.meta.activeFormationRaw) ? D.meta.activeFormationRaw : D.meta.activeFormation;
@@ -827,72 +999,31 @@ function renderTab3Pitch() {
   const pitch = document.getElementById('t3-pitch');
   pitch.querySelectorAll('.p-node').forEach(n => n.remove());
 
-  // v8.3 Dynamic Row-Band Pitch Engine (mendukung penuh 13 kode posisi C.FORMATIONS + custom ROLE_SLOTS)
+  // v8.38.9 Official Game #61615 (slotCoords 300x450) — paritas 1:1 untuk seluruh 31 formasi + custom
   const fkStr = String(res.baseFormation || fk || '').split('~')[0];
-  const defSlots = res.xi.filter(a => ['LE', 'LD', 'Z', 'ZE', 'ZD', 'ZAG', 'LAT'].includes(a.slot));
-  const isFiveBack = defSlots.length >= 5;
-  const is433 = fkStr.startsWith('4-3-3') || fkStr === '3-4-3' || fkStr.startsWith('4-2-4') || fkStr === '4-2-1-3 Gegen' || fkStr === '3-2-2-3 WM';
-  const isMidWings = fkStr === '4-1-4-1' || fkStr === '4-4-1-1' || fkStr === '5-4-1' || fkStr === '3-4-1-2';
+  const placed = computeOfficialPitchLayout(fkStr, res.xi);
+  placed.forEach(({ a, xPct, yPct, slotLabel, isWildcard }) => {
+    const isRotIn = rotInSet.has(a.p.id);
+    const d = document.createElement('div');
+    d.className = 'p-node' + (a.wf ? ' wf' : '') + (isRotIn ? ' rot-in' : '');
+    d.style.left = xPct + '%'; d.style.top = yPct + '%';
+    d.onclick = () => openPlayerDrawer('roster', a.p.id);
 
-  const bands = { 0: [], 1: [], 2: [], 3: [], 4: [], 5: [], 6: [] };
-  res.xi.forEach(a => {
-    const sl = a.slot;
-    if (sl === 'G') bands[0].push(a);
-    else if (['Z', 'ZE', 'ZD', 'ZAG'].includes(sl)) bands[1].push(a);
-    else if (['LE', 'LD', 'LAT'].includes(sl)) bands[isFiveBack ? 2 : 1].push(a);
-    else if (['V', 'VOL'].includes(sl)) bands[3].push(a);
-    else if (['ME', 'MC', 'MD'].includes(sl)) bands[4].push(a);
-    else if (['MO', 'MA', 'SA'].includes(sl)) bands[sl === 'SA' ? 6 : 5].push(a);
-    else if (['PE', 'PD'].includes(sl)) bands[(a.sectorCode === 'A') ? 6 : (isMidWings ? 4 : (is433 ? 6 : 5))].push(a);
-    else bands[6].push(a);
-  });
-
-  const lrRank = { LE: 1, ME: 1, PE: 1, ZE: 2, Z: 3, ZAG: 3, V: 3, VOL: 3, MC: 3, MO: 3, MA: 3, SA: 2, A: 3, ATA: 3, ZD: 4, LD: 5, MD: 5, PD: 5 };
-  const activeBands = Object.keys(bands)
-    .map(Number)
-    .sort((a, b) => a - b)
-    .map(k => bands[k])
-    .filter(arr => arr.length > 0);
-
-  activeBands.forEach(arr => arr.sort((a, b) => (lrRank[a.slot] || 3) - (lrRank[b.slot] || 3)));
-
-  const rowCount = activeBands.length;
-  activeBands.forEach((arr, rowIdx) => {
-    const y = rowCount <= 1 ? 50 : +(91 - (rowIdx * (82 / (rowCount - 1)))).toFixed(1);
-    const n = arr.length;
-    const isWidePair = (n === 2 && arr.every(a => ['LE', 'LD', 'PE', 'PD', 'ME', 'MD'].includes(a.slot)));
-    let xs;
-    if (n === 1) xs = [50];
-    else if (n === 2) xs = isWidePair ? [16, 84] : [28, 72];
-    else if (n === 3) xs = [16, 50, 84];
-    else if (n === 4) xs = [11.5, 37.2, 62.8, 88.5];
-    else xs = arr.map((_, i) => +(11 + (i * (78 / Math.max(1, n - 1)))).toFixed(1));
-
-    arr.forEach((a, colIdx) => {
-      const x = xs[colIdx];
-      const isRotIn = rotInSet.has(a.p.id);
-      const d = document.createElement('div');
-      d.className = 'p-node' + (a.wf ? ' wf' : '') + (isRotIn ? ' rot-in' : '');
-      d.style.left = x + '%'; d.style.top = y + '%';
-      d.title = `Klik untuk buka profil ${a.p.name}`;
-      d.onclick = () => openPlayerDrawer('roster', a.p.id);
-
-      const en = a.p.energy ?? 100;
-      const enCol = en >= 90 ? '#10b981' : (en >= 80 ? '#38bdf8' : (en >= 65 ? '#f59e0b' : '#ef4444'));
-      const ico = isRotIn ? '🔄 ' : (a.p.top ? '👑 ' : (a.p.star ? '⭐ ' : ''));
-      const apTag = (a.p.adaptedPos && a.p.adaptedPos === a.slot && a.p.pos !== a.slot)
-        ? ' +AP'
-        : ((a.p.adaptingPos && a.p.adaptStage === 'mid' && a.p.adaptingPos === a.slot) ? ' ~AP' : '');
-      const penTag = a.p.fineSlump > 0 ? ` -${a.p.fineSlumpPct}%` : (a.wf ? ' ⚠' : apTag);
-      const nameParts = String(a.p.name || '').trim().split(/\s+/);
-      const shortPitchName = nameParts.length > 1 ? nameParts[nameParts.length - 1] : nameParts[0];
-      d.title = `${a.p.name} (${fmtPos(a.p.pos)} • F${a.p.force})`;
-      d.innerHTML = `
-        <div class="pn">${ico}${esc(shortPitchName)}</div>
-        <div class="ps mono">${fmtPos(a.slot)} <b>${a.p.force}</b>${penTag} ${en}%</div>
-        <div class="p-en-bar"><div class="p-en-fill" style="width:${Math.min(100, en)}%;background:${enCol}"></div></div>`;
-      pitch.appendChild(d);
-    });
+    const en = a.p.energy ?? 100;
+    const enCol = en >= 90 ? '#10b981' : (en >= 80 ? '#38bdf8' : (en >= 65 ? '#f59e0b' : '#ef4444'));
+    const ico = isRotIn ? '🔄 ' : (a.p.top ? '👑 ' : (a.p.star ? '⭐ ' : ''));
+    const apTag = (a.p.adaptedPos && a.p.adaptedPos === a.slot && a.p.pos !== a.slot)
+      ? ' +AP'
+      : ((a.p.adaptingPos && a.p.adaptStage === 'mid' && a.p.adaptingPos === a.slot) ? ' ~AP' : '');
+    const penTag = a.p.fineSlump > 0 ? ` -${a.p.fineSlumpPct}%` : (a.wf ? ' ⚠' : apTag);
+    const nameParts = String(a.p.name || '').trim().split(/\s+/);
+    const shortPitchName = nameParts.length > 1 ? nameParts[nameParts.length - 1] : nameParts[0];
+    d.title = `${a.p.name} (${fmtPos(a.p.pos)} • F${a.p.force}${isWildcard ? ' · Wildcard 0% OOP' : ''})`;
+    d.innerHTML = `
+      <div class="pn">${ico}${esc(shortPitchName)}</div>
+      <div class="ps mono">${slotLabel} <b>${a.p.force}</b>${penTag} ${en}%</div>
+      <div class="p-en-bar"><div class="p-en-fill" style="width:${Math.min(100, en)}%;background:${enCol}"></div></div>`;
+    pitch.appendChild(d);
   });
 
   // Set Pieces 2x2 Kompak — Semua Eksekutor Bisa Diklik -> Player Drawer!
