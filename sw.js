@@ -3,7 +3,7 @@
  * Cache-First + Background Refresh untuk seluruh App Shell sehingga
  * aplikasi bisa dibuka 100% offline di HP (termasuk Mode Pesawat).
  */
-const CACHE_NAME = 'ligafoot-opt-pwa-v8-38-9-ota-fac5fb1f-pitch-352';
+const CACHE_NAME = 'ligafoot-opt-pwa-v8-38-10-ota-fac5fb1f-skills-audit';
 
 const APP_SHELL_FILES = [
   './',

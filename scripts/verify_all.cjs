@@ -66,6 +66,28 @@ ok(`syntax check lulus (${jsFiles.length} file JS)`);
       sdb.players, false, 'ogol-95461', 'Sport Capixaba', 'BR', 2, 'pl-ogol-95461-16', false
     );
     assert(rec.name === 'Rooney Vanpersy' && rec.s1 === 'ARM' && rec.s2 === 'DRI', 'real Rooney Vanpersy -> PLY/DRI');
+
+    // v8.38.10: Trained skills (dyn.ms), trained weak foot (dyn.fx/fp), swapped main pos (dyn.mp)
+    const banuBase = R.buildPlayerRecord(
+      { id: 'pl-bacau-rom-7', age: 18, force: 59, contractYears: 2, salary: 10000, marketValue: 500000 },
+      sdb.players, true, 'real-zaragoza', 'Real Zaragoza', 'ES', 2, 'pl-bacau-rom-7', false
+    );
+    const banuTrained = R.buildPlayerRecord(
+      { id: 'pl-bacau-rom-7', age: 18, force: 59, contractYears: 2, salary: 10000, marketValue: 500000, ms: 'CAB|DES', skn: 2, mp: 'ZE' },
+      sdb.players, true, 'real-zaragoza', 'Real Zaragoza', 'ES', 2, 'pl-bacau-rom-7', false
+    );
+    assert(banuBase.s1 === 'MAR' && banuBase.s2 === 'DES' && !banuBase.ms, 'Banu baseline static skills MAR/DES');
+    assert(
+      banuTrained.s1 === 'CAB' && banuTrained.s2 === 'DES' && banuTrained.ms === 'CAB|DES'
+      && banuTrained.pos === 'ZE' && banuTrained.swappedMain === true
+      && banuTrained.stackPct === global.LFEngine.tactics.evalSkillStacking('ZE', 'CAB', 'DES').stackPct,
+      'Banu trained ms=CAB|DES & mp=ZE overrides static_db + recalculates stackPct'
+    );
+    const perlaTrained = R.buildPlayerRecord(
+      { id: 'pl-tm-6571-24', age: 17, force: 65, contractYears: 2, salary: 10000, marketValue: 500000, fx: 1, fp: 42 },
+      sdb.players, true, 'real-zaragoza', 'Real Zaragoza', 'ES', 2, 'pl-tm-6571-24', false
+    );
+    assert(perlaTrained.foot === 'A' && perlaTrained.fx === true && perlaTrained.fp === 42, 'Perla fx=1 overrides foot->A & preserves fp');
   }
 })();
 
@@ -339,6 +361,12 @@ function testCssIntegrity() {
     }
     assert(depth === 0, `CSS kurung kurawal seimbang: ${href}`);
   }
+  const cssBase = fs.readFileSync(path.join(ROOT, 'css/01_base_components.css'), 'utf8');
+  const cssMob = fs.readFileSync(path.join(ROOT, 'css/02_shell_mobile.css'), 'utf8');
+  const coreJs = fs.readFileSync(path.join(ROOT, 'js/ui/core.js'), 'utf8');
+  assert(cssBase.includes('body.has-cart-bar main') && cssBase.includes('env(safe-area-inset-bottom'), '01_base_components.css punya clearance sticky cart & safe-area');
+  assert(cssMob.includes('body.has-cart-bar main') && cssMob.includes('env(safe-area-inset-bottom') && cssMob.includes('#sub-t3-squad .card'), '02_shell_mobile.css punya clearance mobile Audit Skuad & sticky cart');
+  assert(coreJs.includes("classList.add('has-cart-bar')") && coreJs.includes("classList.remove('has-cart-bar')"), 'core.js toggle class has-cart-bar pada renderStickyCartBar');
 }
 
 (async () => {

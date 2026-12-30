@@ -111,12 +111,19 @@
     const starIn = src.star !== undefined ? src.star : (dyn.star !== undefined ? dyn.star : stStar);
     const hasDyn = dyn !== EMPTY_OBJ;
     const name = (dynExtra ? dynExtra.name : (hasDyn ? dyn.name : '')) || stName || pid || 'Unknown';
-    let posRaw = (dynExtra && (dynExtra.position || dynExtra.pos)) || (hasDyn && (dyn.position || dyn.pos)) || stPos || 'MC';
+    // OTA 4.0.0 fac5fb1f — L1534907–1534910: dyn.mp menimpa posisi utama (position swap)
+    const rawMp = (hasDyn && dyn.mp) ? String(dyn.mp).trim().toUpperCase() : '';
+    const mp = (rawMp && C.EXACT_CAT && (rawMp in C.EXACT_CAT)) ? rawMp : (rawMp || null);
+    const swappedMain = Boolean(mp);
+    let posRaw = mp || (dynExtra && (dynExtra.position || dynExtra.pos)) || (hasDyn && (dyn.position || dyn.pos)) || stPos || 'MC';
     let pos = (typeof posRaw === 'string' && C.EXACT_CAT && (posRaw in C.EXACT_CAT))
       ? posRaw
       : (typeof posRaw === 'string' ? posRaw.toUpperCase() : String(posRaw).toUpperCase());
     if (C.EXACT_CAT && !(pos in C.EXACT_CAT)) pos = 'MC';
-    const footRaw = (dynExtra && dynExtra.foot) || (hasDyn && dyn.foot) || stFoot || 'D';
+    // OTA 4.0.0 fac5fb1f — #25428 applyFootDone: dyn.fx === truthy menjadikan kaki kedua 'A' (Ambidextrous)
+    const fx = Boolean(hasDyn && dyn.fx);
+    const fp = (hasDyn && typeof dyn.fp === 'number' && Number.isFinite(dyn.fp)) ? dyn.fp : null;
+    const footRaw = fx ? 'A' : ((dynExtra && dynExtra.foot) || (hasDyn && dyn.foot) || stFoot || 'D');
     const foot = (footRaw === 'D' || footRaw === 'E' || footRaw === 'A') ? footRaw : String(footRaw).toUpperCase();
     const natRaw = (dynExtra && dynExtra.nationality) || (hasDyn && dyn.nationality) || stNat || teamCountry || '';
     const nationality = (isArrStat && !hasDyn && !dynExtra && natRaw) ? natRaw : (typeof natRaw === 'string' ? natRaw.toUpperCase() : String(natRaw).toUpperCase());
@@ -125,9 +132,23 @@
     const s2Raw = (dynExtra && (dynExtra.skill2 || dynExtra.s2)) || (hasDyn && (dyn.skill2 || dyn.s2)) || stS2 || '';
     const s2Pre = (isArrStat && !hasDyn && !dynExtra) ? s2Raw : (typeof s2Raw === 'string' ? s2Raw.toUpperCase() : String(s2Raw).toUpperCase());
     // OTA 4.0.0 fac5fb1f — finishDbPlayer #21889 & dbPlayerLean #23284 menormalisasi skill dengan POS_SKILL_POOL[pos]
-    const [s1, s2] = (C && typeof C.normalizeSkillPair === 'function')
+    let [s1, s2] = (C && typeof C.normalizeSkillPair === 'function')
       ? C.normalizeSkillPair(pos, s1Pre, s2Pre)
       : [s1Pre, s2Pre];
+    // OTA 4.0.0 fac5fb1f — #25448 applyChosenSkills: dyn.ms ("S1|S2") menimpa skill bawaan setelah selesai latihan skill
+    let ms = null;
+    if (hasDyn && typeof dyn.ms === 'string') {
+      const msParts = dyn.ms.split('|');
+      if (msParts.length === 2) {
+        const m1 = msParts[0].trim().toUpperCase();
+        const m2 = msParts[1].trim().toUpperCase();
+        if (m1 && m2) {
+          s1 = m1;
+          s2 = m2;
+          ms = `${m1}|${m2}`;
+        }
+      }
+    }
 
     const ageIn = (ageRaw !== undefined && ageRaw !== null) ? ageRaw : ((src.age !== undefined && src.age !== null) ? src.age : stAge);
     const age = (typeof ageIn === 'number' && Number.isFinite(ageIn)) ? Math.trunc(ageIn) : U.safeInt(ageIn, 22);
@@ -342,6 +363,11 @@
         sks,
         skn,
         skillStage,
+        ms,
+        fx,
+        fp,
+        mp,
+        swappedMain,
         gamesPlayed,
         avgRating: avgRatingAi,
         seasonMinutes,
@@ -370,10 +396,6 @@
     const salaryCuts = U.safeInt(dyn.salaryCuts, 0);
     const renewRefusals = U.safeInt(dyn.renewRefusals, 0);
     const salaryCutLocked = Boolean(salaryCuts >= C.SALARY_CUT.maxCuts); // #24159: hanya salaryCuts, bukan renewRefusals
-
-    const rawMp = dyn.mp ? String(dyn.mp).trim().toUpperCase() : '';
-    const mp = (rawMp && C.EXACT_CAT && (rawMp in C.EXACT_CAT)) ? rawMp : (rawMp || null);
-    const swappedMain = Boolean(mp);
 
     const seasonGoals = U.safeInt(dyn.seasonGoals !== undefined ? dyn.seasonGoals : dyn.goals, 0);
     const seasonAssists = U.safeInt(dyn.seasonAssists !== undefined ? dyn.seasonAssists : dyn.assists, 0);
@@ -556,6 +578,9 @@
       sks,
       skn,
       skillStage,
+      ms,
+      fx,
+      fp,
       mp,
       swappedMain,
       seasonGoals,

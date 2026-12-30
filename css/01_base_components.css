@@ -179,7 +179,8 @@
   .b-muted { background: rgba(148,163,184,.12); color: var(--muted); border: 1px solid var(--border); }
   .c-green { color: var(--green); } .c-amber { color: var(--amber); } .c-red { color: var(--red); } .c-sky { color: var(--sky); } .c-purple { color: var(--purple); } .c-muted { color: var(--muted); }
 
-  .tbl-wrap { overflow-x: auto; border: 1px solid var(--border); border-radius: 11px; }
+  .tbl-wrap { overflow-x: auto; border: 1px solid var(--border); border-radius: 11px; padding-bottom: 6px; }
+  .tbl-wrap tbody tr:last-child td { border-bottom: none; }
   table { width: 100%; border-collapse: collapse; font-size: var(--fs-tbl); }
   th, td { padding: var(--pad-cell); text-align: left; border-bottom: 1px solid rgba(36,52,73,.65); white-space: nowrap; }
   th { background: var(--bg2); color: var(--muted); font-size: 11px; font-weight: 700; text-transform: uppercase; cursor: pointer; user-select: none; }
@@ -354,7 +355,8 @@
 .drawer-kv:last-child { border-bottom: none; }
 
 /* === v8.0 STAGE 3: SHORTLIST, STICKY CART BAR & SHOP ANALYTICS === */
-main { padding-bottom: 86px; }
+main { padding-bottom: calc(96px + env(safe-area-inset-bottom, 0px)); }
+body.has-cart-bar main { padding-bottom: calc(156px + env(safe-area-inset-bottom, 0px)); }
 
 .star-btn {
   cursor: pointer; border: 1px solid var(--border); background: var(--bg2);

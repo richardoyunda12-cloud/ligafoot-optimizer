@@ -161,7 +161,9 @@
   .qchip, .tl-pill { min-height: 34px; display: inline-flex; align-items: center; }
   .subtabs { overflow-x: auto; flex-wrap: nowrap; scrollbar-width: none; }
   .subtab { white-space: nowrap; flex-shrink: 0; font-size: 11px; padding: 6px 10px; }
-  main { padding-bottom: 130px; }
+  main { padding-bottom: calc(148px + env(safe-area-inset-bottom, 0px)); }
+  body.has-cart-bar main { padding-bottom: calc(250px + env(safe-area-inset-bottom, 0px)); }
+  #sub-t3-squad .card { padding-bottom: 18px; }
   .sticky-cart-bar {
     bottom: calc(64px + env(safe-area-inset-bottom, 0px));
     width: calc(100vw - 16px);

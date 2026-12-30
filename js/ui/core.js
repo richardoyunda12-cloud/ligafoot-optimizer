@@ -928,7 +928,7 @@ function openPlayerDrawer(kind, id) {
           }
           return '';
         })()}
-        <div class="drawer-kv"><span>Skill &amp; Stacking</span><span class="badge ${p.nonStack ? 'b-crit' : 'b-good'}">${fmtSkills(p.s1, p.s2)} (+${p.stackPct}%)</span></div>
+        <div class="drawer-kv"><span>Skill &amp; Stacking</span><span><span class="badge ${p.nonStack ? 'b-crit' : 'b-good'}">${fmtSkills(p.s1, p.s2)} (+${p.stackPct}%)</span>${p.ms ? ` <span class="c-sky" style="font-size:10px" title="Skill diubah lewat latihan (${esc(p.ms)})">✎ terlatih</span>` : ''}</span></div>
         <div class="c-muted" style="font-size:11px;margin-top:4px">${esc(p.stackNote)}</div>
         ${(() => {
           const ctLv = (D.meta && D.meta.ctLevel) || 1;
@@ -1271,7 +1271,7 @@ function openPlayerDrawer(kind, id) {
         <div class="mini-bar-bg" style="height:9px;margin:5px 0 8px"><div class="mini-bar-fill" style="width:${curFill}%;background:linear-gradient(90deg,var(--purple),var(--green))"></div></div>
         <div class="drawer-kv"><span>Progress GrowthFrac</span>${growthBarHtml(p.growthFrac, p.nearDrop, p.nextStepGf, p.aheadOfAge)}</div>
         ${drawerPeakEtaHtml(p)}
-        <div class="drawer-kv"><span>Skill &amp; Stacking</span><span class="badge ${p.nonStack ? 'b-crit' : 'b-good'}">${fmtSkills(p.s1, p.s2)} (+${p.stackPct}%)</span></div>
+        <div class="drawer-kv"><span>Skill &amp; Stacking</span><span><span class="badge ${p.nonStack ? 'b-crit' : 'b-good'}">${fmtSkills(p.s1, p.s2)} (+${p.stackPct}%)</span>${p.ms ? ` <span class="c-sky" style="font-size:10px" title="Skill diubah lewat latihan (${esc(p.ms)})">✎ terlatih</span>` : ''}</span></div>
       </div>
       <div class="drawer-sec">
         <h3>⏱ Jam Terbang &amp; Performa Tim B</h3>
@@ -1451,12 +1451,14 @@ function renderStickyCartBar() {
   const onCartSubtab = (activeTab === 't4' && activeSubTabs && activeSubTabs.t4 === 't4-cart');
   if ((outCnt === 0 && inCnt === 0) || onCartSubtab) {
     bar.classList.remove('open');
+    document.body.classList.remove('has-cart-bar');
     return;
   }
   const cm = getCartMetrics();
   const sCls = cm.projBudget >= 0 ? 'c-green' : 'c-red';
   const fCls = cm.projForeign > D.meta.foreignCap ? 'c-amber' : 'c-sky';
   bar.classList.add('open');
+  document.body.classList.add('has-cart-bar');
   bar.innerHTML = `
     <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;font-size:12px">
       <span class="badge b-good">🛒 TRANSFER CART</span>
