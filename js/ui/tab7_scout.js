@@ -218,7 +218,7 @@ function applyScoutPreset(preset) {
   setChk('s-only-reach', preset !== 'BOSMAN');
   if (preset === 'BOSMAN') setChk('s-hide-bosman', false);
   setVal('s-sort', preset === 'MONEYBALL' ? 'WINPCT' : (preset === 'FLIP' ? 'ROI' : (preset === 'POT60' ? 'POTCAP' : (preset === 'HOLES' ? 'UPGRADE' : (preset === 'BOSMAN' ? 'POTCAP' : 'SMART')))));
-  setVal('s-sort2', preset === 'FLIP' ? 'PROFIT' : 'CHEAP');
+  setVal('s-sort2', 'NONE');
   syncScoutDesktopToMob();
   renderScout();
   showToast('Preset Scout: ' + preset);
@@ -241,7 +241,7 @@ function openScoutBoardSafe() {
   setChk('s-board-ok', true);
   setChk('s-hide-trap', true);
   setVal('s-sort', 'POTCAP');
-  setVal('s-sort2', 'CHEAP');
+  setVal('s-sort2', 'NONE');
   syncScoutDesktopToMob();
   goToView('t4', 't4-exp');
   renderScout();
@@ -273,7 +273,7 @@ function getFilteredScout() {
   const hideTrap = Boolean((document.getElementById('s-hide-trap') || {}).checked);
   const hideInj = Boolean((document.getElementById('s-hide-inj') || {}).checked);
   const sortBy = (document.getElementById('s-sort') || {}).value || 'SMART';
-  const sortBy2 = (document.getElementById('s-sort2') || {}).value || 'CHEAP';
+  const sortBy2 = (document.getElementById('s-sort2') || {}).value || 'NONE';
   const useDual = Boolean(sortBy2 && sortBy2 !== 'NONE' && sortBy2 !== sortBy);
   const holesSet = new Set(D.holePositions || []);
   const bp = (typeof getBoardPayrollStatus === 'function') ? getBoardPayrollStatus() : null;
@@ -323,14 +323,7 @@ function getFilteredScout() {
         .filter(fk => D.formations && (fk in D.formations));
       // Evaluasi Top 45 kandidat terbaik (atau seluruh hasil filter jika <=45) di Match Engine
       if (sortBy !== 'WINPCT' && sortBy !== 'WINPERM') {
-        filtered.sort((a, b) => (
-          sortBy === 'POTCAP' ? b.r[7] - a.r[7]
-            : (sortBy === 'FORCE' ? b.r[5] - a.r[5]
-              : (sortBy === 'CHEAP' ? (a.isBosman ? 0 : a.estBuy) - (b.isBosman ? 0 : b.estBuy)
-                : (sortBy === 'SALARY_ASC' ? (a.r[12] ?? 0) - (b.r[12] ?? 0)
-                  : (sortBy === 'AGE_ASC' ? (a.r[2] ?? 99) - (b.r[2] ?? 99)
-                    : b.upgradeScore - a.upgradeScore))))
-        ));
+        filtered.sort((a, b) => cmpScoutPrimaryBucket(a, b, sortBy) || (b.upgradeScore - a.upgradeScore));
       } else {
         filtered.sort((a, b) => b.upgradeScore - a.upgradeScore);
       }
@@ -348,7 +341,7 @@ function getFilteredScout() {
     if (key === 'ROI') return b.roiPct - a.roiPct;
     if (key === 'PROFIT') return b.estProfit - a.estProfit;
     if (key === 'CHEAP') return (a.isBosman ? 0 : a.estBuy) - (b.isBosman ? 0 : b.estBuy);
-    if (key === 'SALARY_ASC') return (a.r[12] ?? 0) - (b.r[12] ?? 0);
+    if (key === 'SALARY_ASC') return (a.sal3y ?? a.r[12] ?? 0) - (b.sal3y ?? b.r[12] ?? 0);
     if (key === 'FORCE') return b.r[5] - a.r[5];
     if (key === 'POTCAP') return b.r[7] - a.r[7];
     if (key === 'AGE_ASC') return (a.r[2] ?? 99) - (b.r[2] ?? 99);
@@ -373,7 +366,7 @@ function getFilteredScout() {
       };
       return tier(a) - tier(b);
     }
-    if (key === 'SALARY_ASC') return Math.floor((a.r[12] ?? 0) / 10000) - Math.floor((b.r[12] ?? 0) / 10000);
+    if (key === 'SALARY_ASC') return Math.floor((a.sal3y ?? a.r[12] ?? 0) / 10000) - Math.floor((b.sal3y ?? b.r[12] ?? 0) / 10000);
     if (key === 'SMART') return Math.floor((b.smartScore || 0) / 5) - Math.floor((a.smartScore || 0) / 5);
     if (key === 'UPGRADE') return Math.floor((b.upgradeScore || 0) / 5) - Math.floor((a.upgradeScore || 0) / 5);
     if (key === 'ROI') return Math.floor((b.roiPct || 0) / 25) - Math.floor((a.roiPct || 0) / 25);
@@ -511,18 +504,16 @@ function renderScout() {
         <b>${r[5]}</b> → <b class="c-green">${r[7]}</b>
         ${(() => {
           const decAge = (window.LFEngine && LFEngine.config && LFEngine.config.DECLINE_AGE_BY_CAT) ? (LFEngine.config.DECLINE_AGE_BY_CAT[EXACT_CAT[r[1]] ?? 3] || 32) : 32;
-          const eta = (window.LFEngine && LFEngine.roster && LFEngine.roster.estimatePeakEta && r[7] > r[5] && r[2] < decAge)
-            ? LFEngine.roster.estimatePeakEta(r[2], r[5], r[7], 0, D.meta && D.meta.userTeamLevel, D.meta && D.meta.ctLevel, decAge)
-            : null;
-          if (!eta) return '';
-          return eta.train.reached
-            ? `<div class="c-muted" style="font-size:10px" title="Slot Latihan + Main Rutin: ${eta.train.peakAge}th (${eta.train.years} msm) · Tanpa Slot: ${eta.normal.reached ? eta.normal.peakAge + 'th' : 'F' + eta.normal.endForce}">⏱ Cap ~${eta.train.peakAge}th (${eta.train.years} msm)</div>`
-            : `<div class="c-muted" style="font-size:10px" title="Maks sebelum usia turun @${decAge}th">⏱ Max F${eta.train.endForce} @${decAge}th</div>`;
+          const pk = it.peakInfo;
+          if (!pk || r[7] <= r[5] || r[2] >= decAge) return '';
+          return pk.reached
+            ? `<div class="c-muted" style="font-size:10px" title="Slot Latihan + Main Rutin (sesuai clubLevel & ctLevel save): ${pk.peakAge}th (${pk.years} msm)">⏱ Cap ~${pk.peakAge}th (${pk.years} msm)</div>`
+            : `<div class="c-muted" style="font-size:10px" title="Maks realistis sebelum usia turun @${decAge}th">⏱ Max F${pk.endForce} @${decAge}th</div>`;
         })()}
         <div><span class="badge ${r[11] ? 'b-crit' : 'b-muted'}" title="${r[10] === 0 ? 'Bonus sektor dasar +0% untuk posisi ini (CRU/PAS tidak masuk rumus sektor DEF; hanya DES/MAR/CAB/VEL yang memberi +%). Tetap berguna untuk crossing/korner/assist.' : 'Bonus stacking sektor pada posisi alami'}">${fmtSkills(r[8], r[9])} (+${r[10]}%)</span>${(it.styleFit && it.styleFit.badgeText) ? ` <span class="badge ${it.styleFit.tone === 'good' ? 'b-good' : (it.styleFit.tone === 'warn' ? 'b-warn' : 'b-info')}" title="Playstyle ${esc(it.styleFit.styleLabel)}: Fit ${Number(it.styleFit.beforeFit || 1).toFixed(2)}× → ${Number(it.styleFit.afterFit || 1).toFixed(2)}×">${esc(it.styleFit.badgeText)}</span>` : ''}</div>
       </td>
       <td class="mono">
-        <b title="${(it.flags || '').includes('EXP6') ? 'EXP6: sisa kontrak ≤180d tapi pra-kontrak belum buka/menolak pindah, sehingga Est. Beli tetap harga tebus normal.' : ''}">${it.isBosman ? '<span class="c-green">0€*</span>' : fmtM(it.estBuy)}</b> ${fitBadge}${it.boardCheck ? (it.boardCheck.allowed ? (it.isBosman ? ' <span class="badge b-good" title="Gaji + margin 20% lolos aturan 12× defisit Board">Board ✓</span>' : '') : ` <span class="badge b-crit" title="Ditolak Board OTA 4.0.0 (#26665): butuh kas ${fmtM(it.boardCheck.reqCash)} atau pangkas gaji ${fmtM(it.boardCheck.extraNeedMonthly)}/bln">Board ✗</span>`) : ''}
+        <b title="${(it.flags || '').includes('EXP6') ? 'EXP6: sisa kontrak ≤180d tapi pra-kontrak belum buka/menolak pindah, sehingga Est. Beli tetap harga tebus normal.' : ''}">${it.isBosman ? '<span class="c-green">0€*</span>' : fmtM(it.estBuy)}</b> ${fitBadge}${it.boardCheck ? (it.boardCheck.allowed ? (it.isBosman ? ' <span class="badge b-good" title="Gaji + margin 20% lolos aturan 12× defisit Board">Board ✓</span>' : (!it.postBuyBoardOk ? ' <span class="badge b-warn" title="Kas sesudah beli tunai turun di bawah cadangan 12× defisit Board — pertimbangkan jual pemain atau cicil dulu">Kas Tipis</span>' : '')) : ` <span class="badge b-crit" title="Ditolak Board OTA 4.0.0 (#26665): butuh kas ${fmtM(it.boardCheck.reqCash)} atau pangkas gaji ${fmtM(it.boardCheck.extraNeedMonthly)}/bln">Board ✗</span>`) : ''}
         <div class="c-muted" style="font-size:10px">${it.isBosman ? 'Tebus ' + fmtM(it.estBuy) + ' · ' : (it.affordCode === 'INST' ? `DP ${fmtM(it.dp25)} (${fmtM(it.inst24)}/b) · ` : '')}Gaji ${fmtM(it.sal3y)}</div>
       </td>
       <td class="col-hide-mob">${swCell}</td>

@@ -468,19 +468,130 @@ function getCartMetrics() {
 }
 
 let _rosterCacheRef = null;
+let _rosterXiRef = null;
 let _rosterByPosCache = null;
 let _rosterByCatCache = null;
+let _starterEffByPosCache = null;
+let _starterEffByCatCache = null;
+let _rosterBestByPosCache = null;
 
 function ensureRosterIndex() {
-  if (_rosterCacheRef === D.roster && _rosterByPosCache) return;
+  const xiRef = (D && D.bestXi && Array.isArray(D.bestXi.xi)) ? D.bestXi.xi : null;
+  if (_rosterCacheRef === D.roster && _rosterXiRef === xiRef && _rosterByPosCache) return;
   _rosterCacheRef = D.roster;
+  _rosterXiRef = xiRef;
   _rosterByPosCache = {};
   _rosterByCatCache = {};
+  _starterEffByPosCache = {};
+  _starterEffByCatCache = {};
+  _rosterBestByPosCache = {};
+  const effOf = p => {
+    const pref = SLOT_FOOT_PREF[p.pos];
+    const wf = Boolean(pref && p.foot && p.foot !== pref && (p.foot === 'D' || p.foot === 'E'));
+    return (p.force || 0) * (1 + (p.stackPct || 0) / 100) * (wf ? 0.95 : 1.0);
+  };
   (D.roster || []).forEach(p => {
     (_rosterByPosCache[p.pos] = _rosterByPosCache[p.pos] || []).push(p);
     const c = EXACT_CAT[p.pos] ?? 3;
     (_rosterByCatCache[c] = _rosterByCatCache[c] || []).push(p);
+    const e = effOf(p);
+    if (_rosterBestByPosCache[p.pos] === undefined || e > _rosterBestByPosCache[p.pos]) _rosterBestByPosCache[p.pos] = e;
   });
+  if (xiRef) {
+    xiRef.forEach(x => {
+      const p = x && (x.player || x);
+      if (!p) return;
+      const e = effOf(p);
+      const sp = x.slotPos || p.pos;
+      if (sp && (_starterEffByPosCache[sp] === undefined || e < _starterEffByPosCache[sp])) _starterEffByPosCache[sp] = e;
+      if (p.pos && (_starterEffByPosCache[p.pos] === undefined || e < _starterEffByPosCache[p.pos])) _starterEffByPosCache[p.pos] = e;
+      const c = EXACT_CAT[p.pos] ?? 3;
+      if (_starterEffByCatCache[c] === undefined || e < _starterEffByCatCache[c]) _starterEffByCatCache[c] = e;
+    });
+  }
+}
+
+function getStarterBaselineEff(pos) {
+  ensureRosterIndex();
+  const xiAvg = (D && D.bestXi && D.bestXi.avgScore) || 55;
+  if (_starterEffByPosCache && _starterEffByPosCache[pos] !== undefined) return _starterEffByPosCache[pos];
+  if (_rosterBestByPosCache && _rosterBestByPosCache[pos] !== undefined) return _rosterBestByPosCache[pos];
+  const c = EXACT_CAT[pos] ?? 3;
+  if (_starterEffByCatCache && _starterEffByCatCache[c] !== undefined) return _starterEffByCatCache[c] - 3;
+  return xiAvg - 4;
+}
+
+let _peakTrajSig = '';
+let _peakTrajCache = new Map();
+
+function getFastPeakInfo(age, force, potCap, decAge) {
+  const a0 = age || 20;
+  const f0 = force || 20;
+  const cap = potCap || f0;
+  const da = decAge || 32;
+  if (f0 >= cap || a0 >= da) return { reached: f0 >= cap, endForce: f0, years: 0, peakAge: a0 };
+
+  const U = window.LFEngine && LFEngine.utils;
+  if (!U || typeof U.estimateWeeklyGrowthRate !== 'function') {
+    const yrs = Math.round((Math.max(0, cap - f0) / 5) * 10) / 10;
+    return { reached: true, endForce: cap, years: yrs, peakAge: Math.round((a0 + yrs) * 10) / 10 };
+  }
+
+  const lv = (D && D.meta && D.meta.userTeamLevel) || 12;
+  const ct = (D && D.meta && D.meta.ctLevel) || 1;
+  const realScale = Boolean(window.LFEngine && LFEngine.config && LFEngine.config._activeRealScale);
+  const sig = `${lv}|${ct}|${realScale ? 1 : 0}`;
+  if (_peakTrajSig !== sig) {
+    _peakTrajSig = sig;
+    _peakTrajCache.clear();
+  }
+
+  const key = (a0 << 10) | (Math.min(127, Math.max(0, f0)) << 3) | Math.max(0, Math.min(7, da - 29));
+  let traj = _peakTrajCache.get(key);
+  if (!traj) {
+    let curAge = a0;
+    let curF = f0;
+    let gf = 0;
+    let weeks = 0;
+    const maxWeeks = Math.max(1, (da - a0) * 52);
+    const weeksAtForce = new Int16Array(101).fill(-1);
+    if (curF >= 0 && curF <= 100) weeksAtForce[curF] = 0;
+    let curLeg = (realScale && typeof U.legacyForce === 'function') ? Math.max(1, Math.round(U.legacyForce(f0, true))) : 0;
+    while (curF < 100 && weeks < maxWeeks) {
+      const rate = U.estimateWeeklyGrowthRate(
+        { age: curAge, force: curF, top: false, star: false, development: 0, hash: 0 },
+        { clubLevel: lv, ctLevel: ct, played: true, inTrain: true, unhappy: false, country: '', realScale }
+      );
+      gf += rate;
+      while (gf >= 1.0 && curF < 100) {
+        gf -= 1.0;
+        if (realScale && typeof U.toScale100 === 'function') {
+          curLeg++;
+          const nf = Math.min(100, Math.floor(U.toScale100(curLeg) + 1e-9));
+          if (nf > curF) {
+            for (let f = curF + 1; f <= nf; f++) if (weeksAtForce[f] < 0) weeksAtForce[f] = weeks + 1;
+            curF = nf;
+          }
+        } else {
+          curF++;
+          weeksAtForce[curF] = weeks + 1;
+        }
+      }
+      weeks++;
+      if (weeks % 52 === 0) curAge++;
+    }
+    traj = { weeksAtForce, maxF: curF, maxWeeks };
+    _peakTrajCache.set(key, traj);
+  }
+
+  const c = Math.min(100, Math.max(0, cap));
+  const w = traj.weeksAtForce[c];
+  if (w >= 0) {
+    const yrs = Math.round((w / 52) * 10) / 10;
+    return { reached: true, endForce: c, years: yrs, peakAge: Math.round((a0 + yrs) * 10) / 10 };
+  }
+  const yrs = Math.round((traj.maxWeeks / 52) * 10) / 10;
+  return { reached: false, endForce: Math.min(c, traj.maxF), years: yrs, peakAge: da };
 }
 
 function findBestReplacement(r, cm) {
@@ -692,27 +803,106 @@ function enrichScoutRow(r, cm, bp = null) {
   else if (swap && !swap.p.injured && !cartOut[swap.p.id] && netCostIfSwap <= remCash) affordCode = 'SWAP';
   else if (dp25 <= remCash && inst24 <= instCap) affordCode = 'INST';
 
-  const dEff = swap ? swap.deltaEff : (r[5] - D.bestXi.avgScore);
-  const effCostForScore = isBosman ? 0 : Math.max(0, netCostIfSwap);
-  const costPen = effCostForScore / 2_500_000;
-  let upgradeScore = dEff * 5.0 + (fillsHole ? 16 : 0) + r[10] * 1.2 + Math.min(12, (r[7] - r[5]) * 1.1) - costPen * 2.5;
-  if (r[11] === 1) upgradeScore -= 8;
-  if (flags.includes('TRAP')) upgradeScore -= 14;
-  if (flags.includes('INJ')) upgradeScore -= 12;
-  if (flags.includes('SCARCE')) upgradeScore -= 4;
-  if (frInfo.limitActive && isForeign && cm.projForeign >= frInfo.cap && !(swap && isTargetForeign(swap.p))) upgradeScore -= 10;
-  if (affordCode === 'EXP') upgradeScore -= 18;
-
-  const smartScore = +(upgradeScore * 0.65 + Math.min(45, Math.max(-20, roiPct * 0.12)) + r[17] * 0.35).toFixed(1);
   const bpObj = bp || ((typeof getBoardPayrollStatus === 'function') ? getBoardPayrollStatus() : null);
   const boardCheck = bpObj
     ? bpObj.checkSalary(isBosman ? (r[12] || sal3y) : sal3y, isBosman ? 1.2 : 1.0)
     : { allowed: true, reqCash: 0, extraNeedMonthly: 0, cashGap: 0, estSal: sal3y };
 
+  let postBuyBoardOk = true;
+  if (bpObj) {
+    if (isBosman) {
+      postBuyBoardOk = Boolean(boardCheck.allowed);
+    } else {
+      const cashAfter = affordCode === 'INST'
+        ? (remCash - dp25)
+        : (affordCode === 'SWAP' ? (remCash - Math.max(0, netCostIfSwap)) : (remCash - estBuy));
+      const monthlyAdd = affordCode === 'INST'
+        ? (sal3y + inst24)
+        : (affordCode === 'SWAP' && swap ? Math.max(0, sal3y - (swap.p.salary || 0)) : sal3y);
+      const postDeficit = Math.max(0, -(bpObj.monthlyNet - monthlyAdd));
+      postBuyBoardOk = cashAfter >= Math.round(postDeficit * bpObj.months);
+    }
+  }
+
+  const decMap = (window.LFEngine && LFEngine.config && LFEngine.config.DECLINE_AGE_BY_CAT) || { 0: 35, 1: 33, 2: 32, 3: 32, 4: 32 };
+  const decAge = decMap[EXACT_CAT[r[1]] ?? 3] || 32;
+  const peakInfo = getFastPeakInfo(r[2] || 20, r[5] || 20, r[7] || r[5] || 20, decAge);
+  const prefFoot = SLOT_FOOT_PREF[r[1]];
+  const isWrongFoot = Boolean(prefFoot && r[3] && r[3] !== prefFoot && (r[3] === 'D' || r[3] === 'E'));
+  const tEff = (r[5] || 0) * (1 + (r[10] || 0) / 100) * (isWrongFoot ? 0.95 : 1.0);
+  const xiAvg = (D && D.bestXi && D.bestXi.avgScore) || 55;
+  const starterBase = getStarterBaselineEff(r[1]);
+  const realDeltaEff = +(tEff - starterBase).toFixed(1);
+  const budgetAnchor = Math.max(400000, (cm && cm.buyingPower) || (D && D.meta && D.meta.budget) || 1000000);
+  const avgSal = Math.max(5000, ((D && D.meta && D.meta.payroll) || 100000) / Math.max(11, ((D && D.roster) || []).length));
+
+  const effCostForScore = isBosman ? 0 : Math.max(0, netCostIfSwap);
+  const dynCostPen = Math.min(20, (effCostForScore / budgetAnchor) * 14);
+  let upgradeScore = Math.max(-18, Math.min(24, realDeltaEff)) * 4.5
+    + (fillsHole ? 14 : 0)
+    + (r[10] || 0) * 1.25
+    + Math.min(12, Math.max(0, peakInfo.endForce - r[5]) * 1.0)
+    - dynCostPen;
+  if (r[11] === 1) upgradeScore -= 8;
+  if (isWrongFoot) upgradeScore -= 9;
+  if (flags.includes('TRAP')) upgradeScore -= 15;
+  if (flags.includes('INJ')) upgradeScore -= 13;
+  if (flags.includes('SCARCE')) upgradeScore -= 4;
+  if (affordCode === 'EXP') upgradeScore -= 18;
+
+  // Rekomendasi Pintar v2: tanpa penalti kuota asing & tanpa kunci Playstyle & tanpa bias Striker
+  const clampedDelta = Math.max(-18, Math.min(22, realDeltaEff));
+  const startGap = Math.max(-18, Math.min(16, (r[5] || 0) - xiAvg));
+  const reachCap = Math.max(r[5] || 0, peakInfo.endForce || r[5] || 0);
+  const capAboveXi = reachCap - xiAvg;
+  const realGain = Math.max(0, reachCap - (r[5] || 0));
+
+  let smart = clampedDelta * 3.2 + startGap * 1.15 + (fillsHole ? 11 : 0);
+  smart += Math.max(-10, Math.min(28, capAboveXi * 1.45));
+  if (realGain > 0) {
+    const speedMul = peakInfo.reached
+      ? (peakInfo.years <= 1.8 ? 1.35 : (peakInfo.years <= 3.0 ? 1.18 : (peakInfo.years <= 4.5 ? 0.95 : 0.72)))
+      : 0.55;
+    smart += Math.min(20, realGain * 0.85 * speedMul);
+    if (!peakInfo.reached && ((r[7] || 0) - reachCap) >= 4) {
+      smart -= Math.min(10, ((r[7] || 0) - reachCap) * 0.65);
+    }
+  }
+  const primeLeft = decAge - (r[2] || 22);
+  if (primeLeft <= 1) smart -= 20;
+  else if (primeLeft <= 3) smart -= 9;
+  else if (primeLeft >= 8 && (r[5] || 0) >= xiAvg - 10) smart += 6;
+
+  smart += (r[10] || 0) * 1.35;
+  if (r[11] === 1) smart -= 9;
+  if (isWrongFoot) smart -= 9;
+  else if (r[3] === 'A') smart += 2;
+  if (flags.includes('TRAP')) smart -= 16;
+  if (flags.includes('INJ')) smart -= 14;
+  if (flags.includes('SCARCE')) smart -= 5;
+  if (flags.includes('CEIL_2X')) smart -= 5;
+  if (isBosman || flags.includes('FREE')) smart += 7;
+  if (flags.includes('UNH')) smart += 6;
+  if (affordCode === 'EXP') smart -= 20;
+
+  const effBuyCost = isBosman ? 0 : Math.max(0, estBuy);
+  smart -= Math.min(26, (effBuyCost / budgetAnchor) * 18);
+
+  if (boardCheck && !boardCheck.allowed) smart -= 38;
+  else if (!postBuyBoardOk) smart -= 16;
+  else {
+    const salRatio = sal3y / avgSal;
+    if (salRatio <= 0.85) smart += 5;
+    else if (salRatio > 1.8) smart -= Math.min(10, (salRatio - 1.8) * 5);
+  }
+
+  smart += Math.max(-10, Math.min(14, (netRoiPct || 0) * 0.08));
+  const smartScore = +smart.toFixed(1);
+
   return {
     r, flags, isBosman, estBuy, sal3y, estResale, projGain, estProfit, roiPct, netFlip, netProfit, netRoiPct,
     fillsHole, isForeign, isEuExempt, swap, styleFit, affordCode, netCostIfSwap, dp25, inst12, inst24, instCap,
-    boardCheck,
+    boardCheck, postBuyBoardOk, peakInfo, realDeltaEff, isWrongFoot,
     upgradeScore: +upgradeScore.toFixed(1),
     smartScore,
   };

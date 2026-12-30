@@ -152,6 +152,13 @@ function testUiLogic() {
   assert(smartCheap.join(',') === 'Top,Val,Exp', 'Dual Sort bucket SMART -> CHEAP tepat');
   const salSort = [mk('Hi', 75, 100000, 1, 90000), mk('Lo', 75, 100000, 1, 15000), mk('Md', 75, 100000, 1, 40000)].sort((a, b) => cmpScoutKey(a, b, 'SALARY_ASC')).map(x => x.n);
   assert(salSort.join(',') === 'Lo,Md,Hi', 'Sort SALARY_ASC tepat');
+  const sal3ySort = [
+    Object.assign(mk('Ceil2x', 75, 100000, 1, 95000), { sal3y: 180500 }),
+    Object.assign(mk('Normal', 75, 100000, 1, 110000), { sal3y: 104500 }),
+  ].sort((a, b) => cmpScoutKey(a, b, 'SALARY_ASC')).map(x => x.n);
+  assert(sal3ySort.join(',') === 'Normal,Ceil2x', 'Sort SALARY_ASC pakai sal3y (CEIL_2X akurat)');
+  const htmlSrc = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
+  assert(/<select id="s-sort2"[^>]*>\s*<option value="NONE"/.test(htmlSrc) && /<select id="s-sort2-mob"[^>]*>\s*<option value="NONE"/.test(htmlSrc), 'Sort 2 default NONE (opsional) di desktop & mobile');
 
   const ls = {};
   global.localStorage = { getItem: k => ls[k] ?? null, setItem: (k, v) => { ls[k] = String(v); } };
@@ -218,6 +225,41 @@ function testUiLogic() {
   const auD1 = T.resolveForeignRule({ country: 'AU', tier: 1 });
   global.D = { meta: { country: 'AU', division: 1, xiForeignRule: auD1, xiForeignCap: auD1.max, foreignCap: auD1.max, foreignMax: auD1.max, foreignLimitActive: true } };
   assert(!isTargetForeign({ nationality: 'NZ' }) && isTargetForeign({ nationality: 'BR' }), 'AU Div 1: NZ exempt bebas, BR asing');
+
+  // Rekomendasi Pintar v2: starter baseline, Board guard, no foreign penalty, ETA/age priority
+  global.EXACT_CAT = { G: 0, LD: 1, LE: 1, ZD: 1, ZE: 1, VOL: 2, MC: 2, MD: 2, ME: 2, MA: 2, PD: 3, PE: 3, SA: 3, ATA: 3 };
+  global.SLOT_FOOT_PREF = { LD: 'D', LE: 'E', PD: 'D', PE: 'E', MD: 'D', ME: 'E' };
+  global.cartOut = {}; global.cartIn = {}; global.cartInBosman = {}; global.cartBIn = {};
+  global.isBosmanTarget = r => String(r[18] || '').includes('BOSMAN');
+  global.getActivePlannedPlayStyle = () => 'Balanced';
+  global.findBestReplacement = () => null;
+  global.window = { LFEngine: { config: { DECLINE_AGE_BY_CAT: { 0: 35, 1: 33, 2: 32, 3: 32, 4: 32 }, _activeRealScale: false }, tactics: T, utils: U } };
+  global.LFEngine = global.window.LFEngine;
+  vm.runInThisContext(sDataSrc.slice(sDataSrc.indexOf('let _rosterCacheRef = null;'), sDataSrc.indexOf('\nfunction findBestReplacement(')));
+  vm.runInThisContext(sDataSrc.slice(sDataSrc.indexOf('function enrichScoutRow('), sDataSrc.indexOf('\nfunction renderCompactScoutBadges(')));
+  const esRule = T.resolveForeignRule({ country: 'ES', tier: 2, euRules: true });
+  const maStarter = { id: 's1', name: 'Starter MA', pos: 'MA', age: 19, foot: 'D', force: 68, stackPct: 0 };
+  const maBench = { id: 'b1', name: 'Bench MA', pos: 'MA', age: 33, foot: 'D', force: 44, stackPct: 0 };
+  global.D = {
+    meta: { country: 'ES', division: 2, budget: 10000000, payroll: 900000, userTeamLevel: 12, ctLevel: 2, xiForeignRule: esRule, xiForeignCap: 2, foreignCap: 2, foreignMax: 2, foreignLimitActive: true },
+    roster: [maStarter, maBench],
+    bestXi: { avgScore: 65, xi: [{ slotPos: 'MA', player: maStarter }] },
+    holePositions: [],
+  };
+  assert(getStarterBaselineEff('MA') >= 65, 'Smart v2 starter baseline abaikan cadangan F44');
+  const cmV2 = { projBudget: 10000000, buyingPower: 10000000, projForeign: 2 };
+  const bpOk = { months: 12, monthlyNet: 0, checkSalary: () => ({ allowed: true, reqCash: 0, extraNeedMonthly: 0, cashGap: 0 }) };
+  const bpNo = { months: 12, monthlyNet: 0, checkSalary: () => ({ allowed: false, reqCash: 9e7, extraNeedMonthly: 1e5, cashGap: 8e7 }) };
+  const rowEU = ['EU Player', 'ZD', 20, 'D', 'FR', 66, 80, 80, 'DES', 'MAR', 5, 0, 50000, 2000000, 2000000, 365, 'Club', 50, '', 'id_eu', 0, 4000000, 5];
+  const rowNonEU = ['NonEU Player', 'ZD', 20, 'D', 'BR', 66, 80, 80, 'DES', 'MAR', 5, 0, 50000, 2000000, 2000000, 365, 'Club', 50, '', 'id_ne', 0, 4000000, 5];
+  const rowVet = ['Vet Player', 'ZD', 33, 'D', 'FR', 66, 66, 66, 'DES', 'MAR', 5, 0, 50000, 2000000, 2000000, 365, 'Club', 50, '', 'id_vt', 0, 2000000, 0];
+  const sOk = enrichScoutRow(rowEU, cmV2, bpOk);
+  const sNo = enrichScoutRow(rowEU, cmV2, bpNo);
+  const sNe = enrichScoutRow(rowNonEU, cmV2, bpOk);
+  const sVt = enrichScoutRow(rowVet, cmV2, bpOk);
+  assert(sNo.smartScore < sOk.smartScore - 20, 'Smart v2 penalti berat Board ✗');
+  assert(sOk.smartScore === sNe.smartScore, 'Smart v2 tanpa penalti kuota asing (EU === Non-EU)');
+  assert(sOk.smartScore > sVt.smartScore + 20, 'Smart v2 utamakan muda ETA cepat vs veteran 33th');
 }
 
 // 6. CSS files existence & balanced braces check (mendukung styles.css maupun css/*.css)
