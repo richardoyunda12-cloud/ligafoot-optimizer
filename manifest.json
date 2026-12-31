@@ -1,7 +1,7 @@
 {
-  "name": "LigaFoot Optimizer v8.38.15",
+  "name": "LigaFoot Optimizer v8.38.16",
   "short_name": "LigaFoot Opt",
-  "description": "Optimizer 360° LigaFoot Manager v8.38.15 (War Room, Best XI, Auto-Scout Dual Sort, Smart v2, Dynamic Board Guard, Dynamic Foreign Rule, & Ekonomi OTA 4.0.0) — 100% lokal & offline di HP.",
+  "description": "Optimizer 360° LigaFoot Manager v8.38.16 (War Room, Best XI, Auto-Scout Dual Sort, Smart v2, Contekan Main 4.0.0, Bosman 180d Lock, Dynamic Board Guard, Dynamic Foreign Rule, & Ekonomi OTA 4.0.0) — 100% lokal & offline di HP.",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",

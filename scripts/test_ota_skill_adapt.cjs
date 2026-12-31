@@ -101,9 +101,12 @@ assert.strictEqual(freeP.freeSignedDays, 365);
 assert.strictEqual(freeP.buyerDemandTier, 'LOCKED', 'freeSigned tetap LOCKED dan renew tidak membuka kunci');
 assert.ok(freeP.buyerDemandNote.includes('TIDAK membuka'), 'Catatan harus menegaskan renew tidak membuka kunci');
 
-// Bosman arrival (1095d, no freeSigned) is NOT locked vs Free Agent (freeSigned: 365) IS locked before 365d
+// Bosman arrival (1095d, 4.0.0 #25900 arrivePreContract: 180d lock) vs Free Agent (365d lock)
+const flipBosman3m = U.calcNetFlipMetrics({ buyPrice: 0, resaleGross: 25000000, monthlySalary: 100000, holdMonths: 3, contractDays: 1095, isBosman: true, isFree: false, useCounter: true });
+assert.strictEqual(flipBosman3m.canSellAtExit, false, 'Bosman 4.0.0 terkunci 180 hari (hold 3 bln masih terkunci)');
+assert.strictEqual(flipBosman3m.freeLockRemaining, 89, 'Bosman 3 bln (91d) menyisakan 89 hari kunci');
 const flipBosman = U.calcNetFlipMetrics({ buyPrice: 0, resaleGross: 25000000, monthlySalary: 100000, holdMonths: 6, contractDays: 1095, isBosman: true, isFree: false, useCounter: true });
-assert.strictEqual(flipBosman.canSellAtExit, true, 'Bosman tidak terkunci freeSigned');
+assert.strictEqual(flipBosman.canSellAtExit, true, 'Bosman 4.0.0 lepas kunci setelah 180 hari (~6 bln)');
 assert.strictEqual(flipBosman.netProfit, 25000000 - 600000, 'Bosman flip 6 bln = 25M - 600K gaji');
 
 const flipFree6m = U.calcNetFlipMetrics({ buyPrice: 0, signingBonus: 500000, resaleGross: 25000000, monthlySalary: 100000, holdMonths: 6, contractDays: 180, isFree: true, useCounter: true });

@@ -882,7 +882,7 @@
   const SPONSOR_RENEW_GEN = [0.98, 1.08];
   const SPONSOR_GOAL_RENEW_MIN = 3;
   const FRIENDLY_BIG_VISIT_MUL = 2;
-  const FREE_LOCK_DAYS = 365; // #2046 env[167]: free agent terkunci freeNoSale 365 hari; renew tidak membuka kunci; Bosman tidak mengeset freeSigned
+  const FREE_LOCK_DAYS = 365; // Free Agent terkunci freeNoSale 365 hari; Bosman 4.0.0 (#25900 arrivePreContract) mengeset freeSigned = PRECONTRACT_FRESH_LOCK_DAYS (180 hari, preFresh: true, tetap boleh dipinjamkan).
   // OTA 4.0.0 / e3de7030 ECONOMY_CONSTS additions (25 new + 4 expanded sponsor/loan tables)
   const BUY_SELL_ON_PCTS = [0, 5, 10, 15, 20, 30];
   const COACH_IDOL_FILL = [0, 0.04, 0.07];

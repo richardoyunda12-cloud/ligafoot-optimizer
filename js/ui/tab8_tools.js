@@ -277,9 +277,13 @@ function calcAll() {
       isBosman: isBos,
       useCounter: flMode !== 'NORMAL_DIRECT',
     });
-    const lockNote = !res.canSellAtExit
-      ? `<div class="c-amber" style="margin-top:4px">🔒 <b>Free Agent terkunci freeNoSale (${res.freeLockRemaining}h tersisa):</b> perpanjang kontrak TIDAK membuka kunci jual; tahan minimal 12 bln (365 hari)!</div>`
-      : (res.isBosman ? `<div class="c-green" style="margin-top:4px">✅ <b>Bosman 0€:</b> tidak mengeset freeSigned — langsung bisa dijual setelah tiba.</div>` : '');
+    const lockNote = res.isBosman
+      ? (!res.canSellAtExit
+          ? `<div class="c-amber" style="margin-top:4px">🔒 <b>Bosman dikunci 180 hari (${res.freeLockRemaining}h tersisa):</b> tidak bisa dijual/tukar di 6 bulan pertama (tetap boleh dipinjamkan). Tahan minimal 6 bln!</div>`
+          : `<div class="c-green" style="margin-top:4px">✅ <b>Bosman 0€:</b> sudah melewati kunci 180 hari (6 bln) — siap dijual!</div>`)
+      : (!res.canSellAtExit
+          ? `<div class="c-amber" style="margin-top:4px">🔒 <b>Free Agent terkunci freeNoSale (${res.freeLockRemaining}h tersisa):</b> perpanjang kontrak TIDAK membuka kunci jual; tahan minimal 12 bln (365 hari)!</div>`
+          : '');
     flipOut.innerHTML = `
       <div>Laba Bersih Estimasi: <b class="mono ${res.netProfit >= 0 ? 'c-green' : 'c-red'}" style="font-size:16px">${res.netProfit >= 0 ? '+' : ''}${fmtM(res.netProfit)} (${res.roiPct}%)</b></div>
       <div class="c-muted mono" style="margin-top:4px">Jual Net ${fmtM(res.resaleNet)} − Beli ${fmtM(res.buyPrice)} − Bonus/Renew ${fmtM(res.renewBonus)} − Gaji ${res.holdMonths}b (${fmtM(res.holdingWages)})</div>
@@ -362,7 +366,7 @@ async function renderPwaManager() {
   } catch (_) {}
 
   const shortCnt = (typeof shortlistMap === 'object' && shortlistMap) ? Object.keys(shortlistMap).length : 0;
-  const verTxt = (D.meta && D.meta.version) || 'v8.38.15 PWA';
+  const verTxt = (D.meta && D.meta.version) || 'v8.38.16 PWA';
   const gd = window.LFGDrive;
   const gdCfg = gd ? gd.loadConfig() : null;
   const gdReady = Boolean(gd && gd.isConfigured(gdCfg));
@@ -1291,13 +1295,13 @@ window.LFInitDashboard = function () {
   calcSelectedRenewPlayer = null;
   calcSelectedOfferPlayer = null;
 
-  document.title = `${D.meta.teamName} — LigaFoot Optimizer v8.38.15`;
-  document.getElementById('hdr-title').innerHTML = `${esc(D.meta.teamName)} <span class="hdr-app-suffix">— LigaFoot Optimizer v8.38.15</span>`;
+  document.title = `${D.meta.teamName} — LigaFoot Optimizer v8.38.16`;
+  document.getElementById('hdr-title').innerHTML = `${esc(D.meta.teamName)} <span class="hdr-app-suffix">— LigaFoot Optimizer v8.38.16</span>`;
   const rsTag = D.meta.realScale ? ' • 📏 Real 0–100' : '';
   document.getElementById('hdr-sub').innerHTML =
     `<span class="hdr-sub-mob">${esc(D.meta.currentDate)} • M${D.meta.season} P${D.meta.week}${rsTag}</span>` +
     `<span class="hdr-sub-desk">${esc(D.meta.currentDate)} • Musim ${D.meta.season} Pekan ${D.meta.week} • Div ${D.meta.division} (${esc(D.meta.country)})${rsTag} • ${esc(D.meta.version)}</span>`;
-  document.getElementById('hdr-badge').textContent = `v8.38.15 • ${D.meta.parseSec}s • ${D.meta.scoutPoolCount} Scout`;
+  document.getElementById('hdr-badge').textContent = `v8.38.16 • ${D.meta.parseSec}s • ${D.meta.scoutPoolCount} Scout`;
 
   const _steps = [
     ['Tab1', renderTab1],
@@ -1312,6 +1316,7 @@ window.LFInitDashboard = function () {
     ['Tab7', () => renderTab7All(true)],
     ['Tab8', renderTab8Extras],
     ['Tab6Tel', renderMatchTelemetry],
+    ['Guide', () => { if (typeof renderCheatGuide === 'function') renderCheatGuide(); }],
     ['Calc', calcAll],
   ];
   for (const [nm, fn] of _steps) {

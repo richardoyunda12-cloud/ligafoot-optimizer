@@ -7,7 +7,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes" />
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
 <meta name="apple-mobile-web-app-title" content="LigaFoot Opt" />
-<title>LigaFoot Optimizer v8.38.15 — Web App &amp; PWA</title>
+<title>LigaFoot Optimizer v8.38.16 — Web App &amp; PWA</title>
 <link rel="manifest" href="manifest.json" />
 <link rel="icon" type="image/png" href="icon-192.png" />
 <link rel="apple-touch-icon" href="icon-192.png" />
@@ -31,7 +31,7 @@
       <div class="brand">
         <div class="brand-ico">⚽</div>
         <div>
-          <h1>LigaFoot Optimizer <span class="c-green">v8.38.15 PWA</span></h1>
+          <h1>LigaFoot Optimizer <span class="c-green">v8.38.16 PWA</span></h1>
           <div class="sub loader-sub-mob">100% Lokal • Engine v1.3.0 • OTA fac5fb1f</div>
         </div>
       </div>
@@ -214,7 +214,7 @@
         <div class="brand">
           <div class="brand-ico">⚽</div>
           <div>
-            <h1 id="hdr-title">LigaFoot Optimizer v8.38.15</h1>
+            <h1 id="hdr-title">LigaFoot Optimizer v8.38.16</h1>
             <div class="sub" id="hdr-sub">Memuat data...</div>
           </div>
         </div>
@@ -225,9 +225,10 @@
           <details class="top-more-menu" id="top-more-menu">
             <summary class="btn" title="Kamus, Mode Tampilan &amp; Info Versi">⚙️</summary>
             <div class="top-more-pop">
+              <button type="button" class="btn btn-sm" style="width:100%;text-align:left" onclick="goToView('t6','t6-guide');document.getElementById('top-more-menu').removeAttribute('open')">📖 Contekan Main</button>
               <button type="button" class="btn btn-sm" style="width:100%;text-align:left" onclick="openGlossary();document.getElementById('top-more-menu').removeAttribute('open')">📖 Kamus Istilah</button>
               <button type="button" class="btn btn-sm" id="btn-density" style="width:100%;text-align:left" onclick="toggleDensity()">↕️ Mode: Lega</button>
-              <div class="top-more-ver"><span class="badge b-good" id="hdr-badge">v8.38.15 PWA</span></div>
+              <div class="top-more-ver"><span class="badge b-good" id="hdr-badge">v8.38.16 PWA</span></div>
             </div>
           </details>
         </div>
@@ -755,6 +756,7 @@
     <div class="v836-seg" role="tablist" aria-label="Menu lainnya">
       <button type="button" class="is-active" onclick="goToView('t5','t5-ov')">💰 Keuangan &amp; Tiket</button>
       <button type="button" onclick="goToView('t6','t6-lg')">🏆 Liga, Alat &amp; Drive</button>
+      <button type="button" onclick="goToView('t6','t6-guide')">📖 Contekan</button>
     </div>
     <div class="subtabs" data-group="t5">
       <button type="button" class="subtab active" data-sub="t5-ov" onclick="goToView('t5','t5-ov')">💰 Arus Kas &amp; Komersial</button>
@@ -869,12 +871,14 @@
   <section id="panel-t6" class="panel">
     <div class="v836-seg" role="tablist" aria-label="Menu lainnya">
       <button type="button" onclick="goToView('t5','t5-ov')">💰 Keuangan &amp; Tiket</button>
-      <button type="button" class="is-active" onclick="goToView('t6','t6-lg')">🏆 Liga, Alat &amp; Drive</button>
+      <button type="button" class="is-active" data-seg="t6-main" onclick="goToView('t6','t6-lg')">🏆 Liga, Alat &amp; Drive</button>
+      <button type="button" data-seg="t6-guide" onclick="goToView('t6','t6-guide')">📖 Contekan</button>
     </div>
     <div class="subtabs" data-group="t6">
       <button type="button" class="subtab active" data-sub="t6-lg" onclick="goToView('t6','t6-lg')">🏆 Klasemen &amp; Histori</button>
       <button type="button" class="subtab" data-sub="t6-tel" onclick="goToView('t6','t6-tel')">📊 Forensik Laga</button>
       <button type="button" class="subtab" data-sub="t6-calc" onclick="goToView('t6','t6-calc')">🧮 5 Kalkulator Engine</button>
+      <button type="button" class="subtab" data-sub="t6-guide" onclick="goToView('t6','t6-guide')">📖 Contekan Main</button>
       <button type="button" class="subtab" data-sub="t6-ext" onclick="goToView('t6','t6-ext')">🌍 Bosman, Timnas &amp; PWA</button>
     </div>
 
@@ -1052,7 +1056,7 @@
               <select id="c-flip-mode" onchange="calcAll()">
                 <option value="NORMAL_CTR">Beli Klub · Counter (0% Fee)</option>
                 <option value="NORMAL_DIRECT">Beli Klub · Jual Langsung</option>
-                <option value="BOSMAN_CTR">Bosman 0€ · Tanpa Kunci</option>
+                <option value="BOSMAN_CTR">Bosman 0€ · Kunci 180d</option>
                 <option value="FREE_CTR">Free Agent 0€ · Kunci 365d</option>
               </select>
             </label>
@@ -1060,6 +1064,11 @@
           <div id="c-flip-out" style="font-size:12px"></div>
         </div>
       </div>
+    </div>
+
+    <!-- Sub-tab 6G: Contekan Main Cepat 4.0.0 -->
+    <div id="sub-t6-guide" class="subpanel">
+      <div id="t6-guide-wrap"></div>
     </div>
 
     <!-- Sub-tab 6C: Timnas, Pra-Kontrak + Bosman Preview & Manajemen PWA HP -->
@@ -1128,7 +1137,7 @@
     <div class="grid g2" style="gap:10px;font-size:12px">
       <div style="background:var(--bg2);border:1px solid var(--border);border-radius:10px;padding:10px">
         <h3>🔎 Transfer &amp; Auto-Scout</h3>
-        <div><span class="badge b-good">BOSMAN</span> Kontrak sisa <b>≤180 hari</b> — bisa direkrut <b>GRATIS (0€)</b> lewat Pra-Kontrak saat kontraknya habis.</div>
+        <div><span class="badge b-good">BOSMAN</span> Kontrak sisa <b>≤180 hari</b> — bisa direkrut <b>GRATIS (0€)</b> lewat Pra-Kontrak (di 4.0.0 dikunci jual/tukar <b>180 hari</b> setelah tiba, tapi tetap boleh dipinjamkan).</div>
         <div style="margin-top:5px"><span class="badge b-good">UNH</span> Pemain <b>Unhappy</b> di klub AI — diskon harga beli <b>-15%</b> &amp; tuntutan gaji <b>-50%</b>.</div>
         <div style="margin-top:5px"><span class="badge b-good">FREE</span> <b>Free Agent</b> (tanpa klub) — biaya transfer 0 (terkunci 1 tahun untuk <i>Sell Now</i>).</div>
         <div style="margin-top:5px"><span class="badge b-accent">SALE</span> Masuk daftar jual klub AI (harga lebih murah ~10%).</div>
@@ -1141,7 +1150,7 @@
         <div style="margin-top:5px"><span class="badge b-crit">TRAP</span> <b>Jebakan Potensi</b> — tampilan Potential tinggi padahal <i>PotCap</i> asli mentok rendah.</div>
         <div style="margin-top:5px"><span class="badge b-good">GOD</span> Kombinasi 2 skill yang <b>saling menumpuk (stack)</b> penuh di Match Engine.</div>
         <div style="margin-top:5px"><span class="badge b-crit">NON-STACK</span> Skill bentrok (bek <code>TCK+MRK</code> cuma +5%; gelandang <code>PAS+PLY</code> cuma +3%).</div>
-        <div style="margin-top:5px"><span class="badge b-good">Golden Window</span> Kontrak sisa <b>11–59 hari</b> — renew manual <b>3 tahun = potong gaji -12% gratis</b>!</div>
+        <div style="margin-top:5px"><span class="badge b-good">Golden Window</span> Kontrak sisa <b>11–59 hari</b> — potong gaji <b>-1% s/d -5%</b>, tambah <b>-6%</b> jika peran Starter!</div>
         <div style="margin-top:5px"><span class="badge b-crit">SLUMP</span> Penalti denda kartu merah (&gt;20%): performa turun -3% selama 30 hari. (Denda ≤20% = 0% risiko!)</div>
       </div>
       <div style="background:var(--bg2);border:1px solid var(--border);border-radius:10px;padding:10px">
@@ -1237,6 +1246,7 @@
 <script src="js/ui/tab7_scout_data.js"></script>
 <script src="js/ui/tab7_scout_blueprint.js"></script>
 <script src="js/ui/tab7_scout.js"></script>
+<script src="js/ui/tab8_guide.js"></script>
 <script src="js/ui/tab8_tools.js"></script>
 
 <!-- 4. Google Drive Sync & App Loader Controller -->

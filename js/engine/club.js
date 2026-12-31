@@ -1710,7 +1710,7 @@
       } else if (p.freeSigned) {
         const remFree = p.freeSignedDays || (C.FREE_LOCK_DAYS || 365);
         buyerDemandTier = 'LOCKED';
-        buyerDemandNote = `Terkunci aturan freeNoSale (${remFree} hari tersisa — perpanjang kontrak TIDAK membuka kunci ini; kontrak Bosman tidak terkena kunci)`;
+        buyerDemandNote = `Terkunci aturan freeNoSale (${remFree} hari tersisa — perpanjang kontrak TIDAK membuka kunci ini; Free Agent 365h, Bosman 180h, tetap boleh dipinjamkan).`;
       } else if (p.pos === 'G' && userGkCount <= 1) {
         buyerDemandTier = 'LOCKED';
         buyerDemandNote = 'Terkunci aturan minimal 1 kiper di skuad';
@@ -1785,7 +1785,7 @@
     const data = {
       cfg: C.getClientConfig(),
       meta: {
-        version: 'v8.38.15 Web PWA (Engine v1.3.0 • OTA 4.0.0 fac5fb1f)',
+        version: 'v8.38.16 Web PWA (Engine v1.3.0 • OTA 4.0.0 fac5fb1f)',
         realScale: isRealScale,
         fieldCurve: C._activeFieldCurve,
         foreignLimitsOff,

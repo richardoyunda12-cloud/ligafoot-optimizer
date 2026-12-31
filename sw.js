@@ -3,7 +3,7 @@
  * Cache-First + Background Refresh untuk seluruh App Shell sehingga
  * aplikasi bisa dibuka 100% offline di HP (termasuk Mode Pesawat).
  */
-const CACHE_NAME = 'ligafoot-opt-pwa-v8-38-15-ota-fac5fb1f-bosman-ruler-v3';
+const CACHE_NAME = 'ligafoot-opt-pwa-v8-38-16-ota-fac5fb1f-contekan-400';
 
 const APP_SHELL_FILES = [
   './',
@@ -42,6 +42,7 @@ const APP_SHELL_FILES = [
   './js/ui/tab7_scout_data.js',
   './js/ui/tab7_scout_blueprint.js',
   './js/ui/tab7_scout.js',
+  './js/ui/tab8_guide.js',
   './js/ui/tab8_tools.js',
   './js/app_loader.js',
 ];

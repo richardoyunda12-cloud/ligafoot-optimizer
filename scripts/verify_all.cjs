@@ -670,6 +670,23 @@ function testV83812Parity() {
   assert(Math.abs(roundTrip40 - 40) < 0.05, `toScale100/fromScale100 round-trip at fieldCurve=3 (got ${roundTrip40})`);
   assert(U.fieldForce(66, true, 3) > U.fieldForce(66, true, 2), 'fieldForce at fieldCurve=3 uses EA_TO_BASE -> V2');
   ok('v8.38.15 EA ruler (fieldCurve=3) & rulerToBase Bosman parity');
+
+  // v8.38.16: Contekan Main 4.0.0 & Bosman 180d lock parity
+  assert(LF.config.PRECONTRACT_FRESH_LOCK_DAYS === 180, 'PRECONTRACT_FRESH_LOCK_DAYS must be 180');
+  const b3 = U.calcNetFlipMetrics({ buyPrice: 0, resaleGross: 10000000, monthlySalary: 50000, holdMonths: 3, contractDays: 730, isBosman: true, isFree: false, useCounter: true });
+  const b6 = U.calcNetFlipMetrics({ buyPrice: 0, resaleGross: 10000000, monthlySalary: 50000, holdMonths: 6, contractDays: 730, isBosman: true, isFree: false, useCounter: true });
+  assert(b3.canSellAtExit === false && b3.freeLockRemaining === 89, `Bosman 3m lock expected 89d remaining (got ${b3.freeLockRemaining})`);
+  assert(b6.canSellAtExit === true && b6.freeLockRemaining === 0, 'Bosman 6m (182d >= 180d) should be unlocked');
+  const guideMod = require(path.join(ROOT, 'js/ui/tab8_guide.js'));
+  const catIds = guideMod.GUIDE_SECTIONS.map(s => s.id);
+  ['match', 'shout', 'transfer', 'training', 'economy'].forEach(cid => {
+    assert(catIds.includes(cid), `tab8_guide missing category: ${cid}`);
+  });
+  const totalGuideItems = guideMod.GUIDE_SECTIONS.reduce((n, s) => n + s.items.length, 0);
+  assert(totalGuideItems >= 25, `tab8_guide expected >=25 items (got ${totalGuideItems})`);
+  const swTxt = fs.readFileSync(path.join(ROOT, 'sw.js'), 'utf8');
+  assert(swTxt.includes('./js/ui/tab8_guide.js'), 'sw.js must cache ./js/ui/tab8_guide.js');
+  ok('v8.38.16 Contekan Main 4.0.0 & Bosman 180d lock parity');
 }
 
 (async () => {

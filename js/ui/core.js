@@ -309,10 +309,10 @@ function buildBadgeTips() {
   const pctOff = (f) => Math.round((1 - (f || 1)) * 100);
 
   return {
-    BOSMAN: `Siap Pra-Kontrak GRATIS (0€) di game (#22776): window akhir musim sedang buka (≤${preDays} hari), bukan Key Player (Top-3 klub / Top-5 usia ≤23 / Bintang), tidak menolak pindah, dan kontrak baru tiba TANPA kunci freeNoSale.`,
+    BOSMAN: `Siap Pra-Kontrak GRATIS (0€) di game (#22776): window akhir musim sedang buka (≤${preDays} hari), bukan Key Player (Top-3 klub / Top-5 usia ≤23 / Bintang), tidak menolak pindah. Di LigaFoot 4.0.0 saat tiba dikunci jual/tukar selama ${C.PRECONTRACT_FRESH_LOCK_DAYS || 180} hari (6 bulan), tapi tetap boleh dipinjamkan.`,
     EXP6: `Sisa kontrak ≤${preDays} hari, tetapi Pra-Kontrak belum bisa ditandatangani (window akhir musim >${preDays} hari atau menolak pindah) sehingga Est. Beli masih harga tebus penuh. Jika pemain berstatus KEY_LOCK, lencana KEY_LOCK ditampilkan lebih dulu.`,
     UNH: 'Pemain tidak bahagia (Unhappy) di klub AI — diskon harga beli -15% dan tuntutan gaji dipotong -50%!',
-    FREE: `Free Agent (tanpa klub) — gratis biaya transfer (#2046). Catatan: terkunci freeNoSale selama ${C.FREE_LOCK_DAYS || 365} hari; perpanjang kontrak TIDAK membuka kunci ini (berbeda dengan Bosman yang tanpa kunci).`,
+    FREE: `Free Agent (tanpa klub) — gratis biaya transfer (#2046). Catatan: terkunci freeNoSale selama ${C.FREE_LOCK_DAYS || 365} hari; perpanjang kontrak TIDAK membuka kunci ini (Bosman dikunci ${C.PRECONTRACT_FRESH_LOCK_DAYS || 180} hari).`,
     SALE: 'Pemain masuk daftar jual (For Sale) oleh klub AI — harga normal 1.0x MV tanpa markup klub penjual.',
     LOAN: 'Tersedia untuk dipinjam (Loanable) oleh klub AI.',
     SCARCE: `Klub AI hanya punya 2 stok di sektor ini — harga naik +${Math.round((sc.starter || 0.5) * 100)}% (pemain terbaik) atau +${Math.round((sc.backup || 0.3) * 100)}% (pelapis). Jika cuma 1 stok, klub menolak jual (LAST_POS).`,
@@ -424,6 +424,15 @@ function goToView(tab, sub) {
   if (t === 't6' && targetSub === 't6-lg' && typeof renderQuantLab === 'function') {
     const mc = document.getElementById('t6-quant-body');
     if (mc && !mc.innerHTML.trim()) { try { renderQuantLab(); } catch (e) { console.error(e); } }
+  }
+  if (t === 't6') {
+    const segBtns = document.querySelectorAll('#panel-t6 .v836-seg button[data-seg]');
+    segBtns.forEach(b => {
+      b.classList.toggle('is-active', targetSub === 't6-guide' ? b.dataset.seg === 't6-guide' : b.dataset.seg === 't6-main');
+    });
+    if (targetSub === 't6-guide' && typeof renderCheatGuide === 'function') {
+      try { renderCheatGuide(); } catch (e) { console.error(e); }
+    }
   }
   if (typeof renderStickyCartBar === 'function') renderStickyCartBar();
   if (typeof window !== 'undefined' && window.innerWidth <= 900) {

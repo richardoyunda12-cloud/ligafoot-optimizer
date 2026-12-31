@@ -536,9 +536,9 @@
   /**
    * Step 5: Kalkulator Laba Bersih Flip & Kontrak.
    * Laba Bersih = Hasil Jual (net fee) - Harga Beli - Bonus Masuk - Biaya/Bonus Perpanjangan - Gaji Selama Ditahan.
-   * Catatan bytecode (#2046, #23545, #28584):
+   * Catatan bytecode 4.0.0 (#2046, #25900 arrivePreContract):
    * - Free Agent (`isFree`/`freeSigned`): terkunci 365 hari; perpanjang kontrak TIDAK membuka kunci freeNoSale.
-   * - Bosman (`isBosman`): transfer 0€, TIDAK mengeset freeSigned (bisa dijual lagi setelah tiba).
+   * - Bosman (`isBosman`): transfer 0€, dikunci jual/tukar selama PRECONTRACT_FRESH_LOCK_DAYS (180 hari / 6 bulan, tetap boleh dipinjamkan).
    */
   function calcNetFlipMetrics(opts = {}) {
     const buyPrice = Math.max(0, safeNum(opts.buyPrice, 0));
@@ -550,10 +550,12 @@
     const useCounter = Boolean(opts.useCounter);
     const isFree = Boolean(opts.isFree || opts.freeSigned);
     const isBosman = Boolean(opts.isBosman);
-    const lockDays = C.FREE_LOCK_DAYS || 365;
+    const lockDays = isFree
+      ? (C.FREE_LOCK_DAYS || 365)
+      : (isBosman ? (C.PRECONTRACT_FRESH_LOCK_DAYS || 180) : 0);
     const holdDays = Math.round(holdMonths * 30.4);
-    const freeLockRemaining = isFree ? Math.max(0, lockDays - holdDays) : 0;
-    const canSellAtExit = !isFree || freeLockRemaining <= 0;
+    const freeLockRemaining = lockDays > 0 ? Math.max(0, lockDays - holdDays) : 0;
+    const canSellAtExit = lockDays <= 0 || freeLockRemaining <= 0;
 
     let renewBonus = 0;
     let renewTermDays = contractDaysStart;
