@@ -243,6 +243,8 @@
       seasonMinutes = dyn.seasonMinutes ? Math.round(U.safeNum(dyn.seasonMinutes, 0)) : 0;
       paidIn = (dyn.paidIn && typeof dyn.paidIn === 'object') ? dyn.paidIn : null;
     }
+    const g = (hasDyn && dyn.g) ? String(dyn.g).trim().toUpperCase() : null;
+    const photo = (dynExtra && dynExtra.photo) || (hasDyn && dyn.photo) || '';
 
     const stackInfo = T.evalSkillStacking(pos, s1, s2);
     const cat = (C.EXACT_CAT && (pos in C.EXACT_CAT)) ? C.EXACT_CAT[pos] : U.posCategory(pos);
@@ -368,6 +370,8 @@
         fp,
         mp,
         swappedMain,
+        g,
+        photo,
         gamesPlayed,
         avgRating: avgRatingAi,
         seasonMinutes,
@@ -583,6 +587,8 @@
       fp,
       mp,
       swappedMain,
+      g,
+      photo,
       seasonGoals,
       seasonAssists,
       goals: seasonGoals,

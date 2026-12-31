@@ -15,10 +15,10 @@
 
   const KEYS = {
     OTA_ID: 'fac5fb1f-2928-4225-a8dc-131e8848398a',
-    DB_ID: 'fac5fb1f-db29',
-    STATIC_DB: 'static_db_v29',
-    STATIC_DB_META: 'static_db_meta_v29',
-    LAST_DASHBOARD: 'last_dashboard_v36',
+    DB_ID: 'fac5fb1f-db30',
+    STATIC_DB: 'static_db_v30',
+    STATIC_DB_META: 'static_db_meta_v30',
+    LAST_DASHBOARD: 'last_dashboard_v37',
     LAST_DASHBOARD_META: 'last_dashboard_meta_v1',
     SLOT_INDEX: 'slot_dashboard_index_v1',
     SLOT_DASH_PREFIX: 'slot_dashboard_v1_',

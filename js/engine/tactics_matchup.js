@@ -835,6 +835,15 @@
   // Transfer Policy, Buyer Force Ceiling, Refuses Distance, & Bosman Guard
   // =========================================================================
 
+  // OTA 4.0.0 fac5fb1f #20038 rulesForce(legacyForce(force)): skala aturan 1..86 untuk perbandingan ceiling/refusal
+  function toRulesForce(forceVal) {
+    const raw = U.safeNum(forceVal, 0);
+    if (C && C._activeRealScale && typeof U.legacyForce === 'function') {
+      return Math.max(1, Math.round(U.legacyForce(raw, true, C._activeFieldCurve)));
+    }
+    return Math.max(1, Math.round(raw));
+  }
+
   // Bytecode #24059 buyerForceCeiling: Math.max(repCap, divCap, avgTop11 + 8) + ctCeilingBonus
   function buyerForceCeiling(rep = 60, division = 1, avgTop11 = 0, ctLevel = 1) {
     const rLv = U.reputationLevel(rep);
@@ -1190,19 +1199,34 @@
     const sCountry = isUnattached ? (p.nationality || '') : sellerCountry;
     const bDiv = U.safeInt(buyerDiv, 1);
 
-    if (refusesStatus(p, sLv, bLv, rankInClub, 0)) {
+    const hasHomeTie = Boolean(
+      ex.buyerId && U && typeof U.homeTieOf === 'function'
+      && U.homeTieOf(p, { id: ex.buyerId, country: buyerCountry, division: bDiv })
+    );
+    const homeCfg = (C && C.HOME_TIE) || { levelGap: 2, forceOver: 4 };
+    const homeLvSlack = hasHomeTie ? (homeCfg.levelGap || 0) : 0;
+    const homeForceOver = hasHomeTie ? (homeCfg.forceOver || 0) : 0;
+
+    if (refusesStatus(p, sLv, bLv, rankInClub, homeLvSlack)) {
       return { status: 'REFUSE', mult: pol.mult, reason: 'refuseLevel', code: 'REFUSE_LVL', isKeyTop: pol.isKeyTop, isYoungStar: pol.isYoungStar, stance: pol.stance || null };
     }
-    if (!isUnattached && refusesDistance(p, sCountry, buyerCountry, sLv, bLv, 0, bDiv, ex.contSlack || 0)) {
+    if (isUnattached) {
+      if (sCountry && buyerCountry && !U.sameCountry(sCountry, buyerCountry) && !U.hasAffinity(sCountry, buyerCountry) && (bDiv < 1 || bDiv > 2)) {
+        return { status: 'REFUSE', mult: pol.mult, reason: 'refuseDistance', code: 'REFUSE_DIST', isKeyTop: pol.isKeyTop, isYoungStar: pol.isYoungStar, stance: pol.stance || null };
+      }
+    } else if (refusesDistance(p, sCountry, buyerCountry, sLv, bLv, homeLvSlack, bDiv, ex.contSlack || 0)) {
       return { status: 'REFUSE', mult: pol.mult, reason: 'refuseDistance', code: 'REFUSE_DIST', isKeyTop: pol.isKeyTop, isYoungStar: pol.isYoungStar, stance: pol.stance || null };
     }
 
     const ceil = buyerForceCeiling(buyerRep, buyerDiv, avgTop11, ctLevel);
+    const pRulesF = toRulesForce(p && p.force);
     let doubleSalary = pol.clubPolicy === 'doubleSalary';
-    if ((p.force || 0) > ceil + 5) {
+    if (pRulesF > ceil + 5 + homeForceOver) {
       return { status: 'REFUSE', mult: pol.mult, reason: 'refuseLevel', code: 'REFUSE_LVL', isKeyTop: pol.isKeyTop, isYoungStar: pol.isYoungStar, stance: pol.stance || null };
     }
-    if ((p.force || 0) > ceil) {
+    if (hasHomeTie) {
+      doubleSalary = false;
+    } else if (pRulesF > ceil) {
       doubleSalary = true;
     }
 
@@ -1233,13 +1257,29 @@
     const sLv = U.safeInt(sellerLevel, 7);
     const bDiv = U.safeInt(ex.buyerDiv, 1);
     const rankInClub = U.safeInt(ex.rankInClub, 99);
+    const isUnattached = Boolean(ex.isUnattached || !sellerCountry || sLv <= 0);
 
-    if (refusesDistance(p, sellerCountry, buyerCountry, sLv, bLv, bp.levelGap || 2, bDiv, ex.contSlack || 0)) return false;
-    if (refusesStatus(p, sLv, bLv, rankInClub, bp.levelGap || 2)) return false;
+    const hasHomeTie = Boolean(
+      ex.buyerId && U && typeof U.homeTieOf === 'function'
+      && U.homeTieOf(p, { id: ex.buyerId, country: buyerCountry, division: bDiv })
+    );
+    const homeCfg = (C && C.HOME_TIE) || { levelGap: 2, forceOver: 4 };
+    const homeLvSlack = hasHomeTie ? (homeCfg.levelGap || 0) : 0;
+    const homeForceOver = hasHomeTie ? (homeCfg.forceOver || 0) : 0;
+    const totalLvSlack = (bp.levelGap || 2) + homeLvSlack;
+
+    if (isUnattached) {
+      if (sellerCountry && buyerCountry && !U.sameCountry(sellerCountry, buyerCountry) && !U.hasAffinity(sellerCountry, buyerCountry) && (bDiv < 1 || bDiv > 2)) {
+        return false;
+      }
+    } else if (refusesDistance(p, sellerCountry, buyerCountry, sLv, bLv, totalLvSlack, bDiv, ex.contSlack || 0)) {
+      return false;
+    }
+    if (refusesStatus(p, sLv, bLv, rankInClub, totalLvSlack)) return false;
 
     if (ex.buyerRep !== undefined) {
       const ceil = buyerForceCeiling(ex.buyerRep, bDiv, ex.avgTop11 || 0, ex.ctLevel || 1);
-      if ((p.force || 0) > ceil + 5 + (bp.forceOver || 5)) return false;
+      if (toRulesForce(p && p.force) > ceil + 5 + (bp.forceOver || 5) + homeForceOver) return false;
     }
     return true;
   }

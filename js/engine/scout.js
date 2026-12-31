@@ -517,19 +517,46 @@
     rel: 0,
   };
 
-  function buildGlobalScoutPool(save, staticPlayers, clubsMeta, userId, userCountry, holePositions, userAvgForce) {
+  function isFemaleTeam(tid, tobj) {
+    if (tobj && String(tobj.g || '').toUpperCase() === 'F') return true;
+    const idStr = String(tid || '');
+    if (/^fc-(fm|af|cbf|sc)\d/i.test(idStr)) return true;
+    const fld = String((tobj && (tobj.folder || tobj.league)) || '');
+    if (fld.startsWith('f-')) return true;
+    const pids = tobj && tobj.playerIds;
+    if (Array.isArray(pids) && pids.some(pid => typeof pid === 'string' && pid.startsWith('fp-'))) return true;
+    return false;
+  }
+
+  function isFemalePlayer(p, raw) {
+    if ((p && String(p.g || '').toUpperCase() === 'F') || (raw && String(raw.g || '').toUpperCase() === 'F')) return true;
+    const idStr = String((p && p.id) || (raw && raw.id) || '');
+    if (idStr.startsWith('fp-')) return true;
+    const ph = String((raw && raw.photo) || (p && p.photo) || '');
+    if (/jogadoras|rostos-fem/i.test(ph)) return true;
+    const prevId = String((raw && raw.previousTeamId) || '');
+    if (/^fc-(fm|af|cbf|sc)\d/i.test(prevId)) return true;
+    return false;
+  }
+
+  function buildGlobalScoutPool(save, staticPlayers, clubsMeta, userId, userCountry, holePositions, userAvgForce, userAvgRulesForce = null) {
     const compactTeams = (save.compactTeams && typeof save.compactTeams === 'object') ? save.compactTeams : {};
     const worldComps = (save.world && save.world.comps) || {};
     const uTeam = compactTeams[userId] || {};
     const uMeta = U.getStaticClub(clubsMeta, userId);
     const userRep = U.safeNum(uTeam.reputation, uMeta.rep || 50);
     const userDiv = U.estimateDivisionFromLeague(save.league || uTeam.league || '', worldComps);
+    const userEffDiv = (uTeam && Number(uTeam.econDiv) >= 1) ? Math.min(5, Math.round(Number(uTeam.econDiv))) : userDiv;
     const userLevel = U.teamLevelOf(uTeam, userDiv, uMeta.level);
     const userCtLv = Math.max(1, U.safeInt(uTeam.ctLevel, 1));
+    const avgTop11Rules = (userAvgRulesForce !== null && Number.isFinite(Number(userAvgRulesForce)))
+      ? Number(userAvgRulesForce)
+      : (C._activeRealScale ? Math.max(1, Math.round(U.legacyForce(U.safeNum(userAvgForce, 0), true, C._activeFieldCurve))) : U.safeNum(userAvgForce, 0));
     const userExtra = {
+      buyerId: userId,
       buyerRep: userRep,
-      buyerDiv: userDiv,
-      avgTop11: U.safeNum(userAvgForce, 0),
+      buyerDiv: userEffDiv,
+      avgTop11: avgTop11Rules,
       ctLevel: userCtLv,
       contSlack: U.safeInt(uTeam.contSlack, 0),
     };
@@ -684,8 +711,7 @@
       return _scoreOut;
     }
 
-    const userIsWomen = /^fc-(fm|cbf)/i.test(String(userId || ''))
-      || (Array.isArray(uTeam.playerIds) && uTeam.playerIds.some(id => /^fp-/i.test(String(id || ''))));
+    const userIsWomen = isFemaleTeam(userId, uTeam);
     const isUnresolvedRawId = (p) => {
       if (!p) return true;
       const nm = String(p.name || '').trim();
@@ -694,16 +720,20 @@
     };
 
     // 1. Free Agents
+    const freeExtra = { ...userExtra, isUnattached: true };
     for (const fp of (save.freePlayers || [])) {
       if (!fp || typeof fp !== 'object') continue;
-      if (!userIsWomen && /^fp-/i.test(String(fp.id || ''))) continue;
+      if (isFemalePlayer(null, fp) !== userIsWomen) continue;
       const p = R.buildPlayerRecord(fp, staticPlayers, false, 'FREE', 'Free Agent', '');
       if (isUnresolvedRawId(p)) continue;
+      if (isFemalePlayer(p, fp) !== userIsWomen) continue;
       if (p.force < Math.max(20, userAvgForce - 16)) continue;
 
-      const pol = T.userBuyPolicy(p, p.nationality, userCountry, 0, userLevel, userRep, userDiv, null, 3, true, userExtra);
+      const prevClubMeta = fp.previousTeamId ? U.getStaticClub(clubsMeta, fp.previousTeamId) : null;
+      const freeCountry = p.nationality || (prevClubMeta && prevClubMeta.country) || '';
+      const pol = T.userBuyPolicy(p, freeCountry, userCountry, 0, userLevel, userRep, userEffDiv, null, 3, true, freeExtra);
       const persuadable = (pol.status === 'REFUSE')
-        ? T.buyPersuadable(p, p.nationality, userCountry, U.clamp(Math.round((p.force - 18) / 7), 1, 10), userLevel, pol, userExtra)
+        ? T.buyPersuadable(p, freeCountry, userCountry, 0, userLevel, pol, freeExtra)
         : false;
 
       const sc = scoreTarget(p, true, false, false, false, pol, persuadable, false);
@@ -730,14 +760,14 @@
       ]);
     }
 
-    const buyerClubCtx = { level: userLevel, division: userDiv, country: userCountry };
+    const buyerClubCtx = { level: userLevel, division: userEffDiv, country: userCountry };
     const ownBId = String(uTeam.bTeamId || save.bTeamId || `userb-${userId}`);
     const flagsBuf = [];
 
     // 2. AI Clubs
     for (const [cid, cobj] of Object.entries(compactTeams)) {
       if (cid === userId || cid === ownBId || !cobj || typeof cobj !== 'object') continue;
-      if (!userIsWomen && /^fc-(fm|cbf)/i.test(String(cid || ''))) continue;
+      if (isFemaleTeam(cid, cobj) !== userIsWomen) continue;
       const rawCm = clubsMeta ? clubsMeta[cid] : null;
       const isArrCm = Array.isArray(rawCm);
       const cname = (isArrCm ? rawCm[0] : (rawCm && rawCm.name)) || cobj.name || cid;
@@ -745,6 +775,7 @@
       const cmLevel = isArrCm ? U.safeInt(rawCm[3], 0) : (rawCm ? rawCm.level : 0);
       const cmRep = isArrCm ? U.safeInt(rawCm[4], 0) : (rawCm ? rawCm.rep : 0);
       const cDiv = U.estimateDivisionFromLeague(cobj.league || '', worldComps);
+      const cEffDiv = (cobj && Number(cobj.econDiv) >= 1) ? Math.min(5, Math.round(Number(cobj.econDiv))) : cDiv;
       const sellerLevel = U.teamLevelOf(cobj, cDiv, cmLevel);
       const sellerRep = U.safeNum(cobj.reputation, cmRep || 50);
       const cashCrisis = U.safeNum(cobj.budget, 1000000) < 0;
@@ -756,7 +787,7 @@
       const sellerClubCtx = {
         id: cid,
         level: sellerLevel,
-        division: cDiv,
+        division: cEffDiv,
         country: ccountry,
         budget: cobj.budget,
         captain: cobj.captain || '',
@@ -786,7 +817,7 @@
         rankInClub: 99,
         isUnhappy: false,
         sellerRep,
-        sellerDiv: cDiv,
+        sellerDiv: cEffDiv,
         sellerClubCtx,
         buyerClubCtx,
       };
@@ -802,7 +833,7 @@
         pExtra.isUnhappy = isUnh;
         const pol = T.userBuyPolicy(
           p, ccountry, userCountry, sellerLevel, userLevel,
-          userRep, userDiv, cRoster, posStock[p.pos] || 1, false, pExtra
+          userRep, userEffDiv, cRoster, posStock[p.pos] || 1, false, pExtra
         );
         const persuadable = (pol.status === 'REFUSE')
           ? T.buyPersuadable(p, ccountry, userCountry, sellerLevel, userLevel, pol, pExtra)
@@ -887,6 +918,8 @@
             gamesPlayed: p.gamesPlayed || 0, seasonMinutes: p.seasonMinutes || 0, avgRating: p.avgRating || 0,
             marketValue: p.marketValue || 0,
           });
+        } else if (p.loanedFrom && String(p.loanedFrom) !== String(userId)) {
+          flagsBuf.push('ON_LOAN');
         } else if (p.loanable && isReachable && !p.isTrap && !p.injured) {
           const bargainPct = (p.loanBuyFee > 0 && p.marketValue > 0)
             ? Math.round((1 - (p.loanBuyFee / p.marketValue)) * 100)

@@ -787,13 +787,13 @@
 
   const UK_CODES = ['EN', 'GB', 'WL', 'SC', 'NIR', 'EN-EL', 'EN-SL', 'EN-WL', 'EN-NL'];
 
-  // Bytecode #3454 L705658: 5 AFFINITY_CLUSTERS resmi
+  // OTA 4.0.0 fac5fb1f (L268181–268205): 5 AFFINITY_CLUSTERS resmi
   const AFFINITY_CLUSTERS = [
-    ['BR', 'PT', 'AO', 'MZ', 'CV'],
-    ['AR', 'UY', 'PY', 'CL', 'CO', 'PE', 'EC', 'BO', 'VE', 'MX', 'CR', 'HN', 'PA', 'SV', 'GT', 'ES'],
-    ['EN', 'GB', 'WL', 'SC', 'NIR', 'IE', 'US', 'CA', 'AU', 'NZ'],
-    ['FR', 'BE', 'SN', 'CI', 'CM', 'ML', 'BF', 'GN', 'CD', 'CG', 'GA', 'MA', 'DZ', 'TN'],
-    ['DE', 'AT', 'CH', 'NL'],
+    ['BR', 'PT', 'AO', 'MZ', 'CV', 'GW', 'ST', 'TL'],
+    ['ES', 'AR', 'BO', 'CL', 'CO', 'EC', 'PY', 'PE', 'UY', 'VE', 'MX', 'CR', 'CU', 'SV', 'GT', 'HN', 'NI', 'PA', 'DO', 'PR'],
+    ['IT', 'AR', 'UY', 'BR'],
+    ['FR', 'BE', 'CH', 'LU', 'MC', 'SN', 'CI', 'ML', 'CM', 'GN', 'BF', 'NE', 'TG', 'BJ', 'GA', 'CG', 'CD', 'CF', 'TD', 'MG', 'DZ', 'MA', 'TN', 'HT', 'MR', 'KM', 'DJ', 'BI', 'RW', 'GP', 'MQ', 'GF'],
+    ['EN', 'GB', 'WL', 'SC', 'NIR', 'IE', 'AU', 'NZ'],
   ];
 
   // Bytecode #24059 buyerForceCeiling (#3696 L793961)

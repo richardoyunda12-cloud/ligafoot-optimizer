@@ -164,7 +164,11 @@
     const avgTop11Force = top11Slice.length
       ? top11Slice.reduce((s, p) => s + p.force, 0) / top11Slice.length
       : 0;
-    const buyerCeiling = T.buyerForceCeiling(reputation, userDiv, avgTop11Force, ctLevel);
+    const avgTop11Rules = top11Slice.length
+      ? Math.round(top11Slice.reduce((s, p) => s + (C._activeRealScale ? Math.max(1, Math.round(U.legacyForce(p.force, true, C._activeFieldCurve))) : p.force), 0) / top11Slice.length)
+      : 0;
+    const userEffDiv = (uTeam && Number(uTeam.econDiv) >= 1) ? Math.min(5, Math.round(Number(uTeam.econDiv))) : userDiv;
+    const buyerCeiling = T.buyerForceCeiling(reputation, userEffDiv, avgTop11Rules, ctLevel);
     const rankOf = {};
     sortedByForce.forEach((p, idx) => { rankOf[p.id] = idx; });
     const top5Ids = new Set(sortedByForce.slice(0, 5).map(p => p.id));
@@ -530,7 +534,7 @@
 
     prog(75, 'Memindai Global Auto-Scout Moneyball (1.185+ klub AI)...');
     const { scoutPool, youthScoutTargets, rivalYouthTargets, loanMarket, aiUnhappyTotal, aiBosmanTotal, preContractStatus } = S.buildGlobalScoutPool(
-      save, staticPlayers, clubsMeta, userId, userCountry, holePositions, avgTop11Force
+      save, staticPlayers, clubsMeta, userId, userCountry, holePositions, avgTop11Force, avgTop11Rules
     );
     const quantInputs = buildQuantInputs(save, userId, leagueId, compactTeams, staticPlayers, clubsMeta, userCountry, xiForeignRule || foreignCap);
 
@@ -1781,7 +1785,7 @@
     const data = {
       cfg: C.getClientConfig(),
       meta: {
-        version: 'v8.38.10 Web PWA (Engine v1.3.0 • OTA 4.0.0 fac5fb1f)',
+        version: 'v8.38.11 Web PWA (Engine v1.3.0 • OTA 4.0.0 fac5fb1f)',
         realScale: isRealScale,
         fieldCurve: C._activeFieldCurve,
         foreignLimitsOff,

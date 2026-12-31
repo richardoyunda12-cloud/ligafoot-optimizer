@@ -215,7 +215,7 @@ function applyScoutPreset(preset) {
   setVal('s-max-price', '');
   setChk('s-only-stack', preset === 'FLIP');
   setChk('s-hide-trap', true);
-  setChk('s-only-reach', preset !== 'BOSMAN');
+  setChk('s-only-reach', true);
   if (preset === 'BOSMAN') setChk('s-hide-bosman', false);
   setVal('s-sort', preset === 'MONEYBALL' ? 'WINPCT' : (preset === 'FLIP' ? 'ROI' : (preset === 'POT60' ? 'POTCAP' : (preset === 'HOLES' ? 'UPGRADE' : (preset === 'BOSMAN' ? 'POTCAP' : 'SMART')))));
   setVal('s-sort2', 'NONE');
@@ -311,7 +311,7 @@ function getFilteredScout() {
 
     const item = enrichScoutRow(r, cm, bp);
     if (onlyAfford && item.affordCode === 'EXP' && scoutPreset !== 'SHORTLIST') continue;
-    if (onlyBoardOk && item.boardCheck && !item.boardCheck.allowed && scoutPreset !== 'SHORTLIST') continue;
+    if (onlyBoardOk && ((item.boardCheck && !item.boardCheck.allowed) || !item.postBuyBoardOk) && scoutPreset !== 'SHORTLIST') continue;
     filtered.push(item);
   }
 

@@ -88,6 +88,32 @@ ok(`syntax check lulus (${jsFiles.length} file JS)`);
       sdb.players, true, 'real-zaragoza', 'Real Zaragoza', 'ES', 2, 'pl-tm-6571-24', false
     );
     assert(perlaTrained.foot === 'A' && perlaTrained.fx === true && perlaTrained.fp === 42, 'Perla fx=1 overrides foot->A & preserves fp');
+
+    // v8.38.11: 4.0.0 club levels, refusal rules (Relja Obrić, rulesForce, refusesDistanceFree), & sameGender
+    assert(sdb.clubs['real-zaragoza'][3] === 11 && sdb.clubs.atalanta[3] === 18, 'static_db synced club levels: real-zaragoza=11, atalanta=18');
+    const prevRs = C._activeRealScale;
+    const prevCv = C._activeFieldCurve;
+    C._activeRealScale = true;
+    C._activeFieldCurve = 3;
+    const T = global.LFEngine.tactics;
+    const obric = { id: 'pl-atalanta-it-24', pos: 'ZE', age: 22, force: 71, nationality: 'SI' };
+    const obEx = { buyerId: 'real-zaragoza', buyerRep: 40, buyerDiv: 3, avgTop11: 31, ctLevel: 4, contSlack: 0, rankInClub: 18 };
+    const obPol = T.userBuyPolicy(obric, 'IT', 'ES', 18, 13, 40, 3, [], 3, false, obEx);
+    const obPers = T.buyPersuadable(obric, 'IT', 'ES', 18, 13, obPol, obEx);
+    assert(obPol.status === 'REFUSE' && obPol.code === 'REFUSE_DIST' && obPers === true, 'Relja Obrić Atalanta(18)->Zaragoza(13, econDiv=3) REFUSE_DIST & PERSUADE');
+    const freeFar = { id: 'pl-free-jp-1', pos: 'MC', age: 22, force: 55, nationality: 'JP' };
+    const freeFarPol = T.userBuyPolicy(freeFar, 'JP', 'ES', 0, 13, 40, 3, null, 3, true, { ...obEx, isUnattached: true });
+    assert(freeFarPol.status === 'REFUSE' && freeFarPol.code === 'REFUSE_DIST', 'refusesDistanceFree blocks distant FREE agent for econDiv=3');
+    const highStar = { id: 'pl-es-80', pos: 'ATA', age: 24, force: 80, nationality: 'ES' };
+    const hsPol = T.userBuyPolicy(highStar, 'ES', 'ES', 13, 13, 40, 3, [], 3, false, obEx);
+    assert(hsPol.status === 'OK' && hsPol.code === 'OK', 'rulesForce(legacyForce(80))=40 <= ceil(45) so no false REFUSE_LVL');
+    C._activeRealScale = prevRs;
+    C._activeFieldCurve = prevCv;
+    assert(
+      C.AFFINITY_CLUSTERS.some(c => c.includes('IT') && c.includes('AR'))
+      && !C.AFFINITY_CLUSTERS.some(c => c.includes('DE') && c.includes('NL')),
+      'AFFINITY_CLUSTERS matches 4.0.0 bytecode (IT+AR/UY/BR, no DE+NL cluster)'
+    );
   }
 })();
 
@@ -367,6 +393,15 @@ function testCssIntegrity() {
   assert(cssBase.includes('body.has-cart-bar main') && cssBase.includes('env(safe-area-inset-bottom'), '01_base_components.css punya clearance sticky cart & safe-area');
   assert(cssMob.includes('body.has-cart-bar main') && cssMob.includes('env(safe-area-inset-bottom') && cssMob.includes('#sub-t3-squad .card'), '02_shell_mobile.css punya clearance mobile Audit Skuad & sticky cart');
   assert(coreJs.includes("classList.add('has-cart-bar')") && coreJs.includes("classList.remove('has-cart-bar')"), 'core.js toggle class has-cart-bar pada renderStickyCartBar');
+
+  // v8.38.11: Pasar UI filter leak guards
+  const sdJs = fs.readFileSync(path.join(ROOT, 'js/ui/tab7_scout_data.js'), 'utf8');
+  const sJs = fs.readFileSync(path.join(ROOT, 'js/ui/tab7_scout.js'), 'utf8');
+  const scJs = fs.readFileSync(path.join(ROOT, 'js/engine/scout.js'), 'utf8');
+  assert(sdJs.includes("fl.includes('SOLD_LOCK')") && sdJs.includes("fl.includes('ON_LOAN')"), 'isBlockedTransfer blocks SOLD_LOCK & ON_LOAN');
+  assert(sdJs.includes('bosmanBonus <= remCash') && sdJs.includes('bpObj.budget - bosmanBonus'), 'BOSMAN checks signing bonus against cash & Board');
+  assert(sJs.includes("setChk('s-only-reach', true);") && sJs.includes('!item.postBuyBoardOk'), 'BOSMAN preset keeps onlyReach & Lolos Board enforces postBuyBoardOk');
+  assert(scJs.includes('isFemaleTeam(') && scJs.includes('isFemalePlayer(') && scJs.includes("flagsBuf.push('ON_LOAN')"), 'scout.js filters female clubs/players & flags ON_LOAN');
 }
 
 (async () => {
