@@ -1053,7 +1053,7 @@
   // Bytecode #25393 memberSalary
   function calcStaffMemberSalary(role, stars, memberId, payrollRefVal) {
     const ref = U.safeNum(payrollRefVal, 0);
-    const shareTbl = C.COMMISSION_SALARY_SHARE || { fisico: 0.0028, medico: 0.003, goleiros: 0.0022, olheiro: 0.0022, marketing: 0.002 };
+    const shareTbl = C.COMMISSION_SALARY_SHARE || { fisico: 0.0028, medico: 0.003, goleiros: 0.0022, olheiro: 0.0022, marketing: 0.002, aux: 0.003 };
     const share = shareTbl[role];
     if (ref <= 0 || !share) return 0;
     const base = (ref * share) / 12.0;
@@ -1106,16 +1106,21 @@
       const pct = U.roundTo(4 * f, 2);
       return `${pct >= 0 ? '+' : ''}${pct}% sponsor bln${tag}`;
     }
+    if (role === 'aux') {
+      return (!hasSaveStaff) ? 'Opsional (Pre-4.0.0)' : (stars > 0 ? `Asisten ${stars}★ aktif (opsional)` : 'Opsional (tanpa penalti -1.25)');
+    }
     return '-';
   }
 
   function computeStaffAudit(save, uTeam, payrollRefVal, varSponsorMonthly, roster, currentYear) {
-    const rolesOrder = C.COMMISSION_ROLES || ['fisico', 'medico', 'goleiros', 'olheiro', 'marketing'];
+    const rolesOrder = C.COMMISSION_STAFF_ROLES || ['fisico', 'medico', 'goleiros', 'olheiro', 'marketing', 'aux'];
+    const requiredSet = new Set(C.COMMISSION_ROLES || ['fisico', 'medico', 'goleiros', 'olheiro', 'marketing']);
     const roleMeta = C.COMMISSION_ROLE_META || {};
     const fireMonths = C.COMMISSION_FIRE_MONTHS || 3;
     const rawStaff = (save && save.staff && typeof save.staff === 'object' && !Array.isArray(save.staff)) ? save.staff : null;
     const hasSaveStaff = Boolean(rawStaff && Object.keys(rawStaff).length > 0);
     const curYr = U.safeInt(currentYear, 2026);
+    const curDateStr = (save && save.currentDate) ? String(save.currentDate).slice(0, 10) : '';
     const youngGkCount = Array.isArray(roster)
       ? roster.filter(p => p && p.pos === 'G' && (p.age || 99) <= 24 && (U.safeNum(p.potCap, 0) - U.safeNum(p.force, 0)) > 0).length
       : 0;
@@ -1128,16 +1133,21 @@
     let totalFireCost = 0;
     const vacantRoles = [];
     const retiringRoles = [];
+    const expiringRoles = [];
     const roles = [];
 
     for (const rKey of rolesOrder) {
       const meta = roleMeta[rKey] || { key: rKey, label: rKey, labelId: rKey, area: '' };
+      const isOptional = !requiredSet.has(rKey);
       const member = hasSaveStaff && rawStaff[rKey] && typeof rawStaff[rKey] === 'object' ? rawStaff[rKey] : null;
       const stars = member ? U.clamp(U.safeInt(member.stars, 3), 1, 5) : 0;
       const birthYear = member ? U.safeInt(member.birthYear, 0) : 0;
       const retireAge = member ? U.safeInt(member.retireAge, 68) : 0;
       const age = (member && birthYear > 1900) ? Math.max(25, curYr - birthYear) : null;
       const retiringSoon = Boolean(member && birthYear > 1900 && retireAge > 0 && ((curYr + 1) - birthYear) >= retireAge);
+      const contractUntil = (member && member.until) ? String(member.until).slice(0, 10) : null;
+      const daysUntilEnd = (contractUntil && curDateStr) ? U.daysBetweenDates(curDateStr, contractUntil) : NaN;
+      const expiringSoon = Boolean(contractUntil && Number.isFinite(daysUntilEnd) && daysUntilEnd >= 0 && daysUntilEnd <= 180);
       const monthlySalary = member ? calcStaffMemberSalary(rKey, stars, member.id, payrollRefVal) : 0;
       const fireCost = monthlySalary * fireMonths;
       const estSal3 = calcStaffMemberSalary(rKey, 3, null, payrollRefVal);
@@ -1147,33 +1157,46 @@
       if (hasSaveStaff) {
         totalMonthly += monthlySalary;
         totalFireCost += fireCost;
-        if (!member) vacantRoles.push(meta.labelId || rKey);
+        if (!member && !isOptional) vacantRoles.push(meta.labelId || rKey);
         if (retiringSoon) retiringRoles.push(`${member.name} (${meta.labelId || rKey}, ${age}th)`);
+        if (expiringSoon && !retiringSoon) expiringRoles.push(`${member.name} (${meta.labelId || rKey}, s/d ${contractUntil})`);
       }
 
       let priorityTag = 'OK';
-      let advice = 'Sudah optimal (≥4★).';
+      let advice = isOptional ? 'Asisten aktif — laporan taktik & saran laga.' : 'Sudah optimal (≥4★).';
       if (!hasSaveStaff) {
-        priorityTag = rKey === 'marketing' || rKey === 'fisico' || rKey === 'medico' ? 'PRIORITAS' : 'SIAP';
-        advice = rKey === 'goleiros' && youngGkCount === 0
-          ? 'Save 3.0.0 belum punya staf. Nanti di 3.0.1 wajib isi min 3★ agar GK tidak kena -1.25%/mgg!'
-          : `Save 3.0.0: di 3.0.1 pos ini jika kosong kena penalti -1.25. Minimal isi 3★ (~${Math.round(estSal3 / 1000)}K/bln).`;
+        priorityTag = isOptional ? 'OPSIONAL' : (rKey === 'marketing' || rKey === 'fisico' || rKey === 'medico' ? 'PRIORITAS' : 'SIAP');
+        advice = isOptional
+          ? 'Opsional — tanpa penalti -1.25 jika kosong (beri saran asisten di game).'
+          : (rKey === 'goleiros' && youngGkCount === 0
+            ? 'Save 3.0.0 belum punya staf. Nanti di 3.0.1 wajib isi min 3★ agar GK tidak kena -1.25%/mgg!'
+            : `Save 3.0.0: di 3.0.1 pos ini jika kosong kena penalti -1.25. Minimal isi 3★ (~${Math.round(estSal3 / 1000)}K/bln).`);
       } else if (!member) {
-        priorityTag = 'KRITIS';
-        advice = `KOSONG kena penalti -1.25 (lebih buruk dari 1★!). Segera kontrak min 3★ (~${Math.round(estSal3 / 1000)}K/bln).`;
+        if (isOptional) {
+          priorityTag = 'OPSIONAL';
+          advice = 'Opsional — tanpa penalti -1.25 jika kosong (beri saran asisten di game).';
+        } else {
+          priorityTag = 'KRITIS';
+          advice = `KOSONG kena penalti -1.25 (lebih buruk dari 1★!). Segera kontrak min 3★ (~${Math.round(estSal3 / 1000)}K/bln).`;
+        }
       } else if (retiringSoon) {
         priorityTag = 'PENSIUN';
         advice = `Pensiun akhir musim (${age}/${retireAge}th) — siapkan pengganti di awal tahun baru.`;
-      } else if (stars <= 2) {
+      } else if (!isOptional && stars <= 2) {
         priorityTag = 'UPGRADE';
         advice = `Bintang ${stars}★ masih memberi penalti negatif! Ganti minimal ke 3★–4★.`;
-      } else if (stars === 3) {
+      } else if (!isOptional && stars === 3) {
         priorityTag = 'NETRAL';
         advice = `Netral 3★ (0% efek). Upgrade ke 4★–5★ jika kas/sponsor surplus.`;
+      }
+      if (expiringSoon && !retiringSoon) {
+        if (priorityTag === 'OK' || priorityTag === 'NETRAL') priorityTag = 'KONTRAK';
+        advice = `Kontrak habis ${contractUntil}. ${advice}`;
       }
 
       roles.push({
         role: rKey,
+        optional: isOptional,
         label: meta.label,
         labelId: meta.labelId,
         area: meta.area,
@@ -1185,6 +1208,8 @@
         age,
         retireAge: retireAge || null,
         retiringSoon,
+        contractUntil,
+        expiringSoon,
         monthlySalary,
         fireCost,
         estSal3,
@@ -1209,6 +1234,7 @@
       totalFireCost: Math.round(totalFireCost),
       vacantRoles,
       retiringRoles,
+      expiringRoles,
       effects,
       marketingRoi: {
         varSponsorBase: Math.round(varSp),

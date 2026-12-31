@@ -69,8 +69,16 @@ function fillCalcFromPlayer(kind, pid) {
       const r = (D.scoutPool || []).find(x => String(x[19]) === scId);
       if (r) {
         const fl = String(r[18] || '');
-        const isBos = fl.includes('BOSMAN') && !fl.includes('KEY_LOCK');
+        const isBos = (typeof isBosmanTarget === 'function')
+          ? isBosmanTarget(r)
+          : (fl.includes('BOSMAN') && !fl.includes('KEY_LOCK') && !fl.includes('SOLD_LOCK'));
         const isFr = fl.includes('FREE');
+        const salMul = fl.includes('CEIL_2X') ? 2.0 : 1.0;
+        const sal3y = Math.round((r[12] || 0) * salMul * 0.95);
+        const preBonusFn = window.LFEngine && window.LFEngine.utils && window.LFEngine.utils.preContractBonus;
+        const bosBonus = isBos && !isFr
+          ? (preBonusFn ? (Number(preBonusFn(sal3y)) || 0) : Math.round(sal3y * 6))
+          : 0;
         const bEl = document.getElementById('c-flip-buy');
         const rEl = document.getElementById('c-flip-resale');
         const sEl = document.getElementById('c-flip-sal');
@@ -78,8 +86,8 @@ function fillCalcFromPlayer(kind, pid) {
         const bnEl = document.getElementById('c-flip-bonus');
         if (bEl) bEl.value = isBos || isFr ? 0 : +((r[14] || 0) / 1e6).toFixed(2);
         if (rEl) rEl.value = +((r[21] || Math.round((r[13] || 0) * 1.25)) / 1e6).toFixed(2);
-        if (sEl) sEl.value = +(((r[12] || 0) * 0.95) / 1000).toFixed(1);
-        if (bnEl) bnEl.value = 0;
+        if (sEl) sEl.value = +(sal3y / 1000).toFixed(1);
+        if (bnEl) bnEl.value = +(bosBonus / 1e6).toFixed(2);
         if (mEl) mEl.value = isFr ? 'FREE_CTR' : (isBos ? 'BOSMAN_CTR' : 'NORMAL_CTR');
       }
     }
@@ -354,7 +362,7 @@ async function renderPwaManager() {
   } catch (_) {}
 
   const shortCnt = (typeof shortlistMap === 'object' && shortlistMap) ? Object.keys(shortlistMap).length : 0;
-  const verTxt = (D.meta && D.meta.version) || 'v8.38.12 PWA';
+  const verTxt = (D.meta && D.meta.version) || 'v8.38.13 PWA';
   const gd = window.LFGDrive;
   const gdCfg = gd ? gd.loadConfig() : null;
   const gdReady = Boolean(gd && gd.isConfigured(gdCfg));
@@ -1283,13 +1291,13 @@ window.LFInitDashboard = function () {
   calcSelectedRenewPlayer = null;
   calcSelectedOfferPlayer = null;
 
-  document.title = `${D.meta.teamName} — LigaFoot Optimizer v8.38.12`;
-  document.getElementById('hdr-title').innerHTML = `${esc(D.meta.teamName)} <span class="hdr-app-suffix">— LigaFoot Optimizer v8.38.12</span>`;
+  document.title = `${D.meta.teamName} — LigaFoot Optimizer v8.38.13`;
+  document.getElementById('hdr-title').innerHTML = `${esc(D.meta.teamName)} <span class="hdr-app-suffix">— LigaFoot Optimizer v8.38.13</span>`;
   const rsTag = D.meta.realScale ? ' • 📏 Real 0–100' : '';
   document.getElementById('hdr-sub').innerHTML =
     `<span class="hdr-sub-mob">${esc(D.meta.currentDate)} • M${D.meta.season} P${D.meta.week}${rsTag}</span>` +
     `<span class="hdr-sub-desk">${esc(D.meta.currentDate)} • Musim ${D.meta.season} Pekan ${D.meta.week} • Div ${D.meta.division} (${esc(D.meta.country)})${rsTag} • ${esc(D.meta.version)}</span>`;
-  document.getElementById('hdr-badge').textContent = `v8.38.12 • ${D.meta.parseSec}s • ${D.meta.scoutPoolCount} Scout`;
+  document.getElementById('hdr-badge').textContent = `v8.38.13 • ${D.meta.parseSec}s • ${D.meta.scoutPoolCount} Scout`;
 
   const _steps = [
     ['Tab1', renderTab1],

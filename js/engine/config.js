@@ -416,12 +416,14 @@
   // OTA 3.0.1: Coaching Staff / Comissão Técnica (#3959 env[146..159] & #25396 staffEffects)
   const COMMISSION_ACTIVE = true;
   const COMMISSION_ROLES = ['fisico', 'medico', 'goleiros', 'olheiro', 'marketing'];
+  const COMMISSION_STAFF_ROLES = ['fisico', 'medico', 'goleiros', 'olheiro', 'marketing', 'aux'];
   const COMMISSION_ROLE_META = {
     fisico:    { key: 'fisico',    label: 'Fitness Coach',   labelId: 'Pelatih Fisik',  area: 'Pemulihan energi antar laga' },
     medico:    { key: 'medico',    label: 'Team Doctor',     labelId: 'Dokter Tim',     area: 'Durasi & pemulihan cedera' },
     goleiros:  { key: 'goleiros',  label: 'GK Coach',        labelId: 'Pelatih Kiper',  area: 'Pertumbuhan mingguan kiper' },
     olheiro:   { key: 'olheiro',   label: 'Scout',           labelId: 'Kepala Scout',   area: 'Jangkauan laporan bulanan scout' },
     marketing: { key: 'marketing', label: 'Marketing Agent', labelId: 'Agen Marketing', area: 'Pengali pendapatan sponsor bulanan' },
+    aux:       { key: 'aux',       label: 'Assistant Coach', labelId: 'Asisten Pelatih', area: 'Laporan taktik & saran laga (opsional, tanpa penalti kosong)' },
   };
   const COMMISSION_SALARY_SHARE = {
     fisico: 0.0028,
@@ -429,6 +431,7 @@
     goleiros: 0.0022,
     olheiro: 0.0022,
     marketing: 0.002,
+    aux: 0.003,
   };
   const COMMISSION_STAR_PAY = [0, 0.5, 0.75, 1.0, 1.6, 2.5];
   const COMMISSION_STAR_ODDS = [15, 30, 30, 18, 7];
@@ -834,9 +837,10 @@
     premium: 1.2,
     daysPerMonth: 30.4,
   };
-  // #21355..#21358 COACH_BOND (OTA 3.0.2): >=15 laga/musim selama 2 musim -> Idol (-15% gaji), konflik -> Foe (+30% gaji)
+  // #21355..#21358 & L260158 COACH_BOND (OTA 4.0.0): >=25 laga/musim (share 0.6) selama 2 musim -> Idol (-15% gaji), konflik -> Foe (+30% gaji)
   const COACH_BOND = {
-    minGames: 15,
+    minGames: 25,
+    share: 0.6,
     idolSeasons: 2,
     idolWage: 0.85,
     foeWage: 1.3,
@@ -1423,6 +1427,7 @@
       REP_MULT,
       COMMISSION_ACTIVE,
       COMMISSION_ROLES,
+      COMMISSION_STAFF_ROLES,
       COMMISSION_ROLE_META,
       COMMISSION_SALARY_SHARE,
       COMMISSION_STAR_PAY,

@@ -723,9 +723,12 @@ function getBoardPayrollStatus() {
     .slice(0, 3);
   const cutTotalMonthly = cutPool.reduce((s, p) => s + Number(p.salary || 0), 0);
 
-  // Potensi hemat kontrak Golden Window (11-59 hari: -12% gaji)
+  // Potensi hemat kontrak Golden Window (11-59 hari: dinamis dari RENEWAL_DISCOUNT, default -5% untuk 2Th)
+  const goldDiscRate = (cfg && Array.isArray(cfg.RENEWAL_DISCOUNT))
+    ? Math.abs(Math.min(0, ...cfg.RENEWAL_DISCOUNT))
+    : 0.05;
   const goldenPool = roster.filter(p => p && !p.loanedFrom && p.contractDays >= 11 && p.contractDays <= 59 && Number(p.salary || 0) > 0);
-  const goldenSaveMonthly = Math.round(goldenPool.reduce((s, p) => s + Number(p.salary || 0) * 0.12, 0));
+  const goldenSaveMonthly = Math.round(goldenPool.reduce((s, p) => s + Number(p.salary || 0) * goldDiscRate, 0));
 
   // Potensi kenaikan tiket bila okupansi stadion < 70.5%
   const occPct = (cf.adsMeta && typeof cf.adsMeta.occPct === 'number') ? cf.adsMeta.occPct : null;
@@ -748,7 +751,7 @@ function getBoardPayrollStatus() {
     status,
     checkSalary,
     wageCuts: { players: cutPool, totalMonthly: cutTotalMonthly, boardRoomAdded: Math.round(cutTotalMonthly * months) },
-    golden: { count: goldenPool.length, monthlySave: goldenSaveMonthly, boardRoomAdded: Math.round(goldenSaveMonthly * months) },
+    golden: { count: goldenPool.length, discPct: Math.round(goldDiscRate * 100), monthlySave: goldenSaveMonthly, boardRoomAdded: Math.round(goldenSaveMonthly * months) },
     tickets: { occPct, needBoost: ticketNeedBoost, estGainMonthly: ticketEstGain },
   };
 }

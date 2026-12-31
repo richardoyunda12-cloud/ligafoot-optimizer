@@ -621,17 +621,30 @@
     const fk = meta.activeFormationRaw || meta.activeFormation || '4-3-3';
     const fCap = U.safeInt(meta.foreignCap, 7);
     const fMax = U.safeInt(meta.foreignMax, 9);
-    const hc = String(meta.country || '').toUpperCase();
+    const fRule = meta.xiForeignRule || null;
+    const hasRuleCap = Boolean(fRule && (fRule.max != null || fRule.field != null || fRule.squadMax != null));
+    const fLimitActive = Boolean(!meta.foreignLimitsOff && (meta.foreignLimitActive !== undefined ? meta.foreignLimitActive : (hasRuleCap || fCap < 11)));
+    const hc = String(meta.country || (fRule && fRule.country) || '').toUpperCase();
+    const isForeignEntity = (nat, id) => {
+      if (!fLimitActive || !nat) return false;
+      if (fRule && (fRule.max != null || fRule.field != null || fRule.squadMax != null || fRule.nonEU) && typeof T.isForeignForRule === 'function') {
+        return Boolean(T.isForeignForRule({ id, nationality: nat }, fRule));
+      }
+      return Boolean(hc && !U.sameCountry(nat, hc));
+    };
     const budget = U.safeNum(meta.budget, 0);
     const debtRoom = U.safeNum(meta.transferDebtRoom, 0);
     const banned = Boolean(meta.transferBanned);
+    const hasBoardNet = meta.boardMonthlyNet !== undefined && Number.isFinite(Number(meta.boardMonthlyNet));
+    const boardMonthlyNet = hasBoardNet ? Number(meta.boardMonthlyNet) : 0;
+    const boardMonths = U.safeInt(meta.boardMonths, (C.PRECONTRACT_BOARD_MONTHS !== undefined ? C.PRECONTRACT_BOARD_MONTHS : 12));
 
     if (!roster.length || !scoutPool.length) return [];
 
     const baseXi = T.solveBestXi(roster, fk, meta.xiForeignRule || fCap, hc, null, false, U.safeInt(meta.repLevel, 3));
     if (!baseXi.valid) return [];
     const starterIds = new Set((baseXi.xi || []).map(s => s.player && s.player.id).filter(Boolean));
-    const curForeign = roster.filter(p => Boolean(hc && p.nationality && !U.sameCountry(p.nationality, hc))).length;
+    const curForeign = roster.filter(p => p && isForeignEntity(p.nationality, p.id)).length;
     const gkCount = roster.filter(p => p.pos === 'G').length;
 
     // Stage 1: Kandidat Jual (tidak terkunci & tidak cedera — selalu sertakan kandidat asing jika kuota penuh)
@@ -640,9 +653,9 @@
       .map(p => {
         const inXi = starterIds.has(p.id);
         const gap = Math.max(0, U.safeInt(p.potCap, p.force) - U.safeInt(p.force, 0));
-        const isF = Boolean(hc && p.nationality && !U.sameCountry(p.nationality, hc));
+        const isF = isForeignEntity(p.nationality, p.id);
         const saleVal = Math.max(0, U.safeNum(p.estRealSale, U.safeNum(p.marketValue, 0)));
-        let sellScore = (inXi ? -15 : 25) + (p.isDeclining ? 20 : 0) + (p.isTrap ? 18 : 0) + (isF && curForeign >= fCap ? 22 : 0) + (gap <= 2 ? 8 : 0) + (saleVal / 5e6);
+        let sellScore = (inXi ? -15 : 25) + (p.isDeclining ? 20 : 0) + (p.isTrap ? 18 : 0) + (isF && fLimitActive && curForeign >= fCap ? 22 : 0) + (gap <= 2 ? 8 : 0) + (saleVal / 5e6);
         return { p, saleVal, isF, isForeign: isF, sellScore };
       })
       .sort((a, b) => b.sellScore - a.sellScore);
@@ -652,13 +665,13 @@
       if (!seenSellIds.has(s.p.id)) { seenSellIds.add(s.p.id); sellPool.push(s); }
     }
 
-    // Stage 1: Kandidat Beli dari 32k scoutPool -> top 24 terbaik sesuai mode
+    // Stage 1: Kandidat Beli dari scoutPool -> top 24 terbaik sesuai mode
     const rawBuys = [];
     for (let i = 0; i < scoutPool.length; i++) {
       const r = scoutPool[i];
       if (!r || !r[19]) continue;
       const fl = String(r[18] || '');
-      if (fl.includes('REFUSE') || fl.includes('LAST_POS') || fl.includes('KEY_LOCK') || fl.includes('TRAP') || fl.includes('INJ')) continue;
+      if (fl.includes('REFUSE') || fl.includes('PERSUADE') || fl.includes('LAST_POS') || fl.includes('KEY_LOCK') || fl.includes('SOLD_LOCK') || fl.includes('ON_LOAN') || fl.includes('TRAP') || fl.includes('INJ')) continue;
       const isBosman = fl.split(',').includes('BOSMAN');
       const isFree = fl.split(',').includes('FREE');
       // A pre-contract arrives later and its signing terms are not present in
@@ -670,6 +683,7 @@
         ? LF.economy.computeInstallmentPlan(effBuy, 24) : null;
       const dpCost = plan ? plan.dp : effBuy;
       const debtAdd = plan ? plan.totalFinanced : 0;
+      const monthlyInst = plan ? U.safeNum(plan.monthly, 0) : 0;
       if (debtAdd > debtRoom) continue;
 
       const age = U.safeInt(r[2], 24);
@@ -678,8 +692,9 @@
       const estResale = Math.max(0, U.safeNum(r[21], 0));
       const acquisitionCost = plan ? plan.totalPay : effBuy;
       const estProfit = estResale - acquisitionCost;
-      const isF = Boolean(hc && r[4] && !U.sameCountry(r[4], hc));
-      const sal3y = Math.round(U.safeNum(r[12], 0) * 0.95);
+      const isF = isForeignEntity(r[4], r[19]);
+      const salMul = fl.includes('CEIL_2X') ? 2.0 : 1.0;
+      const sal3y = Math.round(U.safeNum(r[12], 0) * salMul * 0.95);
 
       if (mode === 'WIN') {
         if (force < Math.max(30, baseXi.avgScore - 6) && !holeSet.has(r[1])) continue;
@@ -696,7 +711,7 @@
         id: r[19], name: r[0], pos: r[1], age, foot: r[3], nat: r[4], force, potCap,
         s1: r[8], s2: r[9], stackPct: r[10] || 0, nonStack: Boolean(r[11]),
         salary: sal3y, marketValue: r[13] || 0, estBuy: r[14] || 0, isBosman: false, isFree,
-        effBuy, acquisitionCost, dpCost, debtAdd, estResale, estProfit, roiPct, isForeign: isF, club: r[16] || '', flags: fl, preScore,
+        effBuy, acquisitionCost, dpCost, debtAdd, monthlyInst, estResale, estProfit, roiPct, isForeign: isF, club: r[16] || '', flags: fl, preScore,
         simPlayer: {
           id: r[19], name: r[0], pos: r[1], age, foot: r[3], nationality: r[4], force,
           s1: r[8], s2: r[9], stackPct: r[10] || 0, nonStack: Boolean(r[11]),
@@ -739,7 +754,7 @@
     }
 
     const rosterClean = roster.filter(Boolean);
-    const foreignLimit = curForeign > fCap ? Math.min(curForeign, fMax) : fCap;
+    const foreignLimit = !fLimitActive ? 99 : (curForeign > fCap ? Math.min(curForeign, fMax) : fCap);
     const rankedBundles = [];
 
     for (let bi = 0; bi < buyCombos.length; bi++) {
@@ -748,6 +763,7 @@
       const totalDebtAdd = buys.reduce((s, b) => s + b.debtAdd, 0);
       const buyF = buys.reduce((s, b) => s + (b.isForeign ? 1 : 0), 0);
       const buySal = buys.reduce((s, b) => s + b.salary, 0);
+      const monthlyInstAdd = buys.reduce((s, b) => s + (b.monthlyInst || 0), 0);
       const estFlipProfit = buys.reduce((s, b) => s + b.estProfit, 0);
       const totalEffBuy = buys.reduce((s, b) => s + b.acquisitionCost, 0);
       if (totalDebtAdd > debtRoom) continue;
@@ -760,10 +776,17 @@
 
         const sellF = sells.reduce((s, x) => s + (x.isForeign ? 1 : 0), 0);
         const projForeign = curForeign - sellF + buyF;
-        if (projForeign > foreignLimit) continue;
+        if (fLimitActive && projForeign > foreignLimit) continue;
 
         const projSquad = rosterClean.length - sells.length + buys.length;
         if (projSquad < 16) continue;
+
+        const sellSal = sells.reduce((s, x) => s + U.safeNum(x.p.salary, 0), 0);
+        const salDelta = buySal - sellSal;
+        if (hasBoardNet) {
+          const postNet = boardMonthlyNet - salDelta - monthlyInstAdd;
+          if (projBudget < Math.round(Math.max(0, -postNet) * boardMonths)) continue;
+        }
 
         const sellIds = new Set(sells.map(x => x.p.id));
         const trialRoster = rosterClean.filter(p => !sellIds.has(p.id)).concat(buys.map(b => b.simPlayer));
@@ -775,8 +798,6 @@
         if (mode === 'FLIP' && estFlipProfit <= 0) continue;
 
         const netCash = cashOut - cashIn;
-        const sellSal = sells.reduce((s, x) => s + U.safeNum(x.p.salary, 0), 0);
-        const salDelta = buySal - sellSal;
         const score = mode === 'WIN'
           ? (deltaXi * 100 + Math.min(25, estFlipProfit / 1e6) - Math.max(0, netCash) / 2e7 - sells.length * 1.5)
           : ((estFlipProfit / 1e6) + (deltaXi >= -0.35 ? 3 : -12) - Math.max(0, netCash) / 1.5e7 - sells.length * 0.5);
@@ -800,6 +821,7 @@
           projBudget,
           projForeign,
           foreignCap: fCap,
+          foreignLimitActive: fLimitActive,
           baseXiAvg: baseXi.avgScore,
           newXiAvg: newXi.avgScore,
           deltaXi,

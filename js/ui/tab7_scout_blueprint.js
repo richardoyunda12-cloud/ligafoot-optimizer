@@ -221,6 +221,10 @@ function renderScoutBlueprint() {
   const runId = ++bundleRunId, dataRef = D;
   renderBpFootBar();
   const cm = getCartMetrics();
+  const frInfo = (typeof getForeignRuleInfo === 'function')
+    ? getForeignRuleInfo()
+    : { limitActive: true, cap: (D.meta && D.meta.foreignCap) || 7, foreignLabel: 'Asing', freeLabel: 'Lokal' };
+  const bp = (typeof getBoardPayrollStatus === 'function') ? getBoardPayrollStatus() : null;
   const sellable = D.roster.filter(isRecommendedSell);
   const potentialSellCash = sellable.reduce((s, p) => s + p.estRealSale, 0);
 
@@ -246,7 +250,7 @@ function renderScoutBlueprint() {
         <div><span class="kpi-lbl">Cart Jual</span><div class="mono c-green" style="font-size:16px;font-weight:800">+${fmtM(cm.cashIn)}</div></div>
         <div><span class="kpi-lbl">Cart Beli</span><div class="mono c-amber" style="font-size:16px;font-weight:800">-${fmtM(cm.cashOut)}</div></div>
         <div><span class="kpi-lbl">Sisa Daya Beli</span><div class="mono ${cm.projBudget >= 0 ? 'c-green' : 'c-red'}" style="font-size:18px;font-weight:900">${fmtM(cm.projBudget)}</div></div>
-        <div><span class="kpi-lbl">Kuota Asing</span><div class="mono ${cm.projForeign > D.meta.foreignCap ? 'c-amber' : 'c-sky'}" style="font-size:16px;font-weight:800">${cm.projForeign}/${D.meta.foreignCap}</div></div>
+        <div><span class="kpi-lbl">Kuota ${esc(frInfo.foreignLabel)}</span><div class="mono ${frInfo.limitActive && cm.projForeign > frInfo.cap ? 'c-amber' : 'c-sky'}" style="font-size:16px;font-weight:800">${frInfo.limitActive ? `${cm.projForeign}/${frInfo.cap}` : 'Bebas'}</div></div>
         <div id="t7-debt-room-badge" title="Plafon Utang Cicilan OTA (#21652/#21653): max(500K, 30% gaji tahunan). Terpakai ${fmtM(debtUsed)} dari ${fmtM(debtCap)}. Maks harga beli cicil 24b: ${fmtM(debtMaxBuy24)}.">
           <span class="kpi-lbl">Sisa Plafon Cicilan</span>
           <div class="mono ${debtCls}" style="font-size:16px;font-weight:800">${debtBanned ? '⛔ BAN' : fmtM(debtRoom)} <span class="c-muted" style="font-size:11px;font-weight:600">/ ${fmtM(debtCap)}</span></div>
@@ -260,7 +264,7 @@ function renderScoutBlueprint() {
     <div class="bstrip-mob">
       <div class="mono" style="min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">
         💰 <b class="${cm.projBudget >= 0 ? 'c-green' : 'c-red'}" style="font-size:13px">${fmtM(cm.projBudget)}</b>
-        <span class="c-muted"> · Asing <b class="${cm.projForeign > D.meta.foreignCap ? 'c-amber' : 'c-sky'}">${cm.projForeign}/${D.meta.foreignCap}</b></span>
+        <span class="c-muted"> · ${frInfo.limitActive ? `${esc(frInfo.foreignLabel)} <b class="${cm.projForeign > frInfo.cap ? 'c-amber' : 'c-sky'}">${cm.projForeign}/${frInfo.cap}</b>` : 'Bebas Kuota'}</span>
       </div>
       <div style="display:flex;gap:5px;flex-shrink:0">
         <button type="button" class="btn btn-sm btn-amber" onclick="selectAllRecommendedSells()">⚡ Jual (${sellable.length})</button>
@@ -327,24 +331,31 @@ function renderScoutBlueprint() {
         && !fl.includes('TRAP')
         && !fl.includes('INJ');
     }).slice(0, 600);
-    const cKey = JSON.stringify([bundleMode, bundleInst, bpFootFilter, bpSkKey, D.roster, trimmedScout, D.meta, D.holePositions]);
+    const workerMeta = {
+      ...(D.meta || {}),
+      boardMonthlyNet: bp ? bp.effectiveMonthlyNet : undefined,
+      boardMonths: bp ? bp.months : 12,
+    };
+    const cKey = JSON.stringify([bundleMode, bundleInst, bpFootFilter, bpSkKey, bp ? bp.effectiveMonthlyNet : null, D.roster, trimmedScout, D.meta, D.holePositions]);
     const drawBundles = (list) => {
       lastBundleList = Array.isArray(list) ? list : [];
       if (!lastBundleList.length) {
-        box.innerHTML = ctrlBar + `<div class="alert-item"><span class="badge b-warn">SOLVER</span><div>Tidak ada paket kombinasi Jual+Beli yang memenuhi batas kas (${fmtM(D.meta.budget || 0)}) &amp; kuota asing (${D.meta.foreignCap || 7}). Coba aktifkan opsi Cicilan DP 25% atau mode <b>Flip-ROI</b>.</div></div>`;
+        const quotaTxt = frInfo.limitActive ? ` &amp; kuota ${esc(frInfo.foreignLabel)} (${frInfo.cap})` : '';
+        box.innerHTML = ctrlBar + `<div class="alert-item"><span class="badge b-warn">SOLVER</span><div>Tidak ada paket kombinasi Jual+Beli yang memenuhi batas kas (${fmtM(D.meta.budget || 0)})${quotaTxt} &amp; plafon Board. Coba aktifkan opsi Cicilan DP 25% atau mode <b>Flip-ROI</b>.</div></div>`;
         return;
       }
       box.innerHTML = ctrlBar + `<div class="deal-grid">${lastBundleList.map((b, idx) => {
         const sTxt = (b.sellPlayers || []).length
           ? b.sellPlayers.map(s => `<a class="clickable-name" onclick="openPlayerDrawer('roster','${escJs(s.id)}')"><b>${esc(s.name)}</b></a> <span class="mono c-green">(+${fmtM(s.estRealSale)})</span>`).join(', ')
           : '<span class="c-muted">Tanpa jual (pakai kas)</span>';
-        const bTxt = (b.buyPlayers || []).map(bp =>
-          `<div style="margin-top:3px"><a class="clickable-name" onclick="openPlayerDrawer('scout','${escJs(bp.id)}')"><b>${esc(bp.name)}</b></a> <span class="mono">(${fmtPos(bp.pos)} ${bp.age}th·F${bp.force}→${bp.potCap})</span> · <b class="c-amber">${bp.isBosman ? '0€ Bosman' : fmtM(bp.dpCost)}</b></div>`
+        const bTxt = (b.buyPlayers || []).map(bpItem =>
+          `<div style="margin-top:3px"><a class="clickable-name" onclick="openPlayerDrawer('scout','${escJs(bpItem.id)}')"><b>${esc(bpItem.name)}</b></a> <span class="mono">(${fmtPos(bpItem.pos)} ${bpItem.age}th·F${bpItem.force}→${bpItem.potCap})</span> · <b class="c-amber">${bpItem.isBosman ? '0€ Bosman' : fmtM(bpItem.dpCost)}</b></div>`
         ).join('');
+        const qBadge = frInfo.limitActive ? `${esc(frInfo.foreignLabel)} ${b.projForeign}/${frInfo.cap}` : 'Bebas Kuota';
         return `<div class="deal-card">
           <div class="flex-between mb-8">
             <span class="badge ${b.deltaXi > 0 ? 'b-good' : 'b-accent'} mono">PAKET #${idx + 1} · ΔBest XI ${b.deltaXi >= 0 ? '+' : ''}${b.deltaXi}</span>
-            <span class="badge b-info mono">Asing ${b.projForeign}/${b.foreignCap}</span>
+            <span class="badge b-info mono">${qBadge}</span>
           </div>
           <div style="font-size:11.5px;margin-bottom:6px"><b>📤 Jual:</b> ${sTxt}</div>
           <div style="font-size:11.5px;margin-bottom:8px"><b>📥 Beli:</b>${bTxt}</div>
@@ -361,7 +372,7 @@ function renderScoutBlueprint() {
     }
     box.innerHTML = ctrlBar + '<div class="c-muted">⏳ Mencari kombinasi paket Jual+Beli terbaik di Web Worker...</div>';
     // Trim ke kandidat reachable non-trap teratas agar postMessage ke Worker instan
-    runner.run('runTransferPortfolioOpt', { roster: D.roster || [], scoutPool: trimmedScout, meta: D.meta || {}, holePositions: D.holePositions || [] }, { mode: bundleMode, maxBuys: 2, maxSells: 2, includeInstallments: bundleInst })
+    runner.run('runTransferPortfolioOpt', { roster: D.roster || [], scoutPool: trimmedScout, meta: workerMeta, holePositions: D.holePositions || [] }, { mode: bundleMode, maxBuys: 2, maxSells: 2, includeInstallments: bundleInst })
       .then(res => {
         if (runId !== bundleRunId || D !== dataRef) return;
         bundleCache[cKey] = res || [];
@@ -404,39 +415,164 @@ function renderScoutBlueprint() {
     return;
   }
 
-  // v8.3: Saring target yang menolak pindah (#23840 refusesDistance / #23919 KEY_LOCK) dari Belanja Pintar!
-  const bp = (typeof getBoardPayrollStatus === 'function') ? getBoardPayrollStatus() : null;
-  const cleanPool = D.scoutPool
-    .filter(r => matchesFootFilter(r[3], bpFootFilter) && matchesSkillSet(r[8], r[9], bpSkillSet) && !(r[18] || '').includes('TRAP') && !(r[18] || '').includes('INJ') && !isBlockedTransfer(r))
-    .map(r => enrichScoutRow(r, cm, bp));
+  // v8.38.13: Pre-filter O(1) & shortlist per sub-tab agar enrichScoutRow hanya dipanggil ratusan kali (bukan 53k+)
+  const availCash = Math.max(0, Number(cm.projBudget ?? (D.meta && D.meta.budget) ?? 0));
+  const preBonusFn = window.LFEngine && window.LFEngine.utils && window.LFEngine.utils.preContractBonus;
+  const bpBaseNet = bp ? (bp.effectiveMonthlyNet !== undefined ? bp.effectiveMonthlyNet : bp.monthlyNet) : 0;
+  const bpMonths = bp ? Math.max(1, Number(bp.months || 12)) : 12;
+  const quickBoardAffordOk = r => {
+    const fl = String(r[18] || '');
+    const isFree = fl.includes('FREE');
+    const isBos = isBosmanTarget(r);
+    const salMul = fl.includes('CEIL_2X') ? 2.0 : 1.0;
+    const sal3y = Math.round(Number(r[12] || 0) * salMul * 0.95);
+    const bosBonus = isBos ? (preBonusFn ? (Number(preBonusFn(sal3y)) || 0) : Math.round(sal3y * 6)) : 0;
+    const estBuy = Number(r[14] || 0);
+    if (isBos) {
+      if (bosBonus > availCash) return false;
+      if (bp) {
+        const chk = bp.checkSalary(Math.round(Number(r[12] || 0) * salMul), 1.2);
+        if (!chk.allowed || (bp.budget - bosBonus) < chk.reqCash) return false;
+      }
+      return true;
+    }
+    const dp25 = isFree ? 0 : Math.round(estBuy * 0.25);
+    if (!isFree && dp25 > availCash) return false;
+    if (bp) {
+      const chk = bp.checkSalary(sal3y, 1.0);
+      if (!chk.allowed) return false;
+    }
+    return true;
+  };
+  const isBoardOk = x => !x.boardCheck || (x.boardCheck.allowed && x.postBuyBoardOk);
+  const cleanRows = (D.scoutPool || []).filter(r => {
+    const fl = String(r[18] || '');
+    return matchesFootFilter(r[3], bpFootFilter)
+      && matchesSkillSet(r[8], r[9], bpSkillSet)
+      && !fl.includes('TRAP')
+      && !fl.includes('INJ')
+      && !isBlockedTransfer(r);
+  });
+  const holeSet = new Set(Array.isArray(D.holePositions) ? D.holePositions : []);
+  const quickUpgradeRank = r => (Number(r[5] || 0) * 2.2) + (Number(r[7] || 0) * 1.0) + (Number(r[10] || 0) * 1.2) - (r[11] ? 8 : 0) + (holeSet.has(r[1]) ? 12 : 0);
 
-  let picks = [];
-  let moneyballHtml = '';
-  if (scoutBlueprintTab === 'UPGRADE') {
-    // Moneyball Upgrade Finder (#21822 + #48031): cari sektor terlemah & ukur Win% gain per Euro!
-    const ctx = getBenchmarkMatchContext();
-    if (ctx && ctx.base) {
-      const bPow = ctx.base.uPow;
-      const oPow = ctx.oppPow;
+  let cleanPool = [];
+  let ctxUpgrade = null;
+  let weakPosSetUpgrade = null;
+  let sellHighUpgrade = null;
+  let nsListUpgrade = null;
+  let bargainLocCnt = 0;
+  let bargainForCnt = 0;
+  const pickShortlist = new Map();
+  const addRow = r => { if (r && r[19] && !pickShortlist.has(r[19])) pickShortlist.set(r[19], r); };
+
+  if (scoutBlueprintTab === 'ROI') {
+    const roiRaw = cleanRows
+      .filter(r => {
+        if (cartIn[r[19]]) return true;
+        if (r[2] > 21 || r[11] !== 0) return false;
+        const estBuy = isBosmanTarget(r) ? 0 : Number(r[14] || 0);
+        const estResale = Number(r[21] || Math.round(Number(r[13] || 0) * 1.25));
+        return estResale > estBuy && quickBoardAffordOk(r);
+      })
+      .sort((a, b) => {
+        const profit = r => Number(r[21] || Math.round(Number(r[13] || 0) * 1.25)) - (isBosmanTarget(r) ? 0 : Number(r[14] || 0));
+        const roi = r => {
+          const buy = isBosmanTarget(r) ? Math.max(120000, Number(r[12] || 0) * 12) : Math.max(120000, Number(r[14] || 0));
+          return (profit(r) / buy) * 60 + (profit(r) / 100000) * 1.8;
+        };
+        return roi(b) - roi(a);
+      });
+    roiRaw.slice(0, 180).forEach(addRow);
+    cleanRows.forEach(r => { if (cartIn[r[19]]) addRow(r); });
+    cleanPool = Array.from(pickShortlist.values()).map(r => enrichScoutRow(r, cm, bp));
+  } else if (scoutBlueprintTab === 'BARGAIN') {
+    const bRawAll = cleanRows.filter(r => {
+      const fl = String(r[18] || '');
+      const isB = fl.includes('FREE') || isBosmanTarget(r) || fl.includes('UNH');
+      return isB && (cartIn[r[19]] || quickBoardAffordOk(r));
+    });
+    const bLoc = [];
+    const bFor = [];
+    for (let i = 0; i < bRawAll.length; i++) {
+      const r = bRawAll[i];
+      if (frInfo.limitActive && isTargetForeign(r)) bFor.push(r);
+      else bLoc.push(r);
+    }
+    bargainLocCnt = bLoc.length;
+    bargainForCnt = bFor.length;
+    const bSrc = bargainOriginFilter === 'LOCAL' ? bLoc : (bargainOriginFilter === 'FOREIGN' ? bFor : bRawAll);
+    const bScore = r => (Number(r[5] || 0) * 2) + (Number(r[7] || 0) * 1.5) - (Number(r[2] || 22) * 2);
+    bSrc.slice().sort((a, b) => bScore(b) - bScore(a)).slice(0, 140).forEach(addRow);
+    bSrc.forEach(r => { if (cartIn[r[19]]) addRow(r); });
+    cleanPool = Array.from(pickShortlist.values()).map(r => enrichScoutRow(r, cm, bp));
+  } else {
+    ctxUpgrade = getBenchmarkMatchContext();
+    if (ctxUpgrade && ctxUpgrade.base) {
+      const bPow = ctxUpgrade.base.uPow;
+      const oPow = ctxUpgrade.oppPow;
       const secMargins = [
         { sec: 'ATK', label: 'Serang (ATK)', diff: +(bPow.ATK - oPow.ATK).toFixed(1), poses: new Set(['ATA', 'A', 'SA', 'PD', 'PE']) },
         { sec: 'MID', label: 'Tengah (MID)', diff: +(bPow.MID - oPow.MID).toFixed(1), poses: new Set(['VOL', 'V', 'MC', 'MD', 'ME', 'MA', 'MO', 'MEI']) },
         { sec: 'DEF', label: 'Belakang (DEF)', diff: +(bPow.DEF - oPow.DEF).toFixed(1), poses: new Set(['LD', 'LE', 'LAT', 'ZD', 'ZE', 'ZAG', 'Z']) },
         { sec: 'GK',  label: 'Kiper (GK)',   diff: +(bPow.GK - oPow.GK).toFixed(1),   poses: new Set(['G']) },
       ].sort((a, b) => a.diff - b.diff);
-
-      const weakest = secMargins[0];
-      const weakPosSet = new Set([
+      weakPosSetUpgrade = new Set([
         ...secMargins[0].poses,
         ...(secMargins[1].diff < 2 ? secMargins[1].poses : []),
       ]);
-      const hc = D.meta.country;
-      const foreignFull = cm.projForeign >= D.meta.foreignCap;
+      ctxUpgrade._weakest = secMargins[0];
+    }
+    sellHighUpgrade = (D.roster || [])
+      .filter(p => !p.injured && !cartOut[p.id] && p.age >= 25 && (p.estCounter40 || 0) >= 3000000)
+      .sort((a, b) => (b.estCounter40 || 0) - (a.estCounter40 || 0))
+      .slice(0, 6);
+    nsListUpgrade = (D.roster || []).filter(p => p.nonStack && !p.injured && !cartOut[p.id]);
+    const targetPosSet = new Set([
+      ...holeSet,
+      ...(weakPosSetUpgrade || []),
+      ...sellHighUpgrade.map(p => p.pos),
+      ...nsListUpgrade.map(p => p.pos),
+    ]);
+
+    const readyRows = cleanRows.filter(r => cartIn[r[19]] || quickBoardAffordOk(r));
+    readyRows.slice().sort((a, b) => quickUpgradeRank(b) - quickUpgradeRank(a)).slice(0, 150).forEach(addRow);
+
+    const byPos = {};
+    for (let i = 0; i < readyRows.length; i++) {
+      const r = readyRows[i];
+      if (!targetPosSet.has(r[1])) continue;
+      (byPos[r[1]] = byPos[r[1]] || []).push(r);
+    }
+    Object.values(byPos).forEach(arr => {
+      arr.sort((a, b) => quickUpgradeRank(b) - quickUpgradeRank(a)).slice(0, 25).forEach(addRow);
+    });
+
+    readyRows
+      .filter(r => r[2] <= 23 && r[7] >= 60)
+      .sort((a, b) => (b[20] === 1 ? 1 : 0) - (a[20] === 1 ? 1 : 0) || (b[7] - a[7]) || (a[14] - b[14]))
+      .slice(0, 60)
+      .forEach(addRow);
+
+    readyRows.forEach(r => { if (cartIn[r[19]]) addRow(r); });
+    cleanPool = Array.from(pickShortlist.values()).map(r => enrichScoutRow(r, cm, bp));
+  }
+
+  let picks = [];
+  let moneyballHtml = '';
+  if (scoutBlueprintTab === 'UPGRADE') {
+    // Moneyball Upgrade Finder (#21822 + #48031): cari sektor terlemah & ukur Win% gain per Euro!
+    const ctx = ctxUpgrade;
+    if (ctx && ctx.base) {
+      const weakest = ctx._weakest;
+      const weakPosSet = weakPosSetUpgrade;
+      const foreignFull = frInfo.limitActive && cm.projForeign >= frInfo.cap;
       const mbPool = cleanPool
         .filter(x => {
           if (x.affordCode === 'EXP' && !cartIn[x.r[19]]) return false;
+          if (!isBoardOk(x) && !cartIn[x.r[19]]) return false;
           if (!weakPosSet.has(x.r[1])) return false;
-          if (x.isForeign && foreignFull && !(x.swap && hc && x.swap.p.nationality !== hc)) return false;
+          if (frInfo.limitActive && x.isForeign && foreignFull && !(x.swap && isTargetForeign(x.swap.p))) return false;
           return x.fillsHole || (x.swap && x.swap.deltaEff >= 0.5);
         })
         .sort((a, b) => b.upgradeScore - a.upgradeScore)
@@ -482,7 +618,7 @@ function renderScoutBlueprint() {
     }
 
     const ranked = cleanPool
-      .filter(x => (x.affordCode !== 'EXP' || cartIn[x.r[19]]) && (x.fillsHole || (x.swap && x.swap.deltaEff >= 1.0)))
+      .filter(x => (x.affordCode !== 'EXP' || cartIn[x.r[19]]) && (isBoardOk(x) || cartIn[x.r[19]]) && (x.fillsHole || (x.swap && x.swap.deltaEff >= 1.0)))
       .sort((a, b) => b.upgradeScore - a.upgradeScore);
     const posCnt = {};
     for (const x of ranked) {
@@ -493,28 +629,28 @@ function renderScoutBlueprint() {
     }
   } else if (scoutBlueprintTab === 'ROI') {
     const ranked = cleanPool
-      .filter(x => (x.affordCode !== 'EXP' || cartIn[x.r[19]]) && x.r[2] <= 21 && x.r[11] === 0 && x.estProfit > 0)
+      .filter(x => (x.affordCode !== 'EXP' || cartIn[x.r[19]]) && (isBoardOk(x) || cartIn[x.r[19]]) && x.r[2] <= 21 && x.r[11] === 0 && x.estProfit > 0)
       .sort((a, b) => (b.roiPct * 0.6 + (b.estProfit / 100000) * 1.8) - (a.roiPct * 0.6 + (a.estProfit / 100000) * 1.8));
     for (const x of ranked.slice(0, 6)) {
       picks.push({ it: x, lbl: `FLIP ROI +${x.roiPct}%`, cls: 'b-accent' });
     }
   } else if (scoutBlueprintTab === 'BARGAIN') {
     const bargainAll = cleanPool
-      .filter(x => (x.affordCode !== 'EXP' || cartIn[x.r[19]]) && (x.flags.includes('FREE') || x.isBosman || x.flags.includes('UNH')))
+      .filter(x => (x.affordCode !== 'EXP' || cartIn[x.r[19]]) && (isBoardOk(x) || cartIn[x.r[19]]) && (x.flags.includes('FREE') || x.isBosman || x.flags.includes('UNH')))
       .sort((a, b) => b.smartScore - a.smartScore);
-    const locCnt = bargainAll.filter(x => !x.isForeign).length;
-    const forCnt = bargainAll.filter(x => x.isForeign).length;
+    const locCnt = bargainLocCnt;
+    const forCnt = bargainForCnt;
     const bosNote = renderBosmanWindowNotice(D.meta && D.meta.preContractStatus, false);
     moneyballHtml = `
       ${bosNote}
       <div id="t7-bargain-origin-bar" style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-bottom:10px">
-        <button type="button" class="btn btn-sm ${bargainOriginFilter === 'ALL' ? 'btn-green' : ''}" onclick="setBargainOrigin('ALL')">Semua (${bargainAll.length})</button>
-        <button type="button" class="btn btn-sm ${bargainOriginFilter === 'LOCAL' ? 'btn-green' : ''}" onclick="setBargainOrigin('LOCAL')">🏠 Lokal Bebas Kuota (${locCnt})</button>
-        <button type="button" class="btn btn-sm ${bargainOriginFilter === 'FOREIGN' ? 'btn-amber' : ''}" onclick="setBargainOrigin('FOREIGN')">🌐 Asing (${forCnt})</button>
-        <span class="c-muted" style="font-size:11px">Target yang menolak pindah otomatis disembunyikan.</span>
+        <button type="button" class="btn btn-sm ${bargainOriginFilter === 'ALL' ? 'btn-green' : ''}" onclick="setBargainOrigin('ALL')">Semua (${locCnt + forCnt})</button>
+        <button type="button" class="btn btn-sm ${bargainOriginFilter === 'LOCAL' ? 'btn-green' : ''}" onclick="setBargainOrigin('LOCAL')">🏠 ${esc(frInfo.freeLabel)} (${locCnt})</button>
+        <button type="button" class="btn btn-sm ${bargainOriginFilter === 'FOREIGN' ? 'btn-amber' : ''}" onclick="setBargainOrigin('FOREIGN')">🌐 ${esc(frInfo.foreignLabel)} (${forCnt})</button>
+        <span class="c-muted" style="font-size:11px">Target menolak pindah / gagal Board otomatis disembunyikan.</span>
       </div>`;
     const ranked = bargainAll.filter(x =>
-      bargainOriginFilter === 'LOCAL' ? !x.isForeign : (bargainOriginFilter === 'FOREIGN' ? x.isForeign : true)
+      bargainOriginFilter === 'LOCAL' ? !(frInfo.limitActive && x.isForeign) : (bargainOriginFilter === 'FOREIGN' ? (frInfo.limitActive && x.isForeign) : true)
     );
     for (const x of ranked.slice(0, 8)) {
       const tag = x.flags.includes('FREE') ? 'FREE AGENT (0€)' : (x.isBosman ? (x.r[15] <= 180 ? 'BOSMAN · TRANSFER 0€ ≤180H' : 'BOSMAN · TRANSFER 0€ (HABIS MUSIM)') : 'UNHAPPY (-15%)');
@@ -525,17 +661,14 @@ function renderScoutBlueprint() {
   // 1) Downgrade Cerdas / Cetak Kas Tanpa Turun Win% + 2) Swap Pemain Non-Stack (0% -> Stack)
   let extraSmartHtml = '';
   if (scoutBlueprintTab === 'UPGRADE') {
-    const ctx = getBenchmarkMatchContext();
+    const ctx = ctxUpgrade;
     const Eng = window.LFEngine;
     const cashPairs = [];
-    const sellHigh = (D.roster || [])
-      .filter(p => !p.injured && !cartOut[p.id] && p.age >= 25 && (p.estCounter40 || 0) >= 3000000)
-      .sort((a, b) => (b.estCounter40 || 0) - (a.estCounter40 || 0))
-      .slice(0, 6);
+    const sellHigh = sellHighUpgrade || [];
     for (const sp of sellHigh) {
       const sellNet = sp.estCounter40 || sp.marketValue || 0;
       const cands = cleanPool
-        .filter(x => x.r[1] === sp.pos && x.r[11] === 0 && x.r[5] >= sp.force - 3 && (x.isBosman ? 0 : x.estBuy) <= sellNet * 0.6)
+        .filter(x => x.r[1] === sp.pos && x.r[11] === 0 && x.r[5] >= sp.force - 3 && (isBoardOk(x) || cartIn[x.r[19]]) && (x.isBosman ? 0 : x.estBuy) <= sellNet * 0.6)
         .sort((a, b) => (b.r[5] - a.r[5]) || (a.estBuy - b.estBuy))
         .slice(0, 3);
       for (const c of cands) {
@@ -565,10 +698,10 @@ function renderScoutBlueprint() {
     }
 
     const nsPairs = [];
-    const nsList = (D.roster || []).filter(p => p.nonStack && !p.injured && !cartOut[p.id]);
+    const nsList = nsListUpgrade || [];
     for (const np of nsList) {
       const bestRep = cleanPool
-        .filter(x => x.r[1] === np.pos && x.r[11] === 0 && x.r[10] >= 5 && x.r[5] >= np.force - 1 && x.affordCode !== 'EXP')
+        .filter(x => x.r[1] === np.pos && x.r[11] === 0 && x.r[10] >= 5 && x.r[5] >= np.force - 1 && x.affordCode !== 'EXP' && (isBoardOk(x) || cartIn[x.r[19]]))
         .sort((a, b) => (b.r[10] - a.r[10]) || (b.r[5] - a.r[5]) || (a.estBuy - b.estBuy))[0];
       if (bestRep) {
         const net = (np.estDirectSaleNet || np.marketValue || 0) - (bestRep.isBosman ? 0 : bestRep.estBuy);
@@ -622,13 +755,12 @@ function renderScoutBlueprint() {
     }
 
     // 3) Swap & Sell Strategy Planner (Jual mentok/asing kalah pot -> Ganti ke Pot >=60 !REFUSE_DIST)
-    const hcSwap = (D.meta && D.meta.country) || '';
     const gkCount = (D.roster || []).filter(p => p.pos === 'G').length;
-    const fExcess = Math.max(0, (cm.curForeign || 0) - ((D.meta && D.meta.foreignCap) || 7));
+    const fExcess = frInfo.limitActive ? Math.max(0, (cm.curForeign || 0) - frInfo.cap) : 0;
     const sellPlanCands = (D.roster || [])
       .filter(p => !p.injured && !p.loanedFrom && !cartOut[p.id])
       .map(p => {
-        const isF = Boolean(hcSwap && p.nationality && p.nationality !== hcSwap);
+        const isF = frInfo.limitActive && isTargetForeign(p);
         const gap = (p.potCap || p.force) - (p.force || 0);
         let prio = 0;
         if (fExcess > 0 && isF && p.potCap < 58) prio += 30 + (58 - p.potCap);
@@ -642,7 +774,7 @@ function renderScoutBlueprint() {
       .slice(0, 4);
 
     const highPotReplacements = cleanPool
-      .filter(x => x.r[2] <= 23 && x.r[7] >= 60 && (x.affordCode !== 'EXP' || x.isBosman || fExcess >= 0))
+      .filter(x => x.r[2] <= 23 && x.r[7] >= 60 && (isBoardOk(x) || cartIn[x.r[19]]) && (x.affordCode !== 'EXP' || x.isBosman || fExcess > 0))
       .sort((a, b) => (b.r[20] === 1 ? 1 : 0) - (a.r[20] === 1 ? 1 : 0) || (b.r[7] - a.r[7]) || (a.estBuy - b.estBuy));
 
     const usedRepIds = new Set();
@@ -678,7 +810,7 @@ function renderScoutBlueprint() {
             const topR = reps[0];
             return `<div style="padding:8px 10px;background:var(--bg1);border:1px solid var(--border);border-radius:8px">
               <div class="flex-between" style="gap:6px">
-                <div>Jual <a class="clickable-name" onclick="openPlayerDrawer('roster','${escJs(p.id)}')"><b>${esc(p.name)}</b></a> <span class="mono c-muted">(${fmtPos(p.pos)}·${p.age}th·F${p.force}/${p.potCap})</span>${spItem.isF ? ' <span class="badge b-warn">ASING</span>' : ''}</div>
+                <div>Jual <a class="clickable-name" onclick="openPlayerDrawer('roster','${escJs(p.id)}')"><b>${esc(p.name)}</b></a> <span class="mono c-muted">(${fmtPos(p.pos)}·${p.age}th·F${p.force}/${p.potCap})</span>${spItem.isF ? ` <span class="badge b-warn">${esc(frInfo.foreignLabel.toUpperCase())}</span>` : ''}</div>
                 <span class="mono c-amber">MV ${fmtM(p.marketValue)}</span>
               </div>
               <div style="font-size:10.5px;margin:3px 0 6px">${sellAdvice}</div>
@@ -770,11 +902,17 @@ function openTryInXiSheet(pid) {
     : [];
   const wi = (ctx && ctx.base) ? getScoutWinImpact(it, ctx, fastForms) : null;
   const sw = it.swap;
-  const isForeign = !(D.meta && D.meta.country && r[4] === D.meta.country);
+  const frInfo = (typeof getForeignRuleInfo === 'function')
+    ? getForeignRuleInfo()
+    : { limitActive: true, cap: (D.meta && (D.meta.xiForeignCap ?? D.meta.foreignCap)) ?? 7, foreignLabel: 'Asing', freeLabel: 'Lokal' };
+  const isForeign = frInfo.limitActive && (typeof isTargetForeign === 'function' ? isTargetForeign(r) : false);
   const curFr = (cm.projForeign !== undefined ? cm.projForeign : ((D.bestXi && D.bestXi.foreignCount) || 0));
   const nextFr = curFr + (isForeign && !cartIn[pid] ? 1 : 0);
-  const frCap = (D.meta && (D.meta.xiForeignCap ?? D.meta.foreignCap)) ?? 7;
-  const frCls = nextFr > frCap ? 'c-red' : (nextFr === frCap ? 'c-amber' : 'c-green');
+  const frCap = frInfo.cap;
+  const frCls = frInfo.limitActive ? (nextFr > frCap ? 'c-red' : (nextFr === frCap ? 'c-amber' : 'c-green')) : 'c-muted';
+  const frSub = frInfo.limitActive
+    ? (isForeign ? (nextFr > frCap ? `Melebihi batas ${frInfo.foreignLabel}!` : `Pemain ${frInfo.foreignLabel}`) : `${frInfo.freeLabel} (bebas)`)
+    : 'Bebas kuota';
   const costVal = it.isBosman ? 0 : (it.affordCode === 'INST' ? it.dp25 : it.estBuy);
   const cashAfter = Math.round(Number((cm.projBudget ?? (D.meta && D.meta.budget) ?? 0)) - (cartIn[pid] ? 0 : costVal));
   const inC = !!cartIn[pid];
@@ -801,9 +939,9 @@ function openTryInXiSheet(pid) {
         ${wi ? `<div class="c-muted" style="font-size:9.5px;margin-top:2px">${esc(fmtForm(wi.form))} · ${wi.winPct}% W</div>` : ''}
       </div>
       <div class="coba-delta-box">
-        <span>Kuota Asing</span>
-        <b class="${frCls}">${nextFr} / ${frCap}</b>
-        <div class="c-muted" style="font-size:9.5px;margin-top:2px">${isForeign ? (nextFr > frCap ? 'Melebihi batas!' : 'Pemain asing') : 'Lokal (aman)'}</div>
+        <span>Kuota ${esc(frInfo.foreignLabel)}</span>
+        <b class="${frCls}">${frInfo.limitActive ? `${nextFr} / ${frCap}` : 'Bebas'}</b>
+        <div class="c-muted" style="font-size:9.5px;margin-top:2px">${esc(frSub)}</div>
       </div>
       <div class="coba-delta-box">
         <span>Dampak Kas</span>

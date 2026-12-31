@@ -492,6 +492,80 @@ function testV83812Parity() {
   assert(bp.pendingPreSal === 80000 && bp.effectiveMonthlyNet === -80000, `pendingPreSal subtracted (got ${bp.pendingPreSal} / ${bp.effectiveMonthlyNet})`);
   assert(bp.checkSalary(25000, 1.0).allowed === false, 'Board blocks salary once pending preContracts exhaust headroom');
   assert(bp.checkSalary(15000, 1.0).allowed === true, 'Board allows salary within remaining headroom after pending preContracts');
+
+  // 4) v8.38.13: runTransferPortfolioOpt Non-EU dynamic quota, blocked flags & Board guard
+  vm.runInContext(fs.readFileSync(path.join(ROOT, 'js/engine/quant.js'), 'utf8'), ctx, { filename: 'quant.js' });
+  const euPositions = ['G','G','ZD','ZD','ZE','LD','LE','VOL','MC','MC','MD','ME','MA','PD','PE','ATA'];
+  const qRoster = euPositions.map((pos, i) => ({
+    id: `eu_${i}`, name: `EU ${i}`, pos, age: 23, foot: 'D', nationality: i < 4 ? 'ES' : 'FR',
+    force: 60, potCap: 70, s1: '', s2: '', stackPct: 0, nonStack: false, salary: 10000, marketValue: 1000000, estRealSale: 1000000,
+    energy: 100, integration: 90, rhythm: 1,
+  })).concat([
+    { id: 'ne_0', name: 'BR 0', pos: 'MC', age: 23, foot: 'D', nationality: 'BR', force: 58, potCap: 66, s1: '', s2: '', stackPct: 0, nonStack: false, salary: 10000, marketValue: 1000000, estRealSale: 1000000, energy: 100, integration: 90, rhythm: 1 },
+    { id: 'ne_1', name: 'AR 1', pos: 'ATA', age: 23, foot: 'D', nationality: 'AR', force: 58, potCap: 66, s1: '', s2: '', stackPct: 0, nonStack: false, salary: 10000, marketValue: 1000000, estRealSale: 1000000, energy: 100, integration: 90, rhythm: 1 },
+  ]);
+  const makeRow = (id, name, pos, nat, force, price, sal, flags) => [
+    name, pos, 22, 'D', nat, force, force + 10, force + 12, 'FIN', 'VEL', 8, 0, sal, price, price, 365, 'AI Club', 0, flags, id, 0, price * 2, 0, nat, 0,
+  ];
+  const qMeta = {
+    country: 'ES', activeFormation: '4-4-2', foreignCap: 2, foreignMax: 2, foreignLimitActive: true,
+    xiForeignRule: { country: 'ES', max: 2, nonEU: true, regOnly: true },
+    budget: 5000000, transferDebtRoom: 0, transferBanned: false, repLevel: 3, boardMonthlyNet: -200000, boardMonths: 12,
+  };
+  const qScout = [
+    makeRow('buy_eu', 'French Star', 'ATA', 'FR', 75, 2000000, 15000, ''),
+    makeRow('buy_br_block', 'Brazil Direct', 'ATA', 'BR', 80, 2000000, 15000, ''),
+    makeRow('buy_persuade', 'Persuade Only', 'ATA', 'FR', 85, 1000000, 10000, 'PERSUADE'),
+    makeRow('buy_sold', 'Sold Lock', 'ATA', 'FR', 85, 1000000, 10000, 'SOLD_LOCK'),
+    makeRow('buy_loan', 'On Loan', 'ATA', 'FR', 85, 1000000, 10000, 'ON_LOAN'),
+    makeRow('buy_overboard', 'Huge Wage', 'ATA', 'FR', 84, 1000000, 250000, ''),
+  ];
+  const bundles = LF.quant.runTransferPortfolioOpt({ roster: qRoster, scoutPool: qScout, meta: qMeta, holePositions: [] }, { mode: 'WIN', maxBuys: 1, maxSells: 0, includeInstallments: false });
+  assert(bundles.length >= 1, `quant Non-EU bundle found (got ${bundles.length})`);
+  const topIds = bundles.flatMap(b => b.buyPlayers.map(x => x.id));
+  assert(topIds.includes('buy_eu'), `quant allows EU player under Non-EU rule (got ${topIds.join(',')})`);
+  assert(!topIds.includes('buy_br_block'), 'quant blocks extra Non-EU buy without selling Non-EU');
+  assert(!topIds.includes('buy_persuade') && !topIds.includes('buy_sold') && !topIds.includes('buy_loan'), 'quant blocks PERSUADE/SOLD_LOCK/ON_LOAN');
+  assert(!topIds.includes('buy_overboard'), 'quant blocks bundle failing boardMonthlyNet');
+
+  // Guard checks on UI files for v8.38.13
+  const bpUi = fs.readFileSync(path.join(ROOT, 'js/ui/tab7_scout_blueprint.js'), 'utf8');
+  const coreUi = fs.readFileSync(path.join(ROOT, 'js/ui/core.js'), 'utf8');
+  const t8Ui = fs.readFileSync(path.join(ROOT, 'js/ui/tab8_tools.js'), 'utf8');
+  assert(!bpUi.includes('p.nationality !== hcSwap') && !bpUi.includes('x.swap.p.nationality !== hc') && !bpUi.includes('r[4] === D.meta.country'), 'tab7_scout_blueprint.js has no hardcoded nationality checks');
+  assert(bpUi.includes('quickBoardAffordOk') && bpUi.includes('boardMonthlyNet'), 'tab7_scout_blueprint.js has O(1) shortlist perf & boardMonthlyNet worker pass');
+  assert(coreUi.includes('getForeignRuleInfo') && coreUi.includes('frInfo.foreignLabel'), 'core.js Sticky Cart Bar uses dynamic foreign label');
+  assert(t8Ui.includes('isBosmanTarget(r)') && t8Ui.includes('preContractBonus'), 'tab8_tools.js Flip calc uses isBosmanTarget & preContractBonus');
+
+  // 5) Audit #3 parity fixes: aux staff role + .until, COACH_BOND.minGames=25, Golden Window -5%
+  assert(Array.isArray(LF.config.COMMISSION_STAFF_ROLES) && LF.config.COMMISSION_STAFF_ROLES.includes('aux'), 'COMMISSION_STAFF_ROLES includes aux');
+  assert(LF.config.COMMISSION_SALARY_SHARE.aux === 0.003, 'COMMISSION_SALARY_SHARE.aux === 0.003');
+  assert(LF.config.COACH_BOND.minGames === 25 && LF.config.COACH_BOND.share === 0.6, 'COACH_BOND matches 4.0.0 (minGames=25, share=0.6)');
+  const saWithAux = LF.economy.computeStaffAudit(
+    { currentDate: '2029-01-30', staff: { fisico: { id: 'f1', role: 'fisico', name: 'F1', stars: 4, birthYear: 1985, retireAge: 65, until: '2029-05-01' }, aux: { id: 'a1', role: 'aux', name: 'Aux 1', stars: 4, birthYear: 1995, retireAge: 65, until: '2032-01-10' } } },
+    {}, 20000000, 0, [], 2029
+  );
+  const saAuxEmpty = LF.economy.computeStaffAudit(
+    { currentDate: '2029-01-30', staff: { fisico: { id: 'f1', role: 'fisico', name: 'F1', stars: 4, birthYear: 1985, retireAge: 65, until: '2032-01-10' } } },
+    {}, 20000000, 0, [], 2029
+  );
+  const auxRole = saWithAux.roles.find(x => x.role === 'aux');
+  const fisRole = saWithAux.roles.find(x => x.role === 'fisico');
+  assert(Boolean(auxRole && auxRole.hired && auxRole.monthlySalary > 0 && auxRole.contractUntil === '2032-01-10'), 'staffAudit includes hired aux salary & contractUntil');
+  assert(saWithAux.totalMonthly > saAuxEmpty.totalMonthly, 'staffAudit adds aux salary to totalMonthly');
+  assert(!saAuxEmpty.vacantRoles.some(x => /asisten|aux/i.test(x)), 'vacant aux does NOT trigger required vacantRoles penalty');
+  assert(Boolean(fisRole && fisRole.expiringSoon && saWithAux.expiringRoles.length === 1), 'staffAudit flags expiringSoon staff contract <=180d');
+  const goldUiCtx = vm.createContext({
+    Math, Number, String, Boolean, Array, Object, Set,
+    window: { LFEngine: { economy: null, config: { PRECONTRACT_BOARD_MONTHS: 12, RENEWAL_DISCOUNT: [-0.01, -0.03, -0.05, -0.02, 0.03, 0.10] } } },
+    LFEngine: { economy: null, config: { PRECONTRACT_BOARD_MONTHS: 12, RENEWAL_DISCOUNT: [-0.01, -0.03, -0.05, -0.02, 0.03, 0.10] } },
+    D: { meta: { budget: 1000000 }, cashflow: { monthlyNet: 0 }, preContracts: [], roster: [{ id: 'g1', contractDays: 30, salary: 100000, loanedFrom: null }], bestXi: { xi: [] } },
+  });
+  vm.runInContext(sdSrc.slice(fnStart, fnEnd), goldUiCtx);
+  const goldBp = goldUiCtx.getBoardPayrollStatus();
+  assert(goldBp.golden.discPct === 5 && goldBp.golden.monthlySave === 5000, `Golden Window uses 5% (got ${goldBp.golden.discPct}% / ${goldBp.golden.monthlySave})`);
+  const t1SrcCheck = fs.readFileSync(path.join(ROOT, 'js/ui/tab1_command.js'), 'utf8');
+  assert(!t1SrcCheck.includes('Golden Window (−12%)') && t1SrcCheck.includes('bp.golden.discPct'), 'tab1_command.js no longer hardcodes Golden Window (−12%)');
 }
 
 (async () => {

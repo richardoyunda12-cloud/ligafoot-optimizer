@@ -291,16 +291,17 @@ function renderStaffAuditPanel() {
   ].map(c => `<span class="badge ${c.cls} mono">${c.lbl} <b>${c.val}</b></span>`).join('');
 
   const rowsHtml = sa.roles.map(r => {
-    const starTxt = r.hired ? `${'★'.repeat(r.stars)}${'☆'.repeat(5 - r.stars)} (${r.stars}★)` : (sa.hasSaveStaff ? 'KOSONG' : 'Belum Aktif');
-    const tagCls = r.priorityTag === 'KRITIS' ? 'b-crit' : (r.priorityTag === 'PENSIUN' || r.priorityTag === 'UPGRADE' ? 'b-warn' : (r.priorityTag === 'PRIORITAS' || r.priorityTag === 'OK' ? 'b-good' : 'b-info'));
+    const starTxt = r.hired ? `${'★'.repeat(r.stars)}${'☆'.repeat(5 - r.stars)} (${r.stars}★)` : (sa.hasSaveStaff ? (r.optional ? 'Opsional' : 'KOSONG') : 'Belum Aktif');
+    const tagCls = r.priorityTag === 'KRITIS' ? 'b-crit' : (r.priorityTag === 'PENSIUN' || r.priorityTag === 'UPGRADE' || r.priorityTag === 'KONTRAK' ? 'b-warn' : (r.priorityTag === 'PRIORITAS' || r.priorityTag === 'OK' ? 'b-good' : 'b-info'));
+    const untilHtml = r.contractUntil ? ` <span class="${r.expiringSoon ? 'c-amber' : 'c-muted'}">· s/d ${esc(r.contractUntil)}</span>` : '';
     const whoHtml = r.hired
-      ? `<b>${esc(r.name)}</b> <span class="c-muted mono">${esc(starTxt)}${r.age ? ` · ${r.age}th` : ''}</span>`
-      : `<b class="${sa.hasSaveStaff ? 'c-red' : 'c-muted'}">${esc(starTxt)}</b>`;
+      ? `<b>${esc(r.name)}</b> <span class="c-muted mono">${esc(starTxt)}${r.age ? ` · ${r.age}th` : ''}</span>${untilHtml}`
+      : `<b class="${sa.hasSaveStaff && !r.optional ? 'c-red' : 'c-muted'}">${esc(starTxt)}</b>`;
     return `<tr>
       <td><b>${esc(r.labelId)}</b><div class="c-muted" style="font-size:10px">${esc(r.area)}</div></td>
       <td>${whoHtml}</td>
       <td class="mono">${esc(r.effectText)}</td>
-      <td class="mono">${r.hired ? fmtM(r.monthlySalary) : (sa.hasSaveStaff ? '<span class="c-red">0 (Penalti)</span>' : fmtM(r.estSal3) + ' (3★)')}</td>
+      <td class="mono">${r.hired ? fmtM(r.monthlySalary) : (sa.hasSaveStaff ? (r.optional ? '<span class="c-muted">0</span>' : '<span class="c-red">0 (Penalti)</span>') : fmtM(r.estSal3) + ' (3★)')}</td>
       <td class="mono col-hide-mob">${fmtM(r.estSal3)} / <b>${fmtM(r.estSal5)}</b></td>
       <td><span class="badge ${tagCls}">${esc(r.priorityTag)}</span> <span class="c-muted" style="font-size:10.5px">${esc(r.advice)}</span></td>
     </tr>`;

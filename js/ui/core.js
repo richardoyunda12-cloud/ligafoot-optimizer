@@ -1455,8 +1455,14 @@ function renderStickyCartBar() {
     return;
   }
   const cm = getCartMetrics();
+  const frInfo = (typeof getForeignRuleInfo === 'function')
+    ? getForeignRuleInfo()
+    : { limitActive: true, cap: D.meta.foreignCap, foreignLabel: 'Asing' };
   const sCls = cm.projBudget >= 0 ? 'c-green' : 'c-red';
-  const fCls = cm.projForeign > D.meta.foreignCap ? 'c-amber' : 'c-sky';
+  const fCls = frInfo.limitActive && cm.projForeign > frInfo.cap ? 'c-amber' : 'c-sky';
+  const fHtml = frInfo.limitActive
+    ? `<span class="mono">${esc(frInfo.foreignLabel)} <b class="${fCls}">${cm.projForeign}/${frInfo.cap}</b></span>`
+    : `<span class="mono c-muted">Bebas Kuota</span>`;
   bar.classList.add('open');
   document.body.classList.add('has-cart-bar');
   bar.innerHTML = `
@@ -1466,7 +1472,7 @@ function renderStickyCartBar() {
       <span class="mono">Beli <b class="c-amber">${inCnt} (-${fmtM(cm.cashOut)})</b></span>
       <span class="mono">Sisa Kas <b class="${sCls}" style="font-size:14px">${fmtM(cm.projBudget)}</b></span>
       <span class="mono c-muted">ΔGaji <b class="${cm.salDelta <= 0 ? 'c-green' : 'c-amber'}">${cm.salDelta >= 0 ? '+' : ''}${fmtM(cm.salDelta)}</b></span>
-      <span class="mono">Asing <b class="${fCls}">${cm.projForeign}/${D.meta.foreignCap}</b></span>
+      ${fHtml}
     </div>
     <div style="display:flex;gap:6px;align-items:center">
       <button class="btn btn-sm btn-green" onclick="goToView('t4','t4-cart')">Buka Cart →</button>

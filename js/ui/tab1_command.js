@@ -447,7 +447,7 @@ function renderBoardRoomPanelHtml(bp) {
   }
   if (bp.golden && bp.golden.count > 0 && bp.golden.monthlySave > 0) {
     tips.push(`<div class="board-tip-row">
-      <div>📝 <b>Golden Window (−12%):</b> ${bp.golden.count} pemain sisa 11–59h → hemat <b class="c-green">+${fmtM(bp.golden.monthlySave)}/bln</b> (+${fmtM(bp.golden.boardRoomAdded)} batas Board)</div>
+      <div>📝 <b>Golden Window (−${bp.golden.discPct || 5}%):</b> ${bp.golden.count} pemain sisa 11–59h → hemat <b class="c-green">+${fmtM(bp.golden.monthlySave)}/bln</b> (+${fmtM(bp.golden.boardRoomAdded)} batas Board)</div>
       <button type="button" class="btn btn-sm" onclick="openSquadWithFilter('GOLDEN')">Cek →</button>
     </div>`);
   }

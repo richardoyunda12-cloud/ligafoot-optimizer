@@ -447,7 +447,7 @@
     const estSellDialogNet = calcNetSaleProceeds(effSellDialogMV, contractDays, false);
     const endingSaleLossGross = Math.max(0, effMV - effSellDialogMV);
     const bondWageMul = U.bondWageMul(coachBond);
-    const idolMinGames = (C.COACH_BOND && C.COACH_BOND.minGames) || 15;
+    const idolMinGames = (C.COACH_BOND && C.COACH_BOND.minGames) || 25;
     const idolSeasonsNeed = (C.COACH_BOND && C.COACH_BOND.idolSeasons) || 2;
     const nearIdolGamesLeft = (!coachBond && !loanedFrom && coachBondSeasons >= (idolSeasonsNeed - 1) && gamesPlayed < idolMinGames)
       ? Math.max(0, idolMinGames - gamesPlayed)
