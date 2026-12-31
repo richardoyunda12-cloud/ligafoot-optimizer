@@ -104,9 +104,15 @@ ok(`syntax check lulus (${jsFiles.length} file JS)`);
     const freeFar = { id: 'pl-free-jp-1', pos: 'MC', age: 22, force: 55, nationality: 'JP' };
     const freeFarPol = T.userBuyPolicy(freeFar, 'JP', 'ES', 0, 13, 40, 3, null, 3, true, { ...obEx, isUnattached: true });
     assert(freeFarPol.status === 'REFUSE' && freeFarPol.code === 'REFUSE_DIST', 'refusesDistanceFree blocks distant FREE agent for econDiv=3');
+    const ea72 = { id: 'pl-es-72', pos: 'ATA', age: 24, force: 72, nationality: 'ES' };
+    const ea72Pol = T.userBuyPolicy(ea72, 'ES', 'ES', 13, 13, 40, 3, [], 3, false, obEx);
+    assert(ea72Pol.status === 'OK' && ea72Pol.code === 'OK', 'fieldCurve=3: rulesForce(legacyForce(72))=44 <= ceil(45) -> OK');
     const highStar = { id: 'pl-es-80', pos: 'ATA', age: 24, force: 80, nationality: 'ES' };
-    const hsPol = T.userBuyPolicy(highStar, 'ES', 'ES', 13, 13, 40, 3, [], 3, false, obEx);
-    assert(hsPol.status === 'OK' && hsPol.code === 'OK', 'rulesForce(legacyForce(80))=40 <= ceil(45) so no false REFUSE_LVL');
+    const hsPol3 = T.userBuyPolicy(highStar, 'ES', 'ES', 13, 13, 40, 3, [], 3, false, obEx);
+    assert(hsPol3.status === 'REFUSE' && hsPol3.code === 'REFUSE_LVL', 'fieldCurve=3: EA 80 -> legacy 51 > ceil(45) -> REFUSE_LVL');
+    C._activeFieldCurve = 2;
+    const hsPol2 = T.userBuyPolicy(highStar, 'ES', 'ES', 13, 13, 40, 3, [], 3, false, obEx);
+    assert(hsPol2.status === 'OK' && hsPol2.code === 'OK', 'fieldCurve=2: rulesForce(legacyForce(80))=40 <= ceil(45) -> OK');
     C._activeRealScale = prevRs;
     C._activeFieldCurve = prevCv;
     assert(
@@ -643,6 +649,27 @@ function testV83812Parity() {
   progCtx.setPlanProgressRef('first');
   const firstHtml = progCtx.renderClubProgressCardHtml();
   assert(firstHtml.includes('+4.20') && firstHtml.includes('↑ naik 5') && firstHtml.includes('2028-09-01'), 'Progress card switches cleanly to vs Awal');
+
+  // v8.38.15: OTA 4.0.0 fieldCurve === 3 (EA ruler) & rulerToBase Bosman parity
+  const U = LF.utils;
+  const S = LF.scout;
+  assert(Math.abs(U.rulerToBase(73, 3) - 84.357) < 0.01, 'rulerToBase(73, 3) matches #20071 EA_TO_BASE');
+  assert(Math.abs(U.rulerToBase(66, 3) - 78.571) < 0.01, 'rulerToBase(66, 3) matches #20071 EA_TO_BASE');
+  assert(U.rulerToBase(66, 2) === 66 && U.rulerToBase(66, 1) === 66, 'rulerToBase is identity for fieldCurve 1/2');
+  const paalRoster = Array.from({ length: 12 }, (_, i) => ({ id: `se_${i}`, force: i < 4 ? 73 : 70, age: 27 }));
+  paalRoster.push({ id: 'paalberg', force: 66, age: 19 });
+  const keys3 = S.precontractKeyIds(paalRoster, undefined, 3);
+  const keys2 = S.precontractKeyIds(paalRoster, undefined, 2);
+  assert(keys3.has('paalberg') === true, 'Paalberg (F66 vs best F73, age 19, rank #13) is KEY_LOCK under fieldCurve=3');
+  assert(keys2.has('paalberg') === false, 'Paalberg is not protected under fieldCurve=2 (raw gap 7 > 6)');
+  const lowRoster = Array.from({ length: 12 }, (_, i) => ({ id: `lw_${i}`, force: i < 4 ? 66 : 63, age: 27 }));
+  lowRoster.push({ id: 'low_u23', force: 60, age: 20 });
+  assert(S.precontractKeyIds(lowRoster, undefined, 3).has('low_u23') === false, 'Lower-tier U23 (F60 vs best F66) is NOT protected under fieldCurve=3');
+  assert(S.precontractKeyIds(lowRoster, undefined, 2).has('low_u23') === true, 'Lower-tier U23 (F60 vs best F66) is protected under fieldCurve=2');
+  const roundTrip40 = U.fromScale100(U.toScale100(40, 3), 3);
+  assert(Math.abs(roundTrip40 - 40) < 0.05, `toScale100/fromScale100 round-trip at fieldCurve=3 (got ${roundTrip40})`);
+  assert(U.fieldForce(66, true, 3) > U.fieldForce(66, true, 2), 'fieldForce at fieldCurve=3 uses EA_TO_BASE -> V2');
+  ok('v8.38.15 EA ruler (fieldCurve=3) & rulerToBase Bosman parity');
 }
 
 (async () => {

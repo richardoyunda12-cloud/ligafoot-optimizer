@@ -483,6 +483,15 @@
     [85, 99], [100, 100],
   ];
 
+  // OTA 4.0.0 (#1866 env[8] / #20071 rulerToBase): pemetaan base scale100 -> EA ruler (fieldCurve === 3)
+  const EA_RULER_BASE_TO_EA = [
+    [0, 0], [2, 1.7], [4, 3.3], [6, 5], [8, 6.7], [10, 8.3], [12, 10], [14, 11.6], [16, 13.3], [18, 15],
+    [20, 16.6], [22, 18.3], [24, 20], [26, 21.6], [28, 23.3], [30, 24.9], [32, 26.6], [34, 28.3], [36, 29.9], [38, 31.6],
+    [40, 33.3], [42, 34.9], [44, 36.6], [46, 38.2], [48, 39.9], [50, 41.6], [52, 43.2], [54, 44.9], [56, 46.6], [58, 48.2],
+    [60, 49.9], [62, 51.5], [64, 53.2], [66, 54.9], [68, 56.3], [70, 57.8], [72, 59.5], [74, 61.3], [76, 63.3], [78, 65.4],
+    [80, 67.5], [82, 69.7], [84, 72.5], [86, 75.3], [88, 78], [90, 81.5], [92, 85], [94, 88.9], [96, 91], [98, 95], [100, 99],
+  ];
+
   // OTA 2.1.0 (#3611 & #24952 releaseClauseOf): Klausul rilis per wilayah (ganti buyoutMul flat 2x)
   const RELEASE_CLAUSE = { europe: 3.0, brazil: 1.5, other: 2.0 };
   // Bytecode OTA 01a273a4 (#22459 weeklyEvolve / #22450 eliteCap100): batas plafon pertumbuhan skala 0-100
@@ -1610,6 +1619,7 @@
       ELITE_CAP_100,
       SCALE100_CURVE_V1,
       SCALE100_CURVE_V2,
+      EA_RULER_BASE_TO_EA,
       RELEASE_CLAUSE,
       FORMATION_FIT_THRESHOLDS,
       SLOT_COMPATIBILITY,

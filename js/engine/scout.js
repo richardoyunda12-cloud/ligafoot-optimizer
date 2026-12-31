@@ -21,17 +21,19 @@
     return roundsLeft !== null && roundsLeft !== undefined && roundsLeft < 5;
   }
 
-  // OTA 2026-12-11 isKeyPlayerOf: top-eight young players and young players
-  // within six force of the best are protected from pre-contract approaches.
-  function precontractKeyIds(roster, youngCfg = C.PRECONTRACT_YOUNG_KEY) {
-    const cfg = youngCfg || { maxAge:23, top:5, eliteTop:8, eliteGap:6 };
+  // OTA 4.0.0 (#26451 isKeyPlayerOf / #53937): top-eight young players and young players
+  // within eliteGap (6) of bestForce on base ruler (`#20071 rulerToBase`) are protected from pre-contract.
+  function precontractKeyIds(roster, youngCfg = C.PRECONTRACT_YOUNG_KEY, fieldCurve = undefined) {
+    const cfg = youngCfg || { maxAge: 23, top: 5, eliteTop: 8, eliteGap: 6 };
     const ranked = (roster || []).filter(x => x && !x.isYouth && !x.loanedFrom)
-      .slice().sort((a,b) => (Number(b.force || 0) - Number(a.force || 0)) || (String(a.id) < String(b.id) ? -1 : 1));
+      .slice().sort((a, b) => (Number(b.force || 0) - Number(a.force || 0)) || (String(a.id) < String(b.id) ? -1 : 1));
     const ids = new Set();
     ranked.slice(0, C.SELLER_STANCE?.keyTop ?? 3).forEach(x => ids.add(String(x.id)));
-    const best = Number(ranked[0]?.force) || 0;
-    ranked.forEach((x,i) => {
-      if ((Number(x.age) || 99) <= cfg.maxAge && (i < cfg.top || i < cfg.eliteTop || (Number(x.force) || 0) >= best - cfg.eliteGap)) ids.add(String(x.id));
+    const bestBase = U.rulerToBase(Number(ranked[0]?.force) || 0, fieldCurve);
+    ranked.forEach((x, i) => {
+      if ((Number(x.age) || 99) <= cfg.maxAge && (i < cfg.top || i < cfg.eliteTop || U.rulerToBase(Number(x.force) || 0, fieldCurve) >= bestBase - cfg.eliteGap)) {
+        ids.add(String(x.id));
+      }
     });
     return ids;
   }

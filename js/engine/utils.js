@@ -76,13 +76,44 @@
     return C.SELL_WARN_AGE_BY_CAT[cat] !== undefined ? C.SELL_WARN_AGE_BY_CAT[cat] : 31;
   }
 
+  const _BASE_TO_EA = C.EA_RULER_BASE_TO_EA || [];
+  const _EA_TO_BASE = _BASE_TO_EA.map(([b, ea]) => [ea, b]);
+
+  function _lerpCurve(pts, x) {
+    if (!pts || !pts.length) return x;
+    if (x <= pts[0][0]) return pts[0][1];
+    for (let i = 1; i < pts.length; i++) {
+      const [x0, y0] = pts[i - 1];
+      const [x1, y1] = pts[i];
+      if (x <= x1) return x1 === x0 ? y1 : y0 + ((x - x0) * (y1 - y0)) / (x1 - x0);
+    }
+    return pts[pts.length - 1][1];
+  }
+
+  function rulerToBase(val, curveVer) {
+    const cv = curveVer !== undefined && curveVer !== null ? Number(curveVer) : Number(C._activeFieldCurve || 1);
+    if (cv !== 3) return val;
+    return _lerpCurve(_EA_TO_BASE, Number(val) || 0);
+  }
+
+  function baseToEa(val, curveVer) {
+    const cv = curveVer !== undefined && curveVer !== null ? Number(curveVer) : Number(C._activeFieldCurve || 1);
+    if (cv !== 3) return val;
+    return _lerpCurve(_BASE_TO_EA, Number(val) || 0);
+  }
+
   function _scale100Curve(curveVer) {
     const cv = curveVer !== undefined && curveVer !== null ? Number(curveVer) : Number(C._activeFieldCurve || 1);
     return (cv === 2 ? C.SCALE100_CURVE_V2 : C.SCALE100_CURVE_V1) || [[0, 30], [100, 100]];
   }
 
   function toScale100(legacyVal, curveVer) {
-    const pts = _scale100Curve(curveVer);
+    const cv = curveVer !== undefined && curveVer !== null ? Number(curveVer) : Number(C._activeFieldCurve || 1);
+    if (cv === 3) {
+      const v2 = toScale100(legacyVal, 2);
+      return _lerpCurve(_BASE_TO_EA, v2);
+    }
+    const pts = _scale100Curve(cv);
     const v = clamp(safeNum(legacyVal, 0), 0, 100);
     if (v <= pts[0][0]) return pts[0][1];
     for (let i = 1; i < pts.length; i++) {
@@ -96,7 +127,12 @@
   }
 
   function fromScale100(dispVal, curveVer) {
-    const pts = _scale100Curve(curveVer);
+    const cv = curveVer !== undefined && curveVer !== null ? Number(curveVer) : Number(C._activeFieldCurve || 1);
+    if (cv === 3) {
+      const baseVal = _lerpCurve(_EA_TO_BASE, safeNum(dispVal, 0));
+      return fromScale100(baseVal, 2);
+    }
+    const pts = _scale100Curve(cv);
     const v = clamp(safeNum(dispVal, 0), pts[0][1], 100);
     if (v <= pts[0][1]) return pts[0][0];
     for (let i = 1; i < pts.length; i++) {
@@ -116,7 +152,11 @@
     const v = safeNum(value, 0);
     const rs = realScale !== undefined ? Boolean(realScale) : Boolean(C && C._activeRealScale);
     if (!rs) return v;
-    const cv = curveVer !== undefined ? Number(curveVer) : Number(C._activeFieldCurve || 1);
+    const cv = curveVer !== undefined && curveVer !== null ? Number(curveVer) : Number(C._activeFieldCurve || 1);
+    if (cv === 3) {
+      const baseVal = _lerpCurve(_EA_TO_BASE, Math.min(100, v));
+      return _lerpCurve(FIELD_CURVE_V2, Math.min(100, baseVal));
+    }
     const pts = cv === 2 ? FIELD_CURVE_V2 : FIELD_CURVE_V1;
     const x = Math.min(100, v);
     if (x <= pts[0][0]) return pts[0][1];
@@ -1376,6 +1416,8 @@
     skillEn,
     getDeclineAge,
     getSellWarnAge,
+    rulerToBase,
+    baseToEa,
     toScale100,
     fromScale100,
     fieldForce,
