@@ -502,19 +502,42 @@ function getTopPlanScoutTargets(holes, budget, mode = 'ready') {
   const tier2F = Math.max(10, Math.round(xiAvg - 16));
   const tier2P = Math.max(25, Math.round(xiAvg + 1));
 
-  const hardBlocked = fl => /TRAP|REFUSE_POLICY|LAST_POS|INJ|YSCOUT/.test(fl);
+  const preBonusFn = window.LFEngine && window.LFEngine.utils && window.LFEngine.utils.preContractBonus;
+  const hardBlocked = r => {
+    const fl = String(r[18] || '');
+    if (typeof isBlockedTransfer === 'function' && isBlockedTransfer(r)) return true;
+    return /TRAP|INJ|YSCOUT/.test(fl);
+  };
   const isRowReady = r => {
     const fl = String(r[18] || '');
-    const isBos = Number(r[15] || 999) <= 180 || fl.includes('BOSMAN') || fl.includes('FREE');
-    const effPrice = isBos ? 0 : Number(r[14] || 0);
+    const isFree = fl.includes('FREE');
+    const isBos = (typeof isBosmanTarget === 'function')
+      ? isBosmanTarget(r)
+      : (fl.includes('BOSMAN') && !fl.includes('KEY_LOCK') && !fl.includes('SOLD_LOCK'));
+    const salMul = fl.includes('CEIL_2X') ? 2.0 : 1.0;
+    const sal3y = Math.round(Number(r[12] || 0) * salMul * 0.95);
+    const bosmanBonus = isBos
+      ? (preBonusFn ? (Number(preBonusFn(sal3y)) || 0) : Math.round(sal3y * 6))
+      : 0;
+    const effPrice = isFree ? 0 : (isBos ? bosmanBonus : Number(r[14] || 0));
     if (effPrice > availCash) return false;
     if (foreignFull && isForeignRow(r)) return false;
-    if (bp && !bp.checkSalary(Number(r[12] || 0), isBos ? 1.2 : 1.0).allowed) return false;
+    if (bp) {
+      const salForBoard = isBos ? Math.round(Number(r[12] || 0) * salMul) : sal3y;
+      const chk = bp.checkSalary(salForBoard, isBos ? 1.2 : 1.0);
+      if (!chk.allowed) return false;
+      if (isBos) {
+        if ((bp.budget - bosmanBonus) < chk.reqCash) return false;
+      } else {
+        const baseNet = (bp.effectiveMonthlyNet !== undefined ? bp.effectiveMonthlyNet : bp.monthlyNet);
+        const postDeficit = Math.max(0, -(baseNet - sal3y));
+        if ((availCash - effPrice) < Math.round(postDeficit * bp.months)) return false;
+      }
+    }
     return true;
   };
   const collect = (minForce, minPot, requireReady = false) => pool.filter(r => {
-    const fl = String(r[18] || '');
-    if (hardBlocked(fl)) return false;
+    if (hardBlocked(r)) return false;
     const maxAge = r[1] === 'G' ? 28 : 26;
     if (Number(r[5] || 0) < minForce || Number(r[7] || 0) < minPot || Number(r[2] || 99) > maxAge) return false;
     if (requireReady && !isRowReady(r)) return false;
@@ -524,14 +547,21 @@ function getTopPlanScoutTargets(holes, budget, mode = 'ready') {
   const requireReady = mode === 'ready';
   let candidates = collect(tier1F, tier1P, requireReady);
   if (candidates.length < 3) candidates = collect(tier2F, tier2P, requireReady);
-  if (candidates.length < 3 && requireReady) candidates = pool.filter(r => !hardBlocked(String(r[18] || '')) && isRowReady(r));
-  if (!candidates.length) candidates = pool.filter(r => !hardBlocked(String(r[18] || '')));
+  if (candidates.length < 3 && requireReady) candidates = pool.filter(r => !hardBlocked(r) && isRowReady(r));
+  if (!candidates.length && !requireReady) candidates = pool.filter(r => !hardBlocked(r));
 
   const scoreReady = r => {
     const fl = String(r[18] || '');
-    const isBos = Number(r[15] || 999) <= 180 || fl.includes('BOSMAN') || fl.includes('FREE');
-    const price = isBos ? 0 : Number(r[14] || 0);
-    const sal = Number(r[12] || 0);
+    const isFree = fl.includes('FREE');
+    const isBos = (typeof isBosmanTarget === 'function')
+      ? isBosmanTarget(r)
+      : (fl.includes('BOSMAN') && !fl.includes('KEY_LOCK') && !fl.includes('SOLD_LOCK'));
+    const salMul = fl.includes('CEIL_2X') ? 2.0 : 1.0;
+    const sal = Math.round(Number(r[12] || 0) * salMul * 0.95);
+    const bosmanBonus = isBos
+      ? (preBonusFn ? (Number(preBonusFn(sal)) || 0) : Math.round(sal * 6))
+      : 0;
+    const price = isFree ? 0 : (isBos ? bosmanBonus : Number(r[14] || 0));
     const costRef = Math.max(10000, bp && bp.budget > 0 ? bp.budget : 500000);
     const upg = (Number(r[5] || 0) - xiAvg) * 1.4 + (Number(r[7] || 0) - xiAvg) * 1.1;
     const needBonus = needPosSet.has(r[1]) ? 6 : 0;
@@ -573,15 +603,16 @@ function getTopPlanScoutTargets(holes, budget, mode = 'ready') {
   }
 
   return picked.map(r => {
-    const it = (typeof enrichScoutRow === 'function') ? enrichScoutRow(r, cm) : null;
+    const it = (typeof enrichScoutRow === 'function') ? enrichScoutRow(r, cm, bp) : null;
     const price = it && it.estBuy !== undefined ? it.estBuy : Number(r[14] || 0);
     const fl = String(r[18] || '');
-    const isFree = fl.includes('FREE') || price === 0;
-    const isBosman = Number(r[15] || 999) <= 180 || fl.includes('BOSMAN') || isFree;
+    const isFree = fl.includes('FREE');
+    const isBosman = it ? Boolean(it.isBosman) : (typeof isBosmanTarget === 'function' ? isBosmanTarget(r) : (fl.includes('BOSMAN') && !fl.includes('KEY_LOCK') && !fl.includes('SOLD_LOCK')));
+    const bosmanBonus = it ? Number(it.bosmanBonus || 0) : 0;
     const isSale = fl.includes('SALE');
     const isUnh = fl.includes('UNH');
     const isLock = fl.includes('KEY_LOCK');
-    const primaryTag = isFree ? 'FREE' : (Number(r[15] || 999) <= 180 ? '≤180h' : (isSale ? 'SALE' : (isUnh ? 'UNH' : '')));
+    const primaryTag = isFree ? 'FREE' : (isBosman ? (bosmanBonus > 0 ? `Bosman · Bonus ${fmtM(bosmanBonus)}` : 'Bosman') : (fl.includes('EXP6') ? '≤180h' : (isSale ? 'SALE' : (isUnh ? 'UNH' : ''))));
     const statusTag = primaryTag && isLock ? `${primaryTag} · Lock` : (primaryTag || (isLock ? 'KEY_LOCK' : ''));
     const s1 = typeof fmtSkill === 'function' ? fmtSkill(r[8]) : r[8];
     const s2 = typeof fmtSkill === 'function' ? fmtSkill(r[9]) : r[9];
@@ -598,9 +629,9 @@ function getTopPlanScoutTargets(holes, budget, mode = 'ready') {
       potCap: r[7],
       club: r[16],
       salary: Number(r[12] || 0),
-      price: isBosman ? 0 : price,
-      isBosman,
-      boardOk: Boolean(bc.allowed),
+      price: (isFree || isBosman) ? 0 : price,
+      isBosman: isBosman || isFree,
+      boardOk: it ? Boolean(it.boardCheck && it.boardCheck.allowed && it.postBuyBoardOk) : Boolean(bc.allowed),
       boardNeedMonthly: bc.extraNeedMonthly || 0,
       fillsNeed: needPosSet.has(r[1]),
       skillsTxt,

@@ -230,7 +230,7 @@ function isRecommendedSell(p) {
 function isBosmanTarget(r) {
   if (!r) return false;
   const fl = String(r[18] || '');
-  return fl.includes('BOSMAN') && !fl.includes('KEY_LOCK');
+  return fl.includes('BOSMAN') && !fl.includes('KEY_LOCK') && !fl.includes('SOLD_LOCK');
 }
 
 function updatePreContractBonus(input) {
@@ -669,20 +669,23 @@ function getBoardPayrollStatus() {
       : (cf.estCurrentNet !== undefined ? cf.estCurrentNet
         : (cf.netMonthly !== undefined ? cf.netMonthly : 0))
   );
-  const deficit = Math.max(0, -monthlyNet);
+  const pendingPreSal = (Array.isArray(D && D.preContracts) ? D.preContracts : [])
+    .reduce((s, pc) => s + Math.max(0, Number((pc && pc.salary) || 0)), 0);
+  const effectiveMonthlyNet = monthlyNet - pendingPreSal;
+  const deficit = Math.max(0, -effectiveMonthlyNet);
   const monthlyRef = Math.max(1000, Number(cf.totalPayrollAll || cf.seniorPayroll || cf.estMonthlyExp || cf.monthlyExpense || 1000));
   const baseChk = (eco && typeof eco.preContractBoardCheck === 'function')
     ? eco.preContractBoardCheck(budget, deficit)
     : { allowed: budget >= deficit * months, requiredReserve: Math.round(deficit * months), shortfall: deficit, months };
   const requiredReserve = baseChk.requiredReserve || 0;
   // Ruang gaji tambahan maksimal per bulan sebelum kas < months * defisit
-  const headroom = Math.floor(budget / Math.max(1, months)) + monthlyNet;
+  const headroom = Math.floor(budget / Math.max(1, months)) + effectiveMonthlyNet;
   const comfortableMin = Math.max(5000, Math.round(monthlyRef * 0.12));
   const status = headroom >= comfortableMin ? 'open' : (headroom > 0 ? 'tight' : 'blocked');
 
   const checkSalary = (rawSalary, margin = 1.2) => {
     const estSal = Math.max(0, Math.round(Number(rawSalary || 0) * margin));
-    const postNet = monthlyNet - estSal;
+    const postNet = effectiveMonthlyNet - estSal;
     const shortfall = Math.max(0, -postNet);
     const reqCash = shortfall > 0 ? Math.round(shortfall * months) : 0;
     const allowed = budget >= reqCash;
@@ -736,6 +739,8 @@ function getBoardPayrollStatus() {
     months,
     budget,
     monthlyNet,
+    pendingPreSal,
+    effectiveMonthlyNet,
     deficit,
     requiredReserve,
     headroom,
@@ -827,7 +832,8 @@ function enrichScoutRow(r, cm, bp = null) {
       const monthlyAdd = affordCode === 'INST'
         ? (sal3y + inst24)
         : (affordCode === 'SWAP' && swap ? Math.max(0, sal3y - (swap.p.salary || 0)) : sal3y);
-      const postDeficit = Math.max(0, -(bpObj.monthlyNet - monthlyAdd));
+      const baseNet = (bpObj.effectiveMonthlyNet !== undefined ? bpObj.effectiveMonthlyNet : bpObj.monthlyNet);
+      const postDeficit = Math.max(0, -(baseNet - monthlyAdd));
       postBuyBoardOk = cashAfter >= Math.round(postDeficit * bpObj.months);
     }
   }
@@ -908,7 +914,7 @@ function enrichScoutRow(r, cm, bp = null) {
   const smartScore = +smart.toFixed(1);
 
   return {
-    r, flags, isBosman, estBuy, sal3y, estResale, projGain, estProfit, roiPct, netFlip, netProfit, netRoiPct,
+    r, flags, isBosman, bosmanBonus, estBuy, sal3y, estResale, projGain, estProfit, roiPct, netFlip, netProfit, netRoiPct,
     fillsHole, isForeign, isEuExempt, swap, styleFit, affordCode, netCostIfSwap, dp25, inst12, inst24, instCap,
     boardCheck, postBuyBoardOk, peakInfo, realDeltaEff, isWrongFoot,
     upgradeScore: +upgradeScore.toFixed(1),

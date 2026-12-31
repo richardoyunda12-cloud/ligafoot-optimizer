@@ -194,7 +194,7 @@
     let ent = null, integration = 100, rx = 7, rhythm = 1.0;
     let ap = null, apv = 0, ap0 = null, apm = false, adaptedPos = null, adaptingPos = null, adaptStage = null;
     let sk = null, skv = 0, sks = 0, skn = null, skillStage = null;
-    let seasonMinutes = 0, paidIn = null;
+    let seasonMinutes = 0, paidIn = null, clubHistory = null;
     let coachBond = null, coachBondSeasons = 0;
 
     if (hasDyn) {
@@ -242,6 +242,7 @@
       skillStage = !sk ? null : (skv >= (C.SKILL_TRAIN_DONE || 100) ? 'done' : (skv >= (C.SKILL_TRAIN_MID_AT || 34) ? 'mid' : 'start'));
       seasonMinutes = dyn.seasonMinutes ? Math.round(U.safeNum(dyn.seasonMinutes, 0)) : 0;
       paidIn = (dyn.paidIn && typeof dyn.paidIn === 'object') ? dyn.paidIn : null;
+      clubHistory = (Array.isArray(dyn.clubHistory) && dyn.clubHistory.length) ? dyn.clubHistory : null;
     }
     const g = (hasDyn && dyn.g) ? String(dyn.g).trim().toUpperCase() : null;
     const photo = (dynExtra && dynExtra.photo) || (hasDyn && dyn.photo) || '';
@@ -377,6 +378,7 @@
         seasonMinutes,
         fineSlump: (hasDyn && dyn.fineSlump) ? U.safeNum(dyn.fineSlump, 0.0) : 0.0,
         paidIn,
+        clubHistory,
         isYouth: isYouthRec,
         declineAge,
         sellWarnAge,
@@ -481,7 +483,7 @@
       marketValue,
     });
     const salPerForce = Math.round(salary / Math.max(1, force));
-    const clubHistory = Array.isArray(dyn.clubHistory) ? dyn.clubHistory : EMPTY_ARR;
+    clubHistory = clubHistory || EMPTY_ARR;
     const honors = Array.isArray(dyn.honors) ? dyn.honors : EMPTY_ARR;
     const moodFrom = dyn.moodFrom || null;
     const nearDrop = growthFrac <= -0.75;

@@ -321,7 +321,11 @@ function renderScoutBlueprint() {
     const bpSkKey = Array.from(bpSkillSet).sort().join(',') || 'ALL';
     const trimmedScout = (D.scoutPool || []).filter(r => {
       const fl = String(r[18] || '');
-      return matchesFootFilter(r[3], bpFootFilter) && matchesSkillSet(r[8], r[9], bpSkillSet) && !fl.includes('REFUSE') && !fl.includes('TRAP') && !fl.includes('INJ') && !fl.includes('KEY_LOCK');
+      return matchesFootFilter(r[3], bpFootFilter)
+        && matchesSkillSet(r[8], r[9], bpSkillSet)
+        && !isBlockedTransfer(r)
+        && !fl.includes('TRAP')
+        && !fl.includes('INJ');
     }).slice(0, 600);
     const cKey = JSON.stringify([bundleMode, bundleInst, bpFootFilter, bpSkKey, D.roster, trimmedScout, D.meta, D.holePositions]);
     const drawBundles = (list) => {

@@ -743,6 +743,7 @@
       if (p.isTrap) flags.push('TRAP');
       if (p.stackGrade === 'GOD') flags.push('GOD');
       if (userCountry && p.nationality === userCountry) flags.push('LOCAL');
+      if (soldByUserLockUntil(p, userId, curDateStr)) flags.push('SOLD_LOCK');
       if (pol.status === 'REFUSE') {
         if (persuadable) flags.push('PERSUADE');
         else flags.push(pol.code || 'REFUSE');
@@ -867,10 +868,12 @@
           && !alreadyPreSigned
           && endsThisSeason
         );
+        const soldLockUntil = soldByUserLockUntil(p, userId, curDateStr);
+        const isSoldLocked = Boolean(soldLockUntil);
         const isKeyPlayer = Boolean(p.top || p.star || p.starAwarded || keyTopSet.has(pidStr));
         const isKeyLocked = Boolean(canPreCandidate && !p.raiseSore && isKeyPlayer);
-        const isBosman = Boolean(sellerPreWin.open && canPreCandidate && !isKeyLocked);
-        const isExp6Only = Boolean(cDays >= 0 && cDays <= preDaysLimit && !isBosman && !isKeyLocked);
+        const isBosman = Boolean(sellerPreWin.open && canPreCandidate && !isKeyLocked && !isSoldLocked);
+        const isExp6Only = Boolean(cDays >= 0 && cDays <= preDaysLimit && !isBosman && !isKeyLocked && !isSoldLocked);
         if (isBosman) aiBosmanTotal++;
 
         // Youth Scout U-21 (#25091): pemain U-21 dengan margin >= 10
@@ -906,6 +909,7 @@
         flagsBuf.length = 0;
         if (isUnh) flagsBuf.push('UNH');
         if (isBosman) flagsBuf.push('BOSMAN');
+        if (isSoldLocked) flagsBuf.push('SOLD_LOCK');
         if (isKeyLocked) flagsBuf.push('KEY_LOCK');
         else if (isExp6Only) flagsBuf.push('EXP6');
         if (p.forSale) flagsBuf.push('SALE');

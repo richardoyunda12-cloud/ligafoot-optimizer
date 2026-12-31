@@ -1111,21 +1111,42 @@ function renderTab3Pitch() {
       const wSlot = weakest.slot;
       const wForce = weakest.p ? weakest.p.force : Math.round(weakest.score);
       const budgetNow = (D.meta && D.meta.budget) || 0;
+      const cm = (typeof getCartMetrics === 'function') ? getCartMetrics() : { projBudget: budgetNow, projForeign: 0 };
+      const bp = (typeof getBoardPayrollStatus === 'function') ? getBoardPayrollStatus() : null;
       const instCap = Math.max(500000, Math.round(((D.meta && D.meta.payroll) || 0) * 0.30));
       const cands = [];
       for (const r of D.scoutPool) {
         if (r[1] !== wSlot && !(wSlot === 'A' && r[1] === 'ATA')) continue;
         const fl = String(r[18] || '');
-        if (fl.includes('REFUSE') || fl.includes('PERSUADE') || fl.includes('KEY_LOCK') || fl.includes('TRAP') || fl.includes('INJ')) continue;
+        if ((typeof isBlockedTransfer === 'function' ? isBlockedTransfer(r) : /REFUSE|PERSUADE|KEY_LOCK|LAST_POS|SOLD_LOCK|ON_LOAN/.test(fl)) || fl.includes('TRAP') || fl.includes('INJ')) continue;
         if (r[5] <= wForce) continue;
-        const isBos = fl.includes('BOSMAN');
-        const cost = isBos ? 0 : (r[14] || 0);
-        const dp25 = Math.round(cost * 0.25);
-        const inst24 = Math.round((cost - dp25) / 24);
-        const canCash = cost <= budgetNow;
-        const canInst = !canCash && dp25 <= budgetNow && inst24 <= instCap;
-        if (!isBos && !canCash && !canInst) continue;
-        cands.push({ r, isBos, cost, dp25, inst24, canInst, dF: r[5] - wForce });
+        if (typeof enrichScoutRow === 'function') {
+          const it = enrichScoutRow(r, cm, bp);
+          if (it.affordCode === 'EXP') continue;
+          if (it.boardCheck && (!it.boardCheck.allowed || !it.postBuyBoardOk)) continue;
+          const isFree = fl.includes('FREE');
+          cands.push({
+            r,
+            isBos: Boolean(it.isBosman),
+            isFree,
+            cost: (it.isBosman || isFree) ? 0 : it.estBuy,
+            bosmanBonus: it.bosmanBonus || 0,
+            dp25: it.dp25,
+            inst24: it.inst24,
+            canInst: it.affordCode === 'INST',
+            dF: r[5] - wForce,
+          });
+        } else {
+          const isFree = fl.includes('FREE');
+          const isBos = fl.includes('BOSMAN') && !fl.includes('KEY_LOCK') && !fl.includes('SOLD_LOCK');
+          const cost = (isBos || isFree) ? 0 : (r[14] || 0);
+          const dp25 = Math.round(cost * 0.25);
+          const inst24 = Math.round((cost - dp25) / 24);
+          const canCash = cost <= budgetNow;
+          const canInst = !canCash && dp25 <= budgetNow && inst24 <= instCap;
+          if (!isBos && !isFree && !canCash && !canInst) continue;
+          cands.push({ r, isBos, isFree, cost, bosmanBonus: 0, dp25, inst24, canInst, dF: r[5] - wForce });
+        }
       }
       cands.sort((a, b) => (b.dF - a.dF) || (a.cost - b.cost));
       const top3 = cands.slice(0, 3);
@@ -1133,13 +1154,17 @@ function renderTab3Pitch() {
         weakBox.innerHTML = `<div style="margin-top:10px;padding:10px 12px;background:var(--bg2);border:1px solid var(--border);border-radius:10px;font-size:11.5px">
           <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap;margin-bottom:6px">
             <div><b>🎯 Rekomendasi Pengganti Titik Lemah XI:</b> <span class="badge b-warn">${esc(fmtPos(wSlot))} ${esc(weakest.p.name)} (F${wForce})</span></div>
-            <span class="c-muted" style="font-size:10.5px">Target Pasar Global yang mau pindah &amp; masuk kas / DP 25%</span>
+            <span class="c-muted" style="font-size:10.5px">Target Pasar Global yang mau pindah, lolos Board &amp; masuk kas / DP 25%</span>
           </div>
           <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:8px">
             ${top3.map(c => {
               const r = c.r;
               const pidJs = escJs(r[19]);
-              const tag = c.isBos ? '<span class="badge b-good">🆓 Bosman 0€</span>' : (c.canInst ? `<span class="badge b-info">💳 DP ${fmtM(c.dp25)}</span>` : `<span class="badge b-good">${fmtM(c.cost)}</span>`);
+              const tag = c.isFree
+                ? '<span class="badge b-good">🆓 Free 0€</span>'
+                : (c.isBos
+                  ? `<span class="badge b-good">🆓 Bosman${c.bosmanBonus > 0 ? ` (Bonus ${fmtM(c.bosmanBonus)})` : ' 0€'}</span>`
+                  : (c.canInst ? `<span class="badge b-info">💳 DP ${fmtM(c.dp25)}</span>` : `<span class="badge b-good">${fmtM(c.cost)}</span>`));
               return `<div style="padding:7px 9px;background:var(--bg1);border:1px solid var(--border);border-radius:8px;display:flex;justify-content:space-between;align-items:center;gap:6px">
                 <div style="min-width:0">
                   <div><a class="clickable-name" onclick="openPlayerDrawer('scout','${pidJs}')"><b>${esc(r[0])}</b></a> <span class="c-green mono">+${c.dF}F</span></div>

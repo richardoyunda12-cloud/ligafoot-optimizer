@@ -402,6 +402,96 @@ function testCssIntegrity() {
   assert(sdJs.includes('bosmanBonus <= remCash') && sdJs.includes('bpObj.budget - bosmanBonus'), 'BOSMAN checks signing bonus against cash & Board');
   assert(sJs.includes("setChk('s-only-reach', true);") && sJs.includes('!item.postBuyBoardOk'), 'BOSMAN preset keeps onlyReach & Lolos Board enforces postBuyBoardOk');
   assert(scJs.includes('isFemaleTeam(') && scJs.includes('isFemalePlayer(') && scJs.includes("flagsBuf.push('ON_LOAN')"), 'scout.js filters female clubs/players & flags ON_LOAN');
+
+  // v8.38.12: Cross-tab leak guards (Beranda, Blueprint, Formasi) + SOLD_LOCK + preContracts Board parity
+  const t1Js = fs.readFileSync(path.join(ROOT, 'js/ui/tab1_command.js'), 'utf8');
+  const bpJs = fs.readFileSync(path.join(ROOT, 'js/ui/tab7_scout_blueprint.js'), 'utf8');
+  const t3Js = fs.readFileSync(path.join(ROOT, 'js/ui/tab3_tactics.js'), 'utf8');
+  const rosJs = fs.readFileSync(path.join(ROOT, 'js/engine/roster.js'), 'utf8');
+  assert(t1Js.includes('isBlockedTransfer(r)') && t1Js.includes('bosmanBonus') && t1Js.includes('bp.budget - bosmanBonus'), 'tab1_command.js uses isBlockedTransfer & checks Bosman bonus/Board');
+  assert(bpJs.includes('!isBlockedTransfer(r)'), 'tab7_scout_blueprint.js uses !isBlockedTransfer(r)');
+  assert(t3Js.includes('isBlockedTransfer(r)') && t3Js.includes('enrichScoutRow(r, cm, bp)') && t3Js.includes('postBuyBoardOk'), 'tab3_tactics.js uses isBlockedTransfer, enrichScoutRow & Board check');
+  assert(rosJs.includes('clubHistory = (Array.isArray(dyn.clubHistory)'), 'roster.js extracts clubHistory for AI players');
+  assert(scJs.includes('soldByUserLockUntil(p, userId, curDateStr)') && scJs.includes("flagsBuf.push('SOLD_LOCK')"), 'scout.js computes SOLD_LOCK for AI & Free players');
+  assert(sdJs.includes('pendingPreSal') && sdJs.includes('effectiveMonthlyNet'), 'tab7_scout_data.js subtracts pending preContracts salary in Board check');
+}
+
+function testV83812Parity() {
+  const vm = require('vm');
+  // Load engine modules in sandbox
+  const sandbox = {
+    console, Math, Date, Number, String, Boolean, Array, Object, Set, Map, JSON,
+    Intl, RegExp, Error, isFinite, isNaN, parseInt, parseFloat,
+    globalThis: null, window: null,
+  };
+  sandbox.globalThis = sandbox;
+  sandbox.window = sandbox;
+  const ctx = vm.createContext(sandbox);
+  for (const f of ['config.js', 'utils.js', 'conditions.js', 'economy.js', 'tactics.js', 'tactics_matchup.js', 'tactics_training.js', 'roster.js', 'scout.js']) {
+    vm.runInContext(fs.readFileSync(path.join(ROOT, 'js/engine', f), 'utf8'), ctx, { filename: f });
+  }
+  const LF = sandbox.LFEngine;
+
+  // 1) roster.js preserves clubHistory on !isUserTeam
+  const recentDyn = {
+    id: 'p_sold_recent', name: 'Sold Recent', pos: 'MC', age: 23, force: 55, potCap: 70,
+    contractYears: 1, contractDays: 120, salary: 20000, marketValue: 500000,
+    clubHistory: [{ date: '2028-08-13', club: 'Real Zaragoza', clubId: 'real-zaragoza', fee: 700000, ct: 180 }],
+  };
+  const oldDyn = {
+    id: 'p_sold_old', name: 'Sold Old', pos: 'MC', age: 24, force: 55, potCap: 70,
+    contractYears: 1, contractDays: 120, salary: 20000, marketValue: 500000,
+    clubHistory: [{ date: '2027-01-01', club: 'Real Zaragoza', clubId: 'real-zaragoza', fee: 500000, ct: 180 }],
+  };
+  const rRecent = LF.roster.buildPlayerRecord(recentDyn, {}, false, 'other-club', 'Other Club', 'ES');
+  const rOld = LF.roster.buildPlayerRecord(oldDyn, {}, false, 'other-club', 'Other Club', 'ES');
+  assert(Array.isArray(rRecent.clubHistory) && rRecent.clubHistory.length === 1, 'roster.js keeps clubHistory on !isUserTeam');
+
+  // 2) scout.js flags SOLD_LOCK & clears BOSMAN for <365d sold players, leaves >365d unlocked
+  const fakeSave = {
+    season: 2,
+    currentDate: '2029-01-30',
+    world: { year: 2028, comps: {}, extra: { rc: { splitMade: 2027 } } },
+    userTeamId: 'real-zaragoza',
+    compactTeams: {
+      'real-zaragoza': { id: 'real-zaragoza', name: 'Real Zaragoza', country: 'ES', league: 'laLiga2', reputation: 40, econDiv: 2.5, budget: 15000000, playerIds: [], playerDynamic: [] },
+      'other-club': { id: 'other-club', name: 'Other Club', country: 'ES', league: 'laLiga2', reputation: 40, econDiv: 2.5, budget: 5000000, playerIds: ['p_sold_recent', 'p_sold_old'], playerDynamic: [recentDyn, oldDyn] },
+    },
+    freePlayers: [
+      { ...recentDyn, id: 'p_free_sold', name: 'Free Sold Recent', clubHistory: [{ date: '2028-10-01', club: 'Real Zaragoza', clubId: 'real-zaragoza', fee: 0 }] },
+    ],
+    preContracts: [],
+  };
+  const poolRes = LF.scout.buildGlobalScoutPool(fakeSave, {}, {}, 'real-zaragoza', 'ES', [], 45, 45);
+  const byId = Object.fromEntries(poolRes.scoutPool.map(r => [r[19], r]));
+  const flRecent = String((byId.p_sold_recent || [])[18] || '');
+  const flOld = String((byId.p_sold_old || [])[18] || '');
+  const flFree = String((byId.p_free_sold || [])[18] || '');
+  assert(flRecent.includes('SOLD_LOCK') && !flRecent.includes('BOSMAN'), `AI sold <365d -> SOLD_LOCK & no BOSMAN (got: ${flRecent})`);
+  assert(!flOld.includes('SOLD_LOCK'), `AI sold >365d -> NOT SOLD_LOCK (got: ${flOld})`);
+  assert(flFree.includes('SOLD_LOCK'), `Free sold <365d -> SOLD_LOCK (got: ${flFree})`);
+
+  // 3) getBoardPayrollStatus subtracts pending D.preContracts salary (#26448)
+  const sdSrc = fs.readFileSync(path.join(ROOT, 'js/ui/tab7_scout_data.js'), 'utf8');
+  const fnStart = sdSrc.indexOf('function getBoardPayrollStatus()');
+  const fnEnd = sdSrc.indexOf('\nfunction enrichScoutRow(');
+  const uiCtx = vm.createContext({
+    Math, Number, String, Boolean, Array, Object, Set,
+    window: { LFEngine: { economy: null, config: { PRECONTRACT_BOARD_MONTHS: 12 } } },
+    LFEngine: { economy: null, config: { PRECONTRACT_BOARD_MONTHS: 12 } },
+    D: {
+      meta: { budget: 1200000 },
+      cashflow: { monthlyNet: 0 },
+      preContracts: [{ salary: 80000 }],
+      roster: [],
+      bestXi: { xi: [] },
+    },
+  });
+  vm.runInContext(sdSrc.slice(fnStart, fnEnd), uiCtx);
+  const bp = uiCtx.getBoardPayrollStatus();
+  assert(bp.pendingPreSal === 80000 && bp.effectiveMonthlyNet === -80000, `pendingPreSal subtracted (got ${bp.pendingPreSal} / ${bp.effectiveMonthlyNet})`);
+  assert(bp.checkSalary(25000, 1.0).allowed === false, 'Board blocks salary once pending preContracts exhaust headroom');
+  assert(bp.checkSalary(15000, 1.0).allowed === true, 'Board allows salary within remaining headroom after pending preContracts');
 }
 
 (async () => {
@@ -409,6 +499,7 @@ function testCssIntegrity() {
   await testStorage();
   testUiLogic();
   testCssIntegrity();
+  testV83812Parity();
 
   // Existing regression suites
   const coreSuites = ['test_ota_skill_adapt.cjs', 'test_skill_recommendations.cjs', 'test_ota_400.cjs'];
