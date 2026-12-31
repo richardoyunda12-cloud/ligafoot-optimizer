@@ -566,6 +566,83 @@ function testV83812Parity() {
   assert(goldBp.golden.discPct === 5 && goldBp.golden.monthlySave === 5000, `Golden Window uses 5% (got ${goldBp.golden.discPct}% / ${goldBp.golden.monthlySave})`);
   const t1SrcCheck = fs.readFileSync(path.join(ROOT, 'js/ui/tab1_command.js'), 'utf8');
   assert(!t1SrcCheck.includes('Golden Window (−12%)') && t1SrcCheck.includes('bp.golden.discPct'), 'tab1_command.js no longer hardcodes Golden Window (−12%)');
+
+  // 6) v8.38.14 QoL: Target vs Starter Compare sheet + Club Progress card
+  const css5 = fs.readFileSync(path.join(ROOT, 'css/05_pitch_dark_v83.css'), 'utf8');
+  assert(css5.includes('max-height: 88vh') && css5.includes('.coba-vs-grid') && css5.includes('.prog-card'), '05_pitch_dark_v83.css has QoL mobile styles');
+  const t7s = fs.readFileSync(path.join(ROOT, 'js/ui/tab7_scout.js'), 'utf8');
+  assert(t7s.includes('⚔️ Bandingkan'), 'tab7_scout.js shows Bandingkan CTA button');
+
+  const bgEl = { classList: { add() {}, remove() {} } };
+  const bodyEl = { innerHTML: '' };
+  const qolCtx = vm.createContext({
+    Math, Number, String, Boolean, Array, Object, Set,
+    document: { getElementById: id => (id === 'coba-xi-bg' ? bgEl : (id === 'coba-xi-body' ? bodyEl : null)) },
+    window: { LFEngine: LF },
+    LFEngine: LF,
+    SLOT_FOOT_PREF: { ZE: 'E', ZD: 'D' },
+    D: {
+      meta: { country: 'ES', budget: 10000000, xiForeignCap: 2, foreignCap: 2 },
+      formations: { '3-5-2': [] },
+      scoutPool: [['Target Wingback', 'LE', 21, 'E', 'BR', 74, 80, 86, 'VEL', 'CRU', 8, 0, 20000, 3000000, 3000000, 365, 'Santos', 0, '', 't_wb', 0, 6000000, 0, 'BR', 0]],
+      roster: [],
+      bestXi: { xi: [], foreignCount: 2 },
+    },
+    cartIn: {},
+    esc: s => String(s || ''),
+    escJs: s => String(s || ''),
+    fmtPos: p => p,
+    fmtFoot: f => f,
+    fmtSkills: (a, b) => [a, b].filter(Boolean).join('/'),
+    fmtForm: f => f,
+    fmtM: v => `${Math.round(v / 1000)}K`,
+    isShortlisted: () => false,
+    getCartMetrics: () => ({ projBudget: 10000000, projForeign: 2 }),
+    getBoardPayrollStatus: () => ({ months: 12, budget: 10000000, monthlyNet: 0, effectiveMonthlyNet: 0, checkSalary: () => ({ allowed: true, extraNeedMonthly: 0 }) }),
+    getForeignRuleInfo: () => ({ limitActive: true, cap: 2, foreignLabel: 'Non-EU', freeLabel: 'ES + EU' }),
+    isTargetForeign: obj => (Array.isArray(obj) ? obj[4] : obj.nationality) === 'BR',
+    isBlockedTransfer: () => false,
+    getBenchmarkMatchContext: () => ({ base: { formation: '3-5-2' } }),
+    getScoutWinImpact: () => ({ dWin: 2.5, form: '3-5-2', winPct: 62 }),
+    enrichScoutRow: r => ({
+      r, flags: '', isBosman: false, bosmanBonus: 0, estBuy: r[14], sal3y: 19000, affordCode: 'CASH',
+      dp25: 750000, isWrongFoot: false, peakInfo: { reached: true, endForce: 86, years: 2.4 },
+      boardCheck: { allowed: true, extraNeedMonthly: 0 }, postBuyBoardOk: true,
+      swap: { p: { id: 's_1', name: 'Old Starter', pos: 'LE', age: 29, force: 68, potCap: 68, foot: 'D', s1: 'VEL', s2: 'DES', stackPct: 4, nonStack: false, salary: 25000, nationality: 'BR', injured: false, freeSigned: false }, deltaEff: 6.2 },
+    }),
+  });
+  const bpUiSrc = fs.readFileSync(path.join(ROOT, 'js/ui/tab7_scout_blueprint.js'), 'utf8');
+  const osStart = bpUiSrc.indexOf('function openTryInXiSheet(');
+  const osEnd = bpUiSrc.indexOf('\nfunction closeTryInXiSheet(');
+  vm.runInContext(bpUiSrc.slice(osStart, osEnd), qolCtx);
+  qolCtx.openTryInXiSheet('t_wb');
+  assert(bodyEl.innerHTML.includes('coba-vs-grid') && bodyEl.innerHTML.includes('coba-verdict is-ok'), 'Compare sheet renders side-by-side & OK verdict');
+  assert(bodyEl.innerHTML.includes('Cap ~2.4th') && bodyEl.innerHTML.includes('Swap 1-for-1 aman!'), 'Compare sheet shows ETA PotCap & 1-for-1 Non-EU swap');
+  assert(bodyEl.innerHTML.includes("swapToCart('t_wb','s_1'"), 'Compare sheet includes 1-click Swap action');
+
+  const pStart = t1SrcCheck.indexOf('let planProgressRef = ');
+  const pEnd = t1SrcCheck.indexOf('\nfunction renderPlanHome(');
+  const progCtx = vm.createContext({
+    Math, Number, String, Boolean, Array, Object,
+    esc: s => String(s || ''),
+    fmtM: v => `${Math.round(v / 1000)}K`,
+    renderPlanHome: () => {},
+    D: { meta: { currentDate: '2029-01-30', budget: 15000000, payroll: 1000000, reputation: 40 }, bestXi: { avgScore: 74.2 }, deltas: { prevDate: null }, progression: { clubTimeline: [{ date: '2029-01-30', bestXiAvg: 74.2, budget: 15000000, payroll: 1000000, leaguePos: 1 }] } },
+  });
+  vm.runInContext(t1SrcCheck.slice(pStart, pEnd), progCtx);
+  const baseHtml = progCtx.renderClubProgressCardHtml();
+  assert(baseHtml.includes('Baseline Progres Tersimpan'), 'Progress card renders baseline state for 1 snapshot');
+  progCtx.D.deltas = { prevDate: '2028-12-01', budgetDelta: 2000000, payrollDelta: -100000, bestXiDelta: 1.2, leaguePosDelta: 2, forceUpPlayers: [{ name: 'Salas', delta: 2 }] };
+  progCtx.D.progression.clubTimeline = [
+    { date: '2028-09-01', bestXiAvg: 70.0, budget: 10000000, payroll: 1200000, leaguePos: 6 },
+    { date: '2028-12-01', bestXiAvg: 73.0, budget: 13000000, payroll: 1100000, leaguePos: 3 },
+    { date: '2029-01-30', bestXiAvg: 74.2, budget: 15000000, payroll: 1000000, leaguePos: 1 },
+  ];
+  const prevHtml = progCtx.renderClubProgressCardHtml();
+  assert(prevHtml.includes('+1.20') && prevHtml.includes('↑ naik 2') && prevHtml.includes('Salas (+2)'), 'Progress card shows prev deltas & forceUpPlayers');
+  progCtx.setPlanProgressRef('first');
+  const firstHtml = progCtx.renderClubProgressCardHtml();
+  assert(firstHtml.includes('+4.20') && firstHtml.includes('↑ naik 5') && firstHtml.includes('2028-09-01'), 'Progress card switches cleanly to vs Awal');
 }
 
 (async () => {

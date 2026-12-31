@@ -489,7 +489,7 @@ function renderScout() {
     const buyBtnLbl = inC ? (isBosFree ? '✓ 0€' : '✓') : (it.isBosman ? '+0€' : '+Beli');
     const buyBtnsHtml = `
       <button type="button" class="star-btn ${pinned ? 'pinned' : ''}" title="${pinned ? 'Hapus Shortlist' : 'Pin Shortlist'}" onclick="toggleShortlist('${pidJs}')">${pinned ? '★' : '☆'}</button>
-      <button type="button" class="btn btn-sm" title="Simulasi cepat dampak ke XI & kas" onclick="openTryInXiSheet('${pidJs}')">Coba XI</button>
+      <button type="button" class="btn btn-sm" title="Bandingkan Target vs Starter &amp; cek dampak XI, Non-EU, kas, dan Board" onclick="openTryInXiSheet('${pidJs}')">⚔️ Bandingkan</button>
       <button type="button" class="btn btn-sm ${inC ? 'btn-amber' : 'btn-green'}" onclick="toggleCartIn('${pidJs}', ${it.isBosman ? 'true' : 'false'})">${buyBtnLbl}</button>
       ${sw ? `<button type="button" class="btn btn-sm" title="Swap dgn ${esc(sw.p.name)}" onclick="swapToCart('${pidJs}','${repIdJs}', ${it.isBosman ? 'true' : 'false'})">⇄</button>` : ''}`;
 

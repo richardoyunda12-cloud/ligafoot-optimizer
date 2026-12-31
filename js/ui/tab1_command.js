@@ -640,6 +640,111 @@ function getTopPlanScoutTargets(holes, budget, mode = 'ready') {
   });
 }
 
+let planProgressRef = 'prev';
+
+function setPlanProgressRef(ref) {
+  planProgressRef = ref === 'first' ? 'first' : 'prev';
+  renderPlanHome();
+}
+
+function renderClubProgressCardHtml() {
+  const m = (D && D.meta) || {};
+  const dl = (D && D.deltas) || {};
+  const tl = (D && D.progression && Array.isArray(D.progression.clubTimeline))
+    ? D.progression.clubTimeline
+    : [];
+  const hasPrev = Boolean(tl.length >= 2 || dl.prevDate);
+  if (!hasPrev) {
+    return `<div class="prog-card">
+      <div class="flex-between" style="gap:6px;flex-wrap:wrap">
+        <b style="font-size:12px">📈 Baseline Progres Tersimpan (${esc(m.currentDate || '-')})</b>
+        <span class="badge b-info mono">1 Save</span>
+      </div>
+      <div class="c-muted" style="font-size:11px;margin-top:4px;line-height:1.38">Perbandingan otomatis Best XI, kas, gaji bulanan, dan peringkat klub akan muncul di sini setiap kali kamu menarik save berikutnya.</div>
+    </div>`;
+  }
+
+  const useFirst = planProgressRef === 'first' && tl.length >= 3;
+  const curSnap = tl.length ? tl[tl.length - 1] : {
+    date: m.currentDate || '-',
+    bestXiAvg: D.bestXi && D.bestXi.avgScore,
+    budget: m.budget || 0,
+    payroll: m.payroll || 0,
+    leaguePos: null,
+    rep: m.reputation || null,
+  };
+  const refSnap = useFirst
+    ? tl[0]
+    : (tl.length >= 2 ? tl[tl.length - 2] : {
+        date: dl.prevDate,
+        bestXiAvg: curSnap.bestXiAvg != null && dl.bestXiDelta != null ? +(curSnap.bestXiAvg - dl.bestXiDelta).toFixed(2) : null,
+        budget: Number(curSnap.budget || 0) - Number(dl.budgetDelta || 0),
+        payroll: Number(curSnap.payroll || 0) - Number(dl.payrollDelta || 0),
+        leaguePos: null,
+        rep: curSnap.rep != null && dl.repDelta != null ? curSnap.rep - dl.repDelta : null,
+      });
+
+  const dXi = (curSnap.bestXiAvg != null && refSnap.bestXiAvg != null)
+    ? +(Number(curSnap.bestXiAvg) - Number(refSnap.bestXiAvg)).toFixed(2)
+    : (useFirst ? null : dl.bestXiDelta);
+  const dBud = Number(curSnap.budget || 0) - Number(refSnap.budget || 0);
+  const dPay = Number(curSnap.payroll || 0) - Number(refSnap.payroll || 0);
+  const hasPos = Boolean(curSnap.leaguePos && refSnap.leaguePos);
+  const dPos = hasPos ? (Number(refSnap.leaguePos) - Number(curSnap.leaguePos)) : (useFirst ? null : dl.leaguePosDelta);
+  const dRep = (curSnap.rep != null && refSnap.rep != null)
+    ? (Number(curSnap.rep) - Number(refSnap.rep))
+    : (useFirst ? null : dl.repDelta);
+
+  const fmtDelta = (val, fmtFn, invert = false) => {
+    if (val === null || val === undefined || !Number.isFinite(Number(val))) return '<small class="c-muted">-</small>';
+    const n = Number(val);
+    if (n === 0) return '<small class="c-muted">tetap</small>';
+    const good = invert ? n < 0 : n > 0;
+    return `<small class="${good ? 'c-green' : 'c-amber'}">${n > 0 ? '+' : ''}${fmtFn(n)}</small>`;
+  };
+  const posHtml = hasPos
+    ? `<b>#${curSnap.leaguePos}</b>${dPos ? `<small class="${dPos > 0 ? 'c-green' : 'c-amber'}">${dPos > 0 ? `↑ naik ${dPos}` : `↓ turun ${-dPos}`}</small>` : '<small class="c-muted">tetap</small>'}`
+    : (curSnap.rep != null
+      ? `<b>Rep ${curSnap.rep}</b>${fmtDelta(dRep, v => String(Math.round(v)))}`
+      : `<b>Rep ${m.reputation ?? '-'}</b><small class="c-muted">-</small>`);
+
+  const forceUps = (!useFirst && Array.isArray(dl.forceUpPlayers)) ? dl.forceUpPlayers.slice(0, 3) : [];
+  const upLine = forceUps.length
+    ? `<div class="c-muted" style="font-size:10.5px;margin-top:6px">🔥 <b class="c-green">Naik Force:</b> ${forceUps.map(p => esc(typeof p === 'string' ? p : `${p.name || ''} (+${p.delta ?? p.diff ?? ''})`)).join(' · ')}</div>`
+    : '';
+  const histRows = tl.slice(-6).reverse().map(s => `<tr>
+      <td class="mono">${esc(s.date || '-')}</td>
+      <td class="mono">${s.bestXiAvg != null ? s.bestXiAvg : '-'}</td>
+      <td class="mono">${fmtM(s.budget || 0)}</td>
+      <td class="mono">${fmtM(s.payroll || 0)}</td>
+      <td class="mono">${s.leaguePos ? `#${s.leaguePos}` : (s.rep != null ? `R${s.rep}` : '-')}</td>
+    </tr>`).join('');
+  const toggleHtml = tl.length >= 3
+    ? `<div class="v836-budget-modes">
+        <button type="button" class="${!useFirst ? 'is-active' : ''}" onclick="setPlanProgressRef('prev')">vs Lalu</button>
+        <button type="button" class="${useFirst ? 'is-active' : ''}" onclick="setPlanProgressRef('first')">vs Awal</button>
+      </div>`
+    : '';
+
+  return `<div class="prog-card">
+    <div class="flex-between" style="gap:6px;flex-wrap:wrap">
+      <div>
+        <b style="font-size:12px">📈 Progres Klub</b>
+        <span class="c-muted mono" style="font-size:10px;margin-left:4px">${esc(refSnap.date || '-')} → ${esc(curSnap.date || '-')}</span>
+      </div>
+      ${toggleHtml}
+    </div>
+    <div class="prog-grid mono">
+      <div class="prog-kpi"><span>Best XI</span><b>${curSnap.bestXiAvg != null ? curSnap.bestXiAvg : '-'}</b>${fmtDelta(dXi, v => v.toFixed(2))}</div>
+      <div class="prog-kpi"><span>Kas Klub</span><b>${fmtM(curSnap.budget || 0)}</b>${fmtDelta(dBud, v => fmtM(v))}</div>
+      <div class="prog-kpi"><span>Gaji / Bln</span><b>${fmtM(curSnap.payroll || 0)}</b>${fmtDelta(dPay, v => fmtM(v), true)}</div>
+      <div class="prog-kpi"><span>${hasPos ? 'Peringkat' : 'Reputasi'}</span>${posHtml}</div>
+    </div>
+    ${upLine}
+    ${tl.length >= 2 ? `<details style="margin-top:6px"><summary class="c-muted" style="font-size:10.5px;cursor:pointer">Riwayat ${tl.length} save terakhir ▾</summary><div class="prog-tbl-wrap"><table><thead><tr><th>Tanggal</th><th>XI</th><th>Kas</th><th>Gaji</th><th>Rank</th></tr></thead><tbody>${histRows}</tbody></table></div></details>` : ''}
+  </div>`;
+}
+
 function renderPlanHome() {
   const wrap = document.getElementById('t1-plan-home');
   if (!wrap) return;
@@ -952,6 +1057,8 @@ function renderPlanHome() {
         const regNode = `<button type="button" class="v836-tl-node" onclick="openSquadWithFilter('DECLINE')"><div class="w">Akhir Musim</div><div class="d">Regresi (${vetCnt})</div></button>`;
         return `<div class="pd-prio-head"><span>Timeline 1 Musim</span></div><div class="v836-tl-bar">${contractNode}${trainNode}${bosNode}${regNode}</div>`;
       })()}
+
+      ${renderClubProgressCardHtml()}
 
       ${(() => {
         const wlHits = (typeof getWatchlistTriggers === 'function') ? getWatchlistTriggers() : [];

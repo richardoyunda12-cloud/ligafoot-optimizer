@@ -895,48 +895,143 @@ function openTryInXiSheet(pid) {
   const r = D.scoutPool.find(x => x && x[19] === pid);
   if (!r) return;
   const cm = getCartMetrics();
-  const it = enrichScoutRow(r, cm);
+  const bp = (typeof getBoardPayrollStatus === 'function') ? getBoardPayrollStatus() : null;
+  const it = enrichScoutRow(r, cm, bp);
   const ctx = getBenchmarkMatchContext();
   const fastForms = (ctx && ctx.base)
     ? Array.from(new Set([ctx.base.formation, '3-5-2', '4-2-3-1', '4-3-3'])).filter(fk => D.formations && (fk in D.formations))
     : [];
   const wi = (ctx && ctx.base) ? getScoutWinImpact(it, ctx, fastForms) : null;
   const sw = it.swap;
+  const flStr = String(it.flags || '');
+  const isFree = flStr.includes('FREE');
+  const blocked = (typeof isBlockedTransfer === 'function') ? isBlockedTransfer(r) : false;
+  const boardOk = !it.boardCheck || (it.boardCheck.allowed && it.postBuyBoardOk);
+  const boardNeed = (it.boardCheck && it.boardCheck.extraNeedMonthly) || 0;
   const frInfo = (typeof getForeignRuleInfo === 'function')
     ? getForeignRuleInfo()
     : { limitActive: true, cap: (D.meta && (D.meta.xiForeignCap ?? D.meta.foreignCap)) ?? 7, foreignLabel: 'Asing', freeLabel: 'Lokal' };
   const isForeign = frInfo.limitActive && (typeof isTargetForeign === 'function' ? isTargetForeign(r) : false);
+  const swIsForeign = Boolean(sw && frInfo.limitActive && typeof isTargetForeign === 'function' && isTargetForeign(sw.p));
+  const canSwapQuota = Boolean(frInfo.limitActive && isForeign && swIsForeign);
   const curFr = (cm.projForeign !== undefined ? cm.projForeign : ((D.bestXi && D.bestXi.foreignCount) || 0));
   const nextFr = curFr + (isForeign && !cartIn[pid] ? 1 : 0);
   const frCap = frInfo.cap;
-  const frCls = frInfo.limitActive ? (nextFr > frCap ? 'c-red' : (nextFr === frCap ? 'c-amber' : 'c-green')) : 'c-muted';
-  const frSub = frInfo.limitActive
-    ? (isForeign ? (nextFr > frCap ? `Melebihi batas ${frInfo.foreignLabel}!` : `Pemain ${frInfo.foreignLabel}`) : `${frInfo.freeLabel} (bebas)`)
-    : 'Bebas kuota';
-  const costVal = it.isBosman ? 0 : (it.affordCode === 'INST' ? it.dp25 : it.estBuy);
+  const frCls = frInfo.limitActive ? (nextFr > frCap && !canSwapQuota ? 'c-red' : (nextFr >= frCap ? 'c-amber' : 'c-green')) : 'c-muted';
+  const frSub = !frInfo.limitActive
+    ? 'Bebas kuota'
+    : (canSwapQuota
+      ? `Swap 1-for-1 aman!`
+      : (isForeign ? (nextFr > frCap ? `Melebihi batas ${frInfo.foreignLabel}!` : `Pemain ${frInfo.foreignLabel}`) : `${frInfo.freeLabel} (bebas)`));
+
+  const costVal = isFree ? 0 : (it.isBosman ? (it.bosmanBonus || 0) : (it.affordCode === 'INST' ? it.dp25 : it.estBuy));
   const cashAfter = Math.round(Number((cm.projBudget ?? (D.meta && D.meta.budget) ?? 0)) - (cartIn[pid] ? 0 : costVal));
+  const salForBoardEst = it.isBosman
+    ? Math.round(Number(r[12] || 0) * (flStr.includes('CEIL_2X') ? 2 : 1) * 1.2)
+    : it.sal3y;
+  const postBoardHeadroom = bp
+    ? Math.floor(cashAfter / Math.max(1, bp.months || 12)) + ((bp.effectiveMonthlyNet !== undefined ? bp.effectiveMonthlyNet : bp.monthlyNet) - salForBoardEst)
+    : null;
+  const etaTxt = it.peakInfo
+    ? (it.peakInfo.years <= 0 ? 'Sudah Cap' : (it.peakInfo.reached ? `Cap ~${it.peakInfo.years}th` : `Maks F${it.peakInfo.endForce} (${it.peakInfo.years}th)`))
+    : '-';
+
+  // 1-baris Verdict Cepat
+  let verdictCls = 'is-ok';
+  let verdictTxt = '';
+  if (blocked) {
+    verdictCls = 'is-bad';
+    verdictTxt = `⛔ Tidak bisa langsung direkrut (${flStr})`;
+  } else if (!boardOk) {
+    verdictCls = 'is-bad';
+    verdictTxt = `⛔ Tertahan Board — butuh ruang +${fmtM(boardNeed)}/bln atau pangkas gaji dulu`;
+  } else if (frInfo.limitActive && nextFr > frCap && !canSwapQuota) {
+    verdictCls = 'is-warn';
+    verdictTxt = `⚠ Kuota ${frInfo.foreignLabel} penuh (${nextFr}/${frCap}) — lepas 1 ${frInfo.foreignLabel} dulu`;
+  } else if (it.affordCode === 'EXP') {
+    verdictCls = 'is-warn';
+    verdictTxt = `⚠ Melebihi sisa kas saat ini (${fmtM(costVal)} vs ${fmtM(cm.projBudget)})`;
+  } else if (sw && sw.deltaEff > 0) {
+    verdictCls = 'is-ok';
+    verdictTxt = `✅ Layak Beli — Upgrade +${sw.deltaEff} Eff · Lolos Board &amp; Kuota`;
+  } else {
+    verdictCls = 'is-ok';
+    verdictTxt = `✅ Layak Rekrut — PotCap ${r[7]} (${etaTxt}) · Lolos Board &amp; Kuota`;
+  }
+
+  // Side-by-side Starter vs Target
+  const ageDiff = sw ? (Number(r[2] || 0) - Number(sw.p.age || 0)) : 0;
+  const fDiff = sw ? (Number(r[5] || 0) - Number(sw.p.force || 0)) : 0;
+  const capDiff = sw ? (Number(r[7] || 0) - Number(sw.p.potCap || 0)) : 0;
+  const salDiff = sw ? (Number(it.sal3y || 0) - Number(sw.p.salary || 0)) : 0;
+  const dSpan = (v, invert = false, suf = '') => {
+    if (!sw || v === 0) return '';
+    const good = invert ? v < 0 : v > 0;
+    return ` <span class="${good ? 'c-green' : 'c-amber'}">(${v > 0 ? '+' : ''}${v}${suf})</span>`;
+  };
+  const salDiffSpan = (sw && salDiff !== 0)
+    ? ` <span class="${salDiff < 0 ? 'c-green' : 'c-amber'}">(${salDiff > 0 ? '+' : ''}${fmtM(salDiff)})</span>`
+    : '';
+  const swPrefFoot = sw ? SLOT_FOOT_PREF[sw.p.pos] : null;
+  const swWrongFoot = Boolean(sw && swPrefFoot && sw.p.foot && sw.p.foot !== swPrefFoot && (sw.p.foot === 'D' || sw.p.foot === 'E'));
+  const tFootNote = swWrongFoot && !it.isWrongFoot
+    ? ' <span class="c-green">✓ Hapus -5%</span>'
+    : (it.isWrongFoot ? ' <span class="c-amber">⚠ -5%</span>' : '');
+  const tCostLbl = isFree
+    ? 'FREE 0€'
+    : (it.isBosman
+      ? `Bosman · Bonus ${fmtM(it.bosmanBonus || 0)}`
+      : `${it.affordCode === 'INST' ? 'DP 25% ' : ''}${fmtM(costVal)}`);
+
+  const swColHtml = sw
+    ? `<div class="coba-vs-col">
+        <div class="coba-vs-hdr">Starter / Skuad Kamu</div>
+        <div class="coba-vs-name">${esc(sw.p.name)}</div>
+        <div class="coba-vs-row mono"><span>Pos / Usia</span><b>${esc(fmtPos(sw.p.pos))} · ${sw.p.age}th</b></div>
+        <div class="coba-vs-row mono"><span>Force → Cap</span><b>${sw.p.force} → ${sw.p.potCap}</b></div>
+        <div class="coba-vs-row mono"><span>Kaki</span><b>${esc(fmtFoot(sw.p.foot))}${swWrongFoot ? ' <span class="c-amber">⚠ -5%</span>' : ''}</b></div>
+        <div class="coba-vs-row mono"><span>Skill</span><b>${esc(fmtSkills(sw.p.s1, sw.p.s2))} ${sw.p.nonStack ? '<span class="c-red">0%</span>' : `+${sw.p.stackPct || 0}%`}</b></div>
+        <div class="coba-vs-row mono"><span>Gaji/bln</span><b>${fmtM(sw.p.salary)}</b></div>
+        <div class="coba-vs-row mono"><span>Status</span><b>${esc(swIsForeign ? frInfo.foreignLabel : frInfo.freeLabel)}</b></div>
+      </div>`
+    : `<div class="coba-vs-col">
+        <div class="coba-vs-hdr">Skuad Kamu</div>
+        <div class="coba-vs-name c-muted">Slot Baru / Pelapis</div>
+        <div class="c-muted" style="font-size:10.5px;margin-top:6px;line-height:1.4">Belum ada pemain langsung di posisi <b>${esc(fmtPos(r[1]))}</b>. Target ini menambah kedalaman skuad.</div>
+      </div>`;
+
+  const tgtColHtml = `<div class="coba-vs-col is-target">
+      <div class="coba-vs-hdr c-green">Target Pasar</div>
+      <div class="coba-vs-name">${esc(r[0])}</div>
+      <div class="coba-vs-row mono"><span>Pos / Usia</span><b>${esc(fmtPos(r[1]))} · ${r[2]}th${dSpan(ageDiff, true, 'th')}</b></div>
+      <div class="coba-vs-row mono"><span>Force → Cap</span><b>${r[5]}${dSpan(fDiff)} → ${r[7]}${dSpan(capDiff)}</b></div>
+      <div class="coba-vs-row mono"><span>ETA Puncak</span><b class="c-green">${esc(etaTxt)}</b></div>
+      <div class="coba-vs-row mono"><span>Kaki</span><b>${esc(fmtFoot(r[3]))}${tFootNote}</b></div>
+      <div class="coba-vs-row mono"><span>Skill</span><b>${esc(fmtSkills(r[8], r[9]))} ${r[11] ? '<span class="c-red">0%</span>' : `+${r[10] || 0}%`}</b></div>
+      <div class="coba-vs-row mono"><span>Gaji 3Th</span><b>${fmtM(it.sal3y)}${salDiffSpan}</b></div>
+      <div class="coba-vs-row mono"><span>Status</span><b>${esc(isForeign ? frInfo.foreignLabel : frInfo.freeLabel)}</b></div>
+    </div>`;
+
   const inC = !!cartIn[pid];
   const pinned = isShortlisted(pid);
   const pidJs = escJs(pid);
+  const canSwapAct = Boolean(sw && sw.p && !sw.p.injured && !sw.p.freeSigned);
 
   body.innerHTML = `
     <div class="flex-between" style="gap:8px;align-items:flex-start">
-      <div>
-        <div style="font-size:15.5px;font-weight:900">${esc(r[0])} <span class="badge b-muted mono">${esc(fmtPos(r[1]))}</span></div>
-        <div class="c-muted" style="font-size:11px;margin-top:2px">${esc(r[16])} (${esc(r[4])}) · ${r[2]}th · Kaki ${fmtFoot(r[3])} · F${r[5]}→<b class="c-green">${r[7]}</b> · ${fmtSkills(r[8], r[9])} (+${r[10]}%)</div>
+      <div style="min-width:0">
+        <div style="font-size:15px;font-weight:900">⚔️ ${esc(r[0])} <span class="badge b-muted mono">${esc(fmtPos(r[1]))}</span></div>
+        <div class="c-muted" style="font-size:11px;margin-top:2px">${esc(r[16])} (${esc(r[4])}) · Kontrak ${r[15]}h${flStr ? ` · ${esc(flStr)}` : ''}</div>
       </div>
       <button type="button" class="btn btn-sm" onclick="closeTryInXiSheet()">✕</button>
     </div>
+    <div class="coba-verdict ${verdictCls}">${verdictTxt}</div>
+    <div class="coba-vs-grid">${swColHtml}${tgtColHtml}</div>
     <div class="coba-delta-grid mono">
       <div class="coba-delta-box">
-        <span>Dampak ke XI</span>
+        <span>Dampak XI &amp; Menang</span>
         <b class="${sw && sw.deltaEff >= 0 ? 'c-green' : 'c-amber'}">${sw ? `${sw.deltaEff >= 0 ? '+' : ''}${sw.deltaEff} Eff` : 'Pelapis / Baru'}</b>
-        ${sw ? `<div class="c-muted" style="font-size:9.5px;margin-top:2px">Ganti ${esc(sw.p.name)}</div>` : ''}
-      </div>
-      <div class="coba-delta-box">
-        <span>Peluang Menang</span>
-        <b class="${wi ? (wi.dWin > 0 ? 'c-green' : (wi.dWin < 0 ? 'c-red' : 'c-muted')) : 'c-muted'}">${wi ? `${wi.dWin >= 0 ? '+' : ''}${wi.dWin}% Win` : 'Cek Formasi'}</b>
-        ${wi ? `<div class="c-muted" style="font-size:9.5px;margin-top:2px">${esc(fmtForm(wi.form))} · ${wi.winPct}% W</div>` : ''}
+        <div class="c-muted" style="font-size:9.5px;margin-top:2px">${wi ? `${wi.dWin >= 0 ? '+' : ''}${wi.dWin}% Win · ${esc(fmtForm(wi.form))}` : 'Cek tab Formasi'}</div>
       </div>
       <div class="coba-delta-box">
         <span>Kuota ${esc(frInfo.foreignLabel)}</span>
@@ -944,14 +1039,20 @@ function openTryInXiSheet(pid) {
         <div class="c-muted" style="font-size:9.5px;margin-top:2px">${esc(frSub)}</div>
       </div>
       <div class="coba-delta-box">
-        <span>Dampak Kas</span>
-        <b class="${cashAfter >= 0 ? 'c-green' : 'c-red'}">${it.isBosman ? '0€*' : `−${fmtM(costVal)}`}</b>
-        <div class="c-muted" style="font-size:9.5px;margin-top:2px">Sisa ~${fmtM(cashAfter)}${it.affordCode === 'INST' ? ' (DP 25%)' : ''}</div>
+        <span>Kas &amp; Biaya</span>
+        <b class="${cashAfter >= 0 ? 'c-green' : 'c-red'}">${esc(tCostLbl)}</b>
+        <div class="c-muted" style="font-size:9.5px;margin-top:2px">Sisa ~${fmtM(cashAfter)}</div>
+      </div>
+      <div class="coba-delta-box">
+        <span>Ruang Board</span>
+        <b class="${boardOk ? 'c-green' : 'c-red'}">${boardOk ? '✅ Lolos' : '⛔ Tahan'}</b>
+        <div class="c-muted" style="font-size:9.5px;margin-top:2px">${postBoardHeadroom !== null ? `Sisa ~${postBoardHeadroom >= 0 ? '+' : ''}${fmtM(postBoardHeadroom)}/bln` : (boardNeed > 0 ? `Kurang ${fmtM(boardNeed)}/bln` : 'Aman')}</div>
       </div>
     </div>
-    <div style="display:grid;grid-template-columns:1fr auto auto;gap:6px">
-      <button type="button" class="btn ${inC ? 'btn-amber' : 'btn-green'}" onclick="toggleCartIn('${pidJs}', ${it.isBosman ? 'true' : 'false'});openTryInXiSheet('${pidJs}')">${inC ? '✓ Di Cart (Lepas)' : (it.isBosman ? '+ Tambah Bosman 0€' : '+ Tambah ke Cart')}</button>
-      <button type="button" class="btn" onclick="toggleShortlist('${pidJs}');openTryInXiSheet('${pidJs}')">${pinned ? '★ Disimpan' : '☆ Watch'}</button>
+    <div class="coba-actions">
+      ${canSwapAct ? `<button type="button" class="btn btn-sm btn-accent" style="grid-column:1 / -1" onclick="swapToCart('${pidJs}','${escJs(sw.p.id)}',${it.isBosman ? 'true' : 'false'});openTryInXiSheet('${pidJs}')">⇄ Swap di Cart (${esc(sw.p.name)} → ${esc(r[0])})</button>` : ''}
+      <button type="button" class="btn ${inC ? 'btn-amber' : 'btn-green'}" onclick="toggleCartIn('${pidJs}', ${it.isBosman ? 'true' : 'false'});openTryInXiSheet('${pidJs}')">${inC ? '✓ Di Cart (Lepas)' : (isFree ? '+ Rekrut Free 0€' : (it.isBosman ? '+ Tambah Bosman 0€' : '+ Tambah ke Cart'))}</button>
+      <button type="button" class="btn" onclick="toggleShortlist('${pidJs}');openTryInXiSheet('${pidJs}')">${pinned ? '★ Watch' : '☆ Watch'}</button>
       <button type="button" class="btn" onclick="closeTryInXiSheet()">Tutup</button>
     </div>`;
   bg.classList.add('open');
